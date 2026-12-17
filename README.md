@@ -2,9 +2,9 @@
 
 # Casefile
 
-Casefile is an AI agent that reviews a customer's onboarding documents for a compliance team. It flags what is missing, expired or contradictory, shows the exact evidence for each flag, and writes a one-page case summary. A person makes every decision.
+Casefile is an AI agent that checks a customer's KYC documents for a compliance team. A business describes its KYC process once; Casefile turns it into a checklist, guides each customer, catches fixable mistakes on the spot, and hands the reviewer a case file where every finding cites its page and quote. A person makes every decision.
 
-**Status: day 0.** No code yet, only the problem and the plan. The build happens in public, one step a day.
+**Status: day 1, design.** No code yet. The build happens in public, one step a day.
 
 ## The problem
 
@@ -23,14 +23,17 @@ AI can read these documents in seconds. But in compliance, an AI that summarises
 
 ## What Casefile will do
 
-One onboarding case goes in: the form answers and 3 to 6 documents. Out comes, for the reviewer:
+- **Setup, once per KYC process.** The admin describes the country, customer type and documents. Casefile researches the regulations and drafts a pipeline of checks with sources. The admin edits and approves it.
+- **Run, for every customer.** The customer uploads documents. Casefile reads them, verifies every fact against its page, and runs the rules. Fixable problems go straight back to the customer as clear errors.
+- **Review.** The reviewer gets a case file: each finding with its document, page and exact quote. They approve or reject, with a reason. Customers can dispute a result.
+- **Feedback, by hand.** Every decision is saved with its reason. The admin uses them to update the rules as a new version. Casefile never changes its own rules.
 
-- **Flags:** each missing, expired or contradictory item, with the document and the exact quote behind it.
-- **A case summary:** one page, every sentence citing its document.
-- **A customer request:** a draft message asking for exactly what's missing.
-- **Cost:** what each case cost to review, with every model call logged.
+Every model call and its cost is logged.
 
-The reviewer reads the flags, marks each one right or wrong, and decides. Those marks become the evals.
+## Design
+
+1. [Business Requirements](docs/01_designs/01_business_requirement/): who it's for and how it works
+2. [System Design](docs/01_designs/02_system_design/): the building blocks and how they work together
 
 ## Ground rules
 
@@ -40,6 +43,6 @@ The reviewer reads the flags, marks each one right or wrong, and decides. Those 
 
 ## Follow the build
 
-Built in public, one short video per step on Instagram at **@gaja.builds**. Tomorrow: the design.
+Built in public, one short video per step on Instagram at **@gaja.builds**.
 
 Casefile is Agent 01 in a series. The idea came from leads found by [Kinfolk](https://github.com/gaju91/kinfolk), my networking agent.

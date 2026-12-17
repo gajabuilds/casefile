@@ -17,9 +17,9 @@ Every regulated business has to check who its customers are before they can inve
 
 ## How It Works
 
-![Casefile business flow: Setup, Run, Learn](diagram.png)
+![Casefile business flow: Setup, Run, Feedback](diagram.png)
 
-The flow has three phases. **Setup** happens once per KYC process. **Run** happens for every customer. **Learn** makes the next case better than the last.
+The flow has three phases. **Setup** happens once per KYC process. **Run** happens for every customer. **Feedback** is how the admin makes the next case better than the last.
 
 ### 1. Setup: Teach Casefile The Process
 
@@ -45,15 +45,15 @@ The admin brings judgement; Casefile brings the legwork. Turning a regulation in
 | **Review** | The admin reads the case file and **approves or rejects**. An override needs a reason. |
 | **Dispute** | If the customer thinks a result is wrong, they can raise a dispute with a reason, and it goes straight to the admin. |
 
-### 3. Learn: Get Better With Every Decision
+### 3. Feedback: The Admin Improves The Rules
 
 | Step | What happens |
 |---|---|
-| **Record** | Every decision and every override is saved. |
-| **Evaluate** | Those decisions become test cases that measure how often Casefile is right. |
-| **Propose** | When Casefile spots a pattern, it proposes a rule change. That change goes back to **Approve**, and only the admin can accept it. |
+| **Record** | Every decision is saved with the admin's reason, including overrides. |
+| **Spot Patterns** | The admin looks back over past decisions and sees where the rules keep getting it wrong. |
+| **Update Rules** | The admin edits the pipeline. The change goes back through **Approve** as a new version, and the old version is kept. |
 
-Casefile learns from the admin, but never changes its own rules.
+Feedback is manual. Casefile never changes its own rules.
 
 ## One Case, Start To Finish
 
@@ -63,7 +63,7 @@ Casefile learns from the admin, but never changes its own rules.
 2. She uploads all four. **Check** finds that her electricity bill is five months old, so **Fix** asks for a newer one. She uploads it in two minutes, not two days.
 3. The documents now pass. The **Case File** shows one finding for the reviewer: the salary letter says ₹1,20,000 a month, but the statements show credits of about ₹95,000. Each number links to its page and exact line.
 4. The reviewer reads the evidence, sees that the salary letter is quoted before tax, and **approves** with a one-line note.
-5. **Record** saves that note. Next time, Casefile knows to compare after-tax salary, and it **proposes** that rule for the admin to approve.
+5. **Record** saves that note. After seeing the same mismatch a few times, the admin **updates the rules** to compare after-tax salary, and approves it as a new version.
 
 ## Our Promises
 
@@ -82,4 +82,4 @@ Casefile learns from the admin, but never changes its own rules.
 
 ---
 
-**Next:** [Infrastructure Design](../02_infrastructure_design/), which covers how each step above is built.
+**Next:** [System Design](../02_system_design/), which covers how each step above is built.
