@@ -1,0 +1,105 @@
+# AI Design
+
+This document designs the AI inside Casefile: what each AI step does, how it is checked while it runs, and how it is measured before a release. The components around the AI, including the AI Gateway and the Rules Engine, are in the [System Design](../02_system_design/). Model choice, cost, tracing and releases are in [AI Operations](../04_ai_operations/).
+
+## 1. Principle
+
+**The model reads. Code decides. A person approves.**
+
+The AI turns regulations and documents into structured facts and drafts. It never raises a finding, approves or rejects a customer, or changes a live pipeline. Findings come from the Rules Engine, which is plain code. Every decision is made by an admin.
+
+## 2. How the AI Works
+
+All AI work goes through the AI Gateway, which accepts two kinds of request:
+
+| Request | Sent by | Flow | Result |
+|---|---|---|---|
+| **Configuration plan request** | Admin, when setting up KYC for a country | [KYC Setup](#3-flow-1-kyc-setup) | A draft pipeline of checks |
+| **Document check request** | Customer, when uploading a document | [Document Check](#4-flow-2-document-check) | A status with evidence |
+
+Each flow is a fixed pipeline of small steps. Code runs the steps in order, so the model never decides what happens next. Small steps are cheaper to run, easier to test and easier to debug than one large prompt.
+
+Every step has one of three types:
+
+- **Code:** plain code, no model.
+- **AI call:** one call to the model that returns structured JSON.
+- **AI + tools:** the model calls tools, such as a browser or the Rules Engine, to do its work.
+
+Each step is surrounded by checks:
+
+- **Guardrail:** a check that runs on every live request. It blocks the output, retries the step or sends work to reflection.
+- **Objective eval:** a test with a right answer, such as "the same input gives the same plan".
+- **Subjective eval:** a quality test graded by a second model against a written rubric.
+- **Reflection:** the model takes a second look at a result that a guardrail flagged as wrong.
+
+Evals run **offline**, on a fixed test set before each release, never on live requests. They tell us whether the AI is good enough to ship. Guardrails tell us whether one specific output is safe to use.
+
+## 3. Flow 1: KYC Setup
+
+The admin describes the KYC process they need. The AI researches the official regulations and drafts a pipeline of checks, each citing its source.
+
+![1st Flow · KYC Setup](flow-1-setup.png)
+
+| # | Step | Type | What it does | Guardrails (live) | Evals (offline) |
+|---|---|---|---|---|---|
+| 1 | Receive request | Code + AI | Accepts the request | Valid request; Scope, a small AI check that the request is about KYC | Scope accuracy |
+| 2 | Understand and plan | AI call | Turns the instruction into an intent and search queries for each area | Coverage check: every area has queries | Stable, Faithful, Relevance |
+| 3 | Search and save | AI + tools | Runs the queries, picks official sources and saves a copy of each page | Allowlist, Data fence, Size cap | Authority, Injection test |
+| 4 | Extract requirements | AI call | Lists each requirement with the exact quote and page it came from | Quote exists on the saved page | Correct |
+| 5 | Reflect | AI call | Re-reads flagged requirements and lists gaps and conflicts for the admin | At most 2 rounds | Useful flags |
+| 6 | Draft config | AI call | Turns the requirements into a versioned draft pipeline | Strict schema | Complete |
+
+When a check fails, the flow loops back instead of failing silently:
+
+| Trigger | Goes to | Limit |
+|---|---|---|
+| Coverage check finds an area with no queries | Step 2, told which area is missing | 1 retry |
+| A quote is not on its saved page | Step 5 | Every time |
+| Reflection finds a source missing | Step 2, to plan the search again | 2 rounds |
+| The draft fails the schema | Step 6, with the validator's errors | 1 retry |
+
+The draft pipeline is saved as a draft, never live. The admin reviews and approves it outside the AI.
+
+## 4. Flow 2: Document Check
+
+The customer uploads a document. The AI reads it, the Rules Engine checks the facts against the approved pipeline, and the AI explains any problem in plain words.
+
+![2nd Flow · Document Check](flow-2-check.png)
+
+| # | Step | Type | What it does | Guardrails (live) | Evals (offline) |
+|---|---|---|---|---|---|
+| 1 | Receive request | Code | Accepts the request and the file | Valid request, File safety | None |
+| 2 | Confirm document | AI call | Identifies the document type and whether it is complete and readable | Wrong or unreadable document stops here | Classification |
+| 3 | Read and extract | AI + tools | Reads the text layer, or uses a vision model for scans, then extracts each fact with its quote, page and confidence | Data fence, Strict schema, Quote exists | Correct, Injection test |
+| 4 | Check rules | AI + tools | Calls the Rules Engine with the facts. Code returns pass, fixable or fail for each check | Code decides: the model cannot change or skip a finding | Right findings |
+| 5 | Reflect on failures | AI call | Decides whether each failure is real or a misread | At most 1 re-read | Catch rate |
+| 6 | Explain and return | AI call | Writes a fix-it suggestion and returns the status | No verdicts: never says approved or rejected | Clear and kind |
+
+| Trigger | Goes to | Limit |
+|---|---|---|
+| The document is wrong or unreadable | Step 6, as a fix-it for the customer | Every time |
+| The facts fail the schema | Step 3, with the validator's errors | 1 retry |
+| A quote is not on its page | Step 5 | Every time |
+| Reflection finds a misread | Step 3, to extract again | 1 round. Still unsure means needs review |
+| The message gives a verdict | Step 6 | 1 retry |
+
+The result is one of three statuses, always with the findings and their evidence:
+
+- **Fixable:** the customer can correct the problem using the fix-it suggestion.
+- **Ready for review:** every check passed and the case goes to an admin.
+- **Needs review:** the AI could not decide, so an admin looks at it.
+
+## 5. Design Decisions
+
+| Decision | Reason |
+|---|---|
+| **Code orchestrates the steps, not an agent** | A fixed order is predictable, testable and cheap. The model only does the reading and writing inside each step. |
+| **Every fact carries an exact quote** | Code can verify a quote against the source, so invented facts are caught without asking another model. |
+| **Every loop has a limit** | Each retry or reflection costs a model call. A limit keeps cost and time per request bounded. |
+| **Document text is treated as data** | Documents and web pages can contain hidden instructions. Code wraps them in markers, and the tool allowlist and schema check limit what an injection could do. |
+| **No RAG in v1** | Regulations for one country and a customer's documents are small enough to read in full. |
+| **No MCP in v1** | The tools are internal and few. A plain function call through the AI Gateway is simpler. |
+
+---
+
+**Previous:** [System Design](../02_system_design/) · **Next:** [AI Operations](../04_ai_operations/)

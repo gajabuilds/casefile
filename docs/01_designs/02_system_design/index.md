@@ -109,9 +109,9 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 
 ## 9. Later Documents
 
-- **AI Design:** the reading pipeline, Draft agent, tools, prompts, RAG over regulations and vision.
+- **[AI Design](../03_ai_design/):** the two AI flows, with their guardrails, evals and retry limits.
 - **Infrastructure:** hosting, deployment, scaling and storage choices.
 
 ---
 
-**Previous:** [Business Requirements](../01_business_requirement/)
+**Previous:** [Business Requirements](../01_business_requirement/) · **Next:** [AI Design](../03_ai_design/)
