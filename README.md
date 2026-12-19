@@ -4,7 +4,7 @@
 
 Casefile is an AI agent that checks a customer's KYC documents for a compliance team. A business describes its KYC process once; Casefile turns it into a checklist, guides each customer, catches fixable mistakes on the spot, and hands the reviewer a case file where every finding cites its page and quote. A person makes every decision.
 
-**Status: day 1, design.** No code yet. The build happens in public, one step a day.
+**Status: day 2, design.** No code yet. The build happens in public, one step a day.
 
 ## The problem
 
@@ -34,6 +34,8 @@ Every model call and its cost is logged.
 
 1. [Business Requirements](docs/01_designs/01_business_requirement/): who it's for and how it works
 2. [System Design](docs/01_designs/02_system_design/): the building blocks and how they work together
+3. [AI Design](docs/01_designs/03_ai_design/): the two AI flows, with their guardrails, evals and retry limits
+4. [AI Operations](docs/01_designs/04_ai_operations/): models, cost, OpenTelemetry tracing, releases and monitoring
 
 ## Ground rules
 
