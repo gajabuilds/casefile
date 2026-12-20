@@ -36,7 +36,7 @@ Evals run **offline**, on a fixed test set before each release, never on live re
 
 ## 3. Flow 1: KYC Setup
 
-The admin describes the KYC process they need. The AI researches the official regulations and drafts a pipeline of checks, each citing its source.
+The admin describes the KYC process they need. It runs in two phases with the admin in between. First the AI researches and shows what it understood and which official pages it found. The admin removes or adds pages, or corrects the description and researches again. Once the admin confirms, the AI drafts a pipeline of checks, each citing one of those pages.
 
 ![1st Flow · KYC Setup](flow-1-setup.png)
 
@@ -44,9 +44,9 @@ The admin describes the KYC process they need. The AI researches the official re
 |---|---|---|---|---|---|
 | 1 | Receive request | Code + AI | Accepts the request | Valid request; Scope, a small AI check that the request is about KYC | Scope accuracy |
 | 2 | Understand and plan | AI call | Turns the instruction into an intent and search queries for each area | Coverage check: every area has queries | Stable, Faithful, Relevance |
-| 3 | Search and save | AI + tools | Runs the queries, picks official sources and saves a copy of each page | Allowlist, Data fence, Size cap | Authority, Injection test |
+| 3 | Search and read | AI + tools | Runs the queries, picks pages, regulator sites first, and saves a copy of each readable one. The admin judges every page | Data fence, Size cap | Authority, Injection test |
 | 4 | Extract requirements | AI call | Lists each requirement with the exact quote and page it came from | Quote exists on the saved page | Correct |
-| 5 | Reflect | AI call | Re-reads flagged requirements and lists gaps and conflicts for the admin | At most 2 rounds | Useful flags |
+| 5 | Reflect | AI call | Re-reads flagged requirements and lists gaps, missing areas and conflicts for the admin. It never searches | One pass | Useful flags |
 | 6 | Draft config | AI call | Turns the requirements into a versioned draft pipeline | Strict schema | Complete |
 
 When a check fails, the flow loops back instead of failing silently:
@@ -55,7 +55,7 @@ When a check fails, the flow loops back instead of failing silently:
 |---|---|---|
 | Coverage check finds an area with no queries | Step 2, told which area is missing | 1 retry |
 | A quote is not on its saved page | Step 5 | Every time |
-| Reflection finds a source missing | Step 2, to plan the search again | 2 rounds |
+| Reflection finds an area no source covers | The admin, as a gap: add a page and draft again | none: a person decides |
 | The draft fails the schema | Step 6, with the validator's errors | 1 retry |
 
 The draft pipeline is saved as a draft, never live. The admin reviews and approves it outside the AI.

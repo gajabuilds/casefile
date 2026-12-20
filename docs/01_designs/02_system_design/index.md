@@ -44,7 +44,7 @@ Casefile is a **client–server system with background workers**. Two clients ta
 | **Admin Panel** | Sets up KYC processes, approves pipelines, reviews cases and disputes, edits rules, shows cost |
 | **API** | Single entry point. Authenticates, validates, stores and responds immediately. Never calls a model. |
 | **Queue** | Holds jobs for the workers and keeps them until they finish |
-| **Draft Worker** | Runs the Draft agent: researches the regulations, drafts a pipeline, then reviews its own draft against the sources |
+| **Draft Worker** | Runs the Draft agent in two phases: first it finds the official regulation pages, then, once the admin confirms them, it drafts a pipeline and reviews its own draft against those pages |
 | **Check Worker** | Runs one case through the AI and keeps the evidence trail. Safe to retry. |
 | **AI Gateway** | The only path to the model provider. Picks a text or vision model, handles prompt versions, retries, cost and logging, and runs the AI's tool calls. |
 | **Rules Engine** | A tool the AI calls during a check. Turns verified facts into findings using the approved pipeline config. Plain code, so the same facts always give the same findings. |
@@ -59,10 +59,10 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 
 **Setup: configure a KYC process (S1–S6)**
 - **S1** The admin submits a process brief and document rules in the Admin Panel.
-- **S2** The API queues a `draft_pipeline` job.
+- **S2** The API queues a `research_sources` job.
 - **S3** The Draft Worker picks it up.
-- **S4** It searches the Regulation Index for the rules that apply.
-- **S5** It drafts the pipeline through the AI Gateway, then reviews its own draft against the sources.
+- **S4** It finds the official pages that apply and shows them to the admin, who removes, adds or researches again, then confirms. That queues a `draft_rules` job.
+- **S5** It drafts the pipeline from the confirmed pages through the AI Gateway, then reviews its own draft against them.
 - **S6** The draft is saved. The admin edits and approves it, and the new version goes live.
 
 **Check: review a customer's case (C1–C6)**
@@ -83,7 +83,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 | Interface | Shape |
 |---|---|
 | **Clients → API** | HTTPS and JSON. Uploads return a job id; clients follow the job's status. |
-| **API → Workers** | Jobs on the queue: `draft_pipeline`, `check_case` |
+| **API → Workers** | Jobs on the queue: `research_sources`, `draft_rules`, `check_case` |
 | **Workers → Model provider** | Only through the AI gateway, over HTTPS |
 | **AI → Rules Engine** | Tool call with verified facts. Returns findings. |
 

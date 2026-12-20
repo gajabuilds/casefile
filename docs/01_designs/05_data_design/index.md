@@ -9,7 +9,7 @@ Casefile keeps everything in one Postgres database, plus a folder for uploaded f
 | Need | Where | Why |
 |---|---|---|
 | Records | Postgres tables | One dependency, strong types and constraints, JSON columns for rules |
-| Uploaded documents and saved regulation pages | Files on disk, behind the `Store` interface | Files don't belong in the database. A system that plugs in can swap the folder for object storage. |
+| Uploaded documents and saved regulation pages | Files on disk, behind the `FileStore` interface | Files don't belong in the database. A system that plugs in can swap the folder for object storage. |
 | Job queue | A Postgres table | Workers claim jobs safely with `FOR UPDATE SKIP LOCKED`, so no separate queue service is needed |
 | Audit log | A Postgres table that is only ever inserted into | Every action stays traceable |
 
@@ -32,13 +32,13 @@ erDiagram
 
 Every id is a string with a type prefix, such as `case_01J…`. Every time is stored in UTC.
 
-**`pipelines`**: one KYC process, such as "UAE individual investor".
+**`pipelines`**: one KYC process, such as "Saudi individual investor".
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | text | `pip_…` |
 | `name` | text | |
-| `country` | text | ISO 3166 code, such as `AE` |
+| `country` | text | ISO 3166 code, such as `SA` |
 | `customer_type` | text | `individual` or `company` |
 | `current_version_id` | text, nullable | the approved version new cases use |
 | `created_at` | timestamp | |
@@ -50,14 +50,18 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `id` | text | `pv_…` |
 | `pipeline_id` | text | |
 | `number` | integer | 1, 2, 3… within the pipeline |
-| `description` | text | what the admin asked for |
+| `description` | text | what the admin asked for; the admin may correct it before drafting |
+| `research` | JSON, nullable | what the AI understood: its intent and the search queries for each KYC area |
 | `documents` | JSON | the document types this version accepts, which are required, and their formats |
 | `rules` | JSON | the rules, in the format in [section 3](#3-rules) |
-| `status` | text | `drafting`, `draft`, `approved` or `failed` |
+| `status` | text | `researching`, `sources_ready`, `drafting`, `draft`, `approved` or `failed` |
+| `review_notes` | JSON, nullable | what the AI couldn't settle: gaps, conflicts between sources, and requirements dropped for having no exact quote |
+| `error_code` | text, nullable | why research or drafting failed, such as `ai_unavailable`; set only when `status` is `failed` |
+| `cost_usd` | number, nullable | what the AI calls for this version cost, research and drafting together |
 | `created_at` | timestamp | |
 | `approved_at` | timestamp, nullable | |
 
-**`sources`**: a regulation page the builder found and saved, so every rule can cite it.
+**`sources`**: a regulation page the AI found or the admin added. The admin reviews them before drafting, and every rule cites a saved one.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -65,7 +69,11 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `pipeline_version_id` | text | |
 | `url` | text | where the page was found |
 | `title` | text | |
-| `file_path` | text | the saved copy, so quotes can be checked even if the page changes |
+| `area` | text | the KYC area it covers, such as `identity` |
+| `origin` | text | `ai` or `admin`. Researching again replaces the AI's sources and keeps the admin's |
+| `status` | text | `pending` (added by the admin, not read yet), `saved`, or `blocked` when it can't be used |
+| `problem` | text, nullable | why a `blocked` page can't be used: it couldn't be read |
+| `file_path` | text, nullable | the saved copy, so quotes can be checked even if the page changes; empty when `blocked` |
 | `fetched_at` | timestamp | |
 
 **`cases`**: one customer going through one pipeline version.
@@ -85,7 +93,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `id` | text | `doc_…` |
 | `case_id` | text | |
 | `type` | text | one of the types the case's pipeline version accepts, such as `passport` or `proof_of_address` |
-| `file_path` | text | where the `Store` keeps the file |
+| `file_path` | text | where the `FileStore` keeps the file |
 | `content_type` | text | `application/pdf`, `image/jpeg` or `image/png` |
 | `size_bytes`, `page_count` | integer | |
 | `uploaded_at` | timestamp | |
@@ -118,7 +126,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | Column | Type | Notes |
 |---|---|---|
 | `id` | text | `job_…` |
-| `kind` | text | `draft_pipeline` or `check_case`, named after the function the worker runs |
+| `kind` | text | `research_sources`, `draft_rules` or `check_case`, named after the function the worker runs |
 | `subject_id` | text | the pipeline version or case the job works on |
 | `status` | text | `queued`, `running`, `done` or `failed` |
 | `attempts` | integer | |
