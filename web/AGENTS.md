@@ -1,0 +1,339 @@
+# Web guide
+
+Strict rules for every file in `web/`. The web app is one client of the engine's HTTP API, with no special access: anything it does, another system could do too. They add to the root [AGENTS.md](../AGENTS.md) and never contradict it. The tools below enforce most of them. Where a tool can't, a reviewer does.
+
+## Toolchain
+
+| Job | Tool | Setting |
+|---|---|---|
+| Build | Vite | React + TypeScript template |
+| UI | React 19, Tailwind, shadcn/ui | |
+| Server data | TanStack Query | |
+| API types | openapi-typescript | generated from the engine's OpenAPI schema |
+| Format | prettier | print width 100, double quotes, trailing commas, `prettier-plugin-tailwindcss` |
+| Lint | eslint | `typescript-eslint` strict type-checked, `react-hooks`, `jsx-a11y`, `simple-import-sort` |
+| Types | tsc | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
+| Unit tests | vitest, Testing Library, user-event | |
+| API mocks | MSW | mocks at the network level |
+
+A file that fails `make lint` or `make types` is not done.
+
+## Folder structure
+
+```
+web/src/
+├── main.tsx              # mounts the app
+├── App.tsx               # layout and page switcher
+├── pages/                # one file per page: Admin, Customer, Results
+├── components/           # components used by more than one page
+│   ├── admin/            # components only the Admin page uses
+│   ├── customer/         # components only the Customer page uses
+│   ├── results/          # components only the Results page uses
+│   └── ui/               # shadcn/ui components, left as generated
+├── api/
+│   ├── schema.ts         # generated from the engine, never edited by hand
+│   ├── builder.ts        # calls to the builder routes
+│   └── checker.ts        # calls to the checker routes
+├── hooks/                # custom hooks
+├── lib/                  # small pure helpers
+├── styles/
+│   ├── tokens.css        # the design system: every colour, size and font
+│   └── index.css         # Tailwind setup and base styles
+└── test/
+    ├── render.tsx        # renderWithProviders(): query client, theme
+    ├── server.ts         # the MSW server used by every test
+    └── handlers.ts       # default API responses, built from synthetic data
+```
+
+`api/builder.ts` and `api/checker.ts` mirror the engine's `api/builder.py` and `api/checker.py`, function for function.
+
+## Where new code goes
+
+| Adding | Goes in | Also add |
+|---|---|---|
+| A page | `pages/<Name>Page.tsx` | its entry in the page switcher in `App.tsx`, a folder `components/<name>/` |
+| A component one page uses | `components/<page>/<Name>.tsx` | `<Name>.test.tsx` beside it if it has behaviour |
+| A component two or more pages use | `components/<Name>.tsx` | move it here from a page folder as soon as a second page needs it |
+| A shadcn/ui component | `components/ui/`, through the shadcn CLI only | nothing; never edit it by hand |
+| A hook | `hooks/use<Name>.ts` | a test if it holds logic |
+| An API call | `api/builder.ts` or `api/checker.ts`, matching the engine route | regenerate `api/schema.ts` first |
+| A pure helper | `lib/<name>.ts` | `<name>.test.ts` beside it |
+| A design token | `styles/tokens.css`, both themes | its row in the design system tables below |
+
+Folder names are lowercase single words. Component files are PascalCase, everything else camelCase.
+
+## File layout
+
+Every component file follows this order:
+
+```tsx
+import { useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import type { Finding } from "@/api/schema";
+
+type FindingCardProps = {
+  finding: Finding;
+  onOpenQuote: (finding: Finding) => void;
+};
+
+/** One rule result, with the quote that supports it. */
+export function FindingCard({ finding, onOpenQuote }: FindingCardProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  function handleToggle() {
+    setIsExpanded((current) => !current);
+  }
+
+  return (
+    <article className="rounded-xl border p-4">
+      <Badge variant={statusVariant(finding.status)}>{finding.status}</Badge>
+      ...
+    </article>
+  );
+}
+
+function statusVariant(status: Finding["status"]) {
+  ...
+}
+```
+
+1. Imports
+2. Types
+3. The exported component
+4. Helpers, in the order the component uses them
+
+## Components
+
+- Function components only.
+- One exported component per file. The file name matches it: `FindingCard.tsx`.
+- Named exports only. No default exports.
+- Props type is named `<Component>Props` and destructured in the signature.
+- Under 120 lines. If it grows, split it into smaller components.
+- Components show data and raise events. They don't fetch, and they hold no business logic.
+- Pages fetch data through hooks and pass it down.
+
+## Naming
+
+| Kind | Convention | Example |
+|---|---|---|
+| Components | PascalCase | `FindingCard` |
+| Hooks | `use` + noun | `useCaseFile` |
+| Event props | `on` + event | `onApprove` |
+| Event handlers | `handle` + event | `handleApprove` |
+| Booleans | `is` / `has` / `should` | `isLoading`, `hasQuote` |
+| Constants | UPPER_SNAKE_CASE | `MAX_UPLOAD_MB` |
+| Files | PascalCase for components, camelCase otherwise | `FindingCard.tsx`, `formatDate.ts` |
+
+- No abbreviations: `document`, not `doc`; `button`, not `btn`.
+- Names match the engine. A `Finding` in Python is a `Finding` in TypeScript.
+
+## Types
+
+- No `any`. No `!` non-null assertions.
+- No `as` casts, except inside `api/` where response data enters the app.
+- Fixed sets of values are string unions, never TypeScript `enum`.
+- API types come from `api/schema.ts`. Never redefine an engine type by hand.
+- Use `type`, not `interface`, for consistency.
+
+## Data and state
+
+- Server data goes through TanStack Query hooks in `hooks/`. No `fetch` inside components.
+- Local UI state uses `useState`. No global store.
+- Derive values during render instead of copying them into state.
+- `useEffect` is for syncing with something outside React. Not for deriving data and not for fetching.
+
+## API calls
+
+- Every call to the engine is a function in `api/builder.ts` or `api/checker.ts`, named after its engine route handler in camelCase: `get_case` becomes `getCase`.
+- Functions take and return types from `api/schema.ts`. Nothing outside `api/` knows about URLs, methods or headers.
+- Query keys come from one factory per part, never written inline:
+
+```ts
+export const caseKeys = {
+  all: ["cases"] as const,
+  detail: (caseId: string) => ["cases", caseId] as const,
+};
+```
+
+- Hooks wrap these functions: `useCase(caseId)` for queries, `useStartChecks()` for mutations.
+- Polling for background work lives in the hook. It stops as soon as the status is `done` or `failed`.
+
+## Errors
+
+**From the API**
+
+- `api/` is the only place that reads responses. Any non-2xx response becomes an `ApiError` with `code`, `message` and `traceId`.
+- Components and hooks never inspect raw responses or status numbers.
+
+**What the user sees**
+
+- Messages come from `lib/errorMessages.ts`, which maps each error `code` to plain words. Never show a raw engine message, a status number or a stack trace.
+- Every message says what to do next: "This file can't be read. Upload a clearer scan."
+- Show the trace id small and selectable, as "Reference: 4bf92f35", so a problem can be traced.
+- A finding with status `fix` is a result, not an error. It's shown in the results, never as a red error banner.
+
+**Where it shows**
+
+| Failure | Shown as |
+|---|---|
+| A form field is invalid | inline, under the field |
+| An action fails (save, upload, approve) | a toast, and the form keeps what the user typed |
+| A page can't load its data | an error state in place of the content, with a Retry button |
+| A component crashes | the page's `ErrorBoundary` fallback, with a Reload button |
+
+- Every page is wrapped in an `ErrorBoundary`.
+- Every query has three designed states: loading, error and empty. None of them is a blank screen.
+
+**Retries**
+
+- Queries retry once on network errors and never on 4xx responses.
+- Mutations never retry on their own. The user decides.
+
+**Catching**
+
+- No empty `catch`. No `catch` that only logs.
+
+## Logging
+
+- No `console.log` in committed code. eslint's `no-console` rule enforces it.
+- All logging goes through `lib/logger.ts`, the only file allowed to use `console`.
+- Errors are logged with their `code` and `traceId`, so they match the engine's logs.
+- Never log document contents, form values or personal data.
+
+## Design system
+
+Every visual value lives in one file, `styles/tokens.css`, as a CSS variable. Tailwind reads the variables through `@theme`. Components use Tailwind classes that point at tokens, never raw values.
+
+Change a token and the whole app changes. No component needs editing.
+
+### Theme
+
+- Light and dark themes are two sets of the same variables: `:root` for light, `.dark` for dark.
+- `ThemeProvider` puts the `dark` class on `<html>`. It starts from the system setting and remembers the user's choice in `localStorage`.
+- Components never check the theme. They use semantic tokens, and the tokens switch.
+
+### Colour
+
+Brand colours come from the Casefile logo.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `background` | `#FFFFFF` | `#0B1220` | page |
+| `surface` | `#F8FAFC` | `#111A2E` | cards, panels |
+| `border` | `#E2E8F0` | `#1E293B` | dividers, card edges |
+| `foreground` | `#1E293B` | `#E2E8F0` | main text |
+| `muted` | `#64748B` | `#94A3B8` | secondary text |
+| `primary` | `#0D9488` | `#14B8A6` | main actions, focus ring |
+| `accent` | `#2563EB` | `#60A5FA` | links, highlights |
+
+Status colours, one per finding result. Each has a text colour and a soft background:
+
+| Token | Meaning |
+|---|---|
+| `pass` | the check passed |
+| `fix` | the customer can fix it (re-upload, missing page) |
+| `fail` | the check failed; the admin must look |
+| `review` | waiting on a person |
+
+- Components use semantic names only: `bg-surface`, `text-muted`, `text-fail`. Never `bg-slate-50` or `text-red-600`.
+- Text and background pairs meet WCAG AA contrast (4.5:1 for body text) in both themes.
+
+### Typography
+
+- Fonts: **Inter** for the interface, **JetBrains Mono** for quotes from documents, ids and numbers that need to line up. Both are self-hosted, no font CDN.
+- Use the named text styles only. No one-off font sizes.
+
+| Style | Size / line height | Weight | Use |
+|---|---|---|---|
+| `text-display` | 36 / 44 | 700 | page title, once per page |
+| `text-title` | 24 / 32 | 600 | section title |
+| `text-heading` | 18 / 28 | 600 | card title |
+| `text-body` | 15 / 24 | 400 | default text |
+| `text-small` | 13 / 20 | 400 | labels, table cells |
+| `text-caption` | 12 / 16 | 500 | badges, metadata |
+| `text-quote` | 14 / 22, mono | 400 | evidence quoted from a document |
+
+### Spacing
+
+- A 4px grid. Use these steps only: `1` (4px), `2` (8px), `3` (12px), `4` (16px), `6` (24px), `8` (32px), `12` (48px), `16` (64px).
+- Inside a component: `2` to `4`. Between components: `6` to `8`. Between page sections: `12` to `16`.
+- Use `gap` on flex and grid layouts instead of margins on children.
+
+### Shape and depth
+
+| Token | Value | Use |
+|---|---|---|
+| `radius-sm` | 6px | badges, inputs |
+| `radius-md` | 10px | buttons |
+| `radius-lg` | 14px | cards, panels |
+| `shadow-card` | soft, one layer | cards on the light theme; dark uses borders instead |
+
+- Motion is for feedback only, using Tailwind's default `transition` timing. No custom animations.
+
+### Layout
+
+- Content width: at most `1120px`, centred.
+- Breakpoints: Tailwind defaults (`sm`, `md`, `lg`). Design for `lg` first. Every page still works at `sm`.
+- Icons: lucide-react, sizes `16` and `20` only, stroke `1.75`.
+
+## Styling
+
+- Tailwind classes only, pointing at tokens. No inline `style` objects. No raw hex, px or font sizes in components.
+- No CSS files beyond `styles/tokens.css` and `styles/index.css`.
+- Class order is sorted by the prettier Tailwind plugin.
+- Conditional classes use `cn()` from `lib/cn.ts`.
+- shadcn/ui components in `components/ui/` stay as generated, so upgrades stay easy. They read the same tokens. Customise by wrapping them.
+- Every screen is checked in both themes before it's done.
+
+## Accessibility
+
+- Use semantic elements: `button` for actions, `a` for navigation, `main`, `nav`, `section`, `article`.
+- Every input has a label. Every image has `alt` text.
+- Everything works with the keyboard.
+- Status is never shown by colour alone. A failed check has a label or icon as well.
+
+## Comments
+
+- Every exported component and hook has a one-line JSDoc comment.
+- Comments explain why, not what.
+- No commented-out code.
+
+## Tests
+
+**Where tests live**
+
+- Unit tests sit next to the file they test: `FindingCard.tsx` and `FindingCard.test.tsx`.
+
+**Names**
+
+- `describe` names the component. `it` is a sentence about behaviour: `it("shows the quote when the finding is expanded")`.
+
+**Rendering**
+
+- Always render with `renderWithProviders()` from `test/render.tsx`. It gives a fresh query client with retries off, and the theme.
+
+**Finding elements**
+
+- Find elements the way a user would, in this order: `getByRole`, `getByLabelText`, `getByText`.
+- `getByTestId` only when nothing else works, with a comment saying why.
+- Never `querySelector`, class names or component internals.
+
+**Interacting**
+
+- Use `userEvent`, never `fireEvent`. Always `await` it.
+- Wait for results with `findBy…` queries, never with timers.
+
+**The API**
+
+- MSW intercepts requests at the network level. Components and hooks are never mocked.
+- Default responses live in `test/handlers.ts`. A test overrides one handler to set up its case, like an error response.
+
+**What every page test covers**
+
+- The loading state, the error state with its Retry button, the empty state and the loaded state.
+
+**Not allowed**
+
+- Snapshot tests of markup. They break on every change and catch nothing.
+- Tests of shadcn/ui components or generated API types.
