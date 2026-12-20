@@ -1,4 +1,7 @@
-"""What the admin sends to set up a KYC pipeline, and what comes back."""
+"""What the admin sends to set up a KYC pipeline, and what comes back.
+
+PipelineRequest is also the builder's input: builder.main.setup_pipeline() takes it as is.
+"""
 
 from typing import Annotated
 
@@ -12,17 +15,20 @@ RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_lengt
 SourceUrl = Annotated[AnyUrl, UrlConstraints(allowed_schemes=["https"])]
 
 
-class SetupPipelineRequest(BaseModel):
-    """The admin's request for a new KYC pipeline."""
-
-    # JSON is camelCase, Python is snake_case. Unknown fields are rejected, not ignored.
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+class PipelineRequest(BaseModel):
+    """What the admin asks for. Its field rules are step 1's Valid request guardrail."""
 
     country: RequiredText
     customer: RequiredText
     product: RequiredText
     sources: list[SourceUrl] = []
     instruction: RequiredText
+
+
+class SetupPipelineRequest(PipelineRequest):
+    """The admin's request as JSON: camelCase, and unknown fields are rejected, not ignored."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
 
 
 class SetupPipelineResponse(BaseModel):

@@ -9,4 +9,3 @@ from typing import Literal
 # approved: live; customer checks use it.
 # failed: a run stopped; the admin fixes it and retries.
 PipelineStatus = Literal["pending", "researched", "drafted", "approved", "failed"]
-

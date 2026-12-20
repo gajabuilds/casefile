@@ -15,6 +15,10 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
+# LiteLLM uses the model price list that ships with its pinned version, instead of fetching one
+# from GitHub at start-up.
+ENV LITELLM_LOCAL_MODEL_COST_MAP=True
+
 EXPOSE 8000
 
 # ---- dev ----

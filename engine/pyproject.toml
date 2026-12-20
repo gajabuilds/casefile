@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "asyncpg>=0.30",
     "fastapi>=0.115",
+    "litellm==1.114.2",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
     "opentelemetry-instrumentation-fastapi>=0.67b2",
     "opentelemetry-instrumentation-sqlalchemy>=0.67b2",
@@ -50,6 +51,8 @@ max-complexity = 8
 [tool.ruff.lint.per-file-ignores]
 # Test names describe the behaviour, so test functions need no docstring.
 "tests/**" = ["D103"]
+# Evals are command-line reports, so they print.
+"evals/**" = ["T201"]
 
 [tool.pyright]
 include = ["src", "tests"]

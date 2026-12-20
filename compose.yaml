@@ -32,6 +32,7 @@ services:
       # Mount the code, not the virtual environment, so uvicorn reloads on every save.
       - ./engine/src:/engine/src
       - ./engine/tests:/engine/tests
+      - ./engine/evals:/engine/evals
       - ./engine/pyproject.toml:/engine/pyproject.toml
     depends_on:
       db:

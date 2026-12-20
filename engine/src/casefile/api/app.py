@@ -6,6 +6,7 @@ from opentelemetry.trace import TracerProvider
 from starlette.middleware.base import RequestResponseEndpoint
 
 from casefile.api import health
+from casefile.api.errors import add_error_handlers
 from casefile.api.routes.builder.fetch_pipeline import route as fetch_pipeline
 from casefile.api.routes.builder.setup_pipeline import route as setup_pipeline
 from casefile.store.database import engine
@@ -24,6 +25,8 @@ def create_app(tracer_provider: TracerProvider | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(setup_pipeline.router)
     app.include_router(fetch_pipeline.router)
+
+    add_error_handlers(app)
     app.middleware("http")(add_trace_id_header)
 
     # Every request becomes a trace, with this app's spans inside it.

@@ -89,7 +89,7 @@ Each part has a table of where new code goes: [engine](engine/AGENTS.md#where-ne
 
 **Imports flow one way**
 
-Code only imports from layers below it. Never sideways between `builder` and `checker`, never upward.
+Code only imports from layers below it. Never sideways between `builder` and `checker`, never upward, with one exception below.
 
 ```
 engine:  api  →  builder · checker  →  ai · rules · store  →  config · tracing · errors
@@ -98,7 +98,7 @@ web:     pages  →  components  →  components/ui
          lib is used by anyone and imports nothing from the project
 ```
 
-- Nothing in the engine imports from `api/`. That's what lets another system use the engine as a library.
+- Nothing in the engine imports from `api/`, except a route's request model: the flow it calls may take that model as its input, imported from the route's `models.py`. Responses, routes and anything else in `api/` stay out of reach.
 - `builder` never imports from `checker`, and the other way round. Code both need moves down a layer.
 - No barrel files. Python folders have no `__init__.py`. No `index.ts` that re-exports a folder.
 

@@ -40,7 +40,7 @@ engine/
 │       ├── store/             # Store interface, Postgres tables, files on disk, job queue
 │       │   └── database.py    # the shared Postgres connection
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
-│       └── api/               # HTTP layer; nothing else imports it
+│       └── api/               # HTTP layer; nothing else imports it, except request models
 │           ├── app.py         # creates the FastAPI app and registers routers
 │           ├── health.py      # GET /api/v1/health
 │           ├── builder.py     # routes for the builder
@@ -353,11 +353,14 @@ Evals are the release gate from [AI Operations](../docs/01_designs/04_ai_operati
 ```
 engine/evals/
 ├── builder/
-│   ├── cases/            # one YAML file per case: input and expected result
-│   └── scorers.py
+│   └── <step>/           # one folder per AI step, named like the step's folder in builder/
+│       ├── cases.jsonl   # one case per line: the input and the expected result
+│       ├── score.py      # how one case is judged right, and the pass rate
+│       └── run.py        # runs every case through the real step; prints the score and the cost
 └── checker/              # same shape as builder/
 ```
 
+- Run a step's eval with `python -m evals.builder.<step>.run`. `make eval` runs them all.
 - Each case states its input and its expected result. Checker cases point at documents in `data/synthetic/`.
 - Scorers compare fields exactly: the right documents found, the right status, the quote really on that page.
 - A model-as-judge scorer only where code can't compare, like whether a drafted checklist covers the regulation. Its rubric is written in the scorer.
