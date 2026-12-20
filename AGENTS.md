@@ -100,7 +100,7 @@ web:     pages  →  components  →  components/ui
 
 - Nothing in the engine imports from `api/`. That's what lets another system use the engine as a library.
 - `builder` never imports from `checker`, and the other way round. Code both need moves down a layer.
-- No barrel files. Python `__init__.py` files stay empty. No `index.ts` that re-exports a folder.
+- No barrel files. Python folders have no `__init__.py`. No `index.ts` that re-exports a folder.
 
 ## Reading order inside a file
 

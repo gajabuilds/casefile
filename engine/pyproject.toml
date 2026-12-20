@@ -48,8 +48,6 @@ convention = "google"
 max-complexity = 8
 
 [tool.ruff.lint.per-file-ignores]
-# Package markers stay empty, so they have no docstring.
-"__init__.py" = ["D104"]
 # Test names describe the behaviour, so test functions need no docstring.
 "tests/**" = ["D103"]
 
