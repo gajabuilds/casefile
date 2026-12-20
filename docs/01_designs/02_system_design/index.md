@@ -110,7 +110,8 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 ## 9. Later Documents
 
 - **[AI Design](../03_ai_design/):** the two AI flows, with their guardrails, evals and retry limits.
-- **Infrastructure:** hosting, deployment, scaling and storage choices.
+- **[AI Operations](../04_ai_operations/):** models, cost, tracing, releases and monitoring.
+- **[Data Design](../05_data_design/):** the database, rules, versions, jobs and the audit log.
 
 ---
 

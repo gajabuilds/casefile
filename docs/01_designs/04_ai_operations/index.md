@@ -102,4 +102,4 @@ Admins review every case and pipeline the AI produces. When an admin overrides t
 
 ---
 
-**Previous:** [AI Design](../03_ai_design/)
+**Previous:** [AI Design](../03_ai_design/) · **Next:** [Data Design](../05_data_design/)
