@@ -15,7 +15,9 @@ The model provider and the database sit behind small `Protocol` interfaces (`Mod
 
 ```
 engine/
-├── pyproject.toml
+├── Dockerfile                 # two targets: dev (live reload, dev tools) and prod (slim, non-root)
+├── pyproject.toml             # dependencies and tool settings: ruff, pyright, pytest
+├── uv.lock
 ├── src/
 │   └── casefile/
 │       ├── config.py          # every setting and limit, in one place
@@ -36,9 +38,11 @@ engine/
 │       │   └── schemas.py
 │       ├── rules/             # rule operators as pure functions, and the rule schema
 │       ├── store/             # Store interface, Postgres tables, files on disk, job queue
+│       │   └── database.py    # the shared Postgres connection
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it
 │           ├── app.py         # creates the FastAPI app and registers routers
+│           ├── health.py      # GET /api/v1/health
 │           ├── builder.py     # routes for the builder
 │           ├── checker.py     # routes for the checker
 │           └── errors.py      # turns errors into HTTP responses
@@ -65,7 +69,7 @@ Ruff rule set: `E, W, F, I, N, D, UP, B, A, C4, SIM, RET, PTH, PL, RUF, ANN, ERA
 - `C90` caps cyclomatic complexity at 8.
 - `ERA` bans commented-out code. `T20` bans `print`.
 
-A file that fails `make lint` or `make types` is not done.
+A file that fails `make check` is not done.
 
 ## Where new code goes
 
@@ -180,7 +184,7 @@ class Finding(BaseModel):
 - Every route declares `response_model`, `status_code`, a `summary`, and the error responses it can return. OpenAPI must describe the API fully without reading code.
 - Request and response models end in `Request` and `Response`: `CreatePipelineRequest`, `CaseResponse`. They live in the part's `schemas.py`.
 - API models inherit from `ApiModel`, which sets `alias_generator=to_camel`, `populate_by_name=True` and `extra="forbid"`. Python stays snake_case; JSON is camelCase.
-- `make types` regenerates the web app's API types from the running schema.
+- The web app's API types are generated from this OpenAPI schema, so a route change shows up as a type error in the web app.
 
 ## Database
 
@@ -344,7 +348,7 @@ engine/tests/
 
 Tests check code. Evals check the AI.
 
-Evals are the release gate from [AI Operations](../docs/01_designs/04_ai_operations/#3-release-gate), run by hand in this demo: a change to a prompt or a model is merged only when `make eval` scores no lower than before.
+Evals are the release gate from [AI Operations](../docs/01_designs/04_ai_operations/#3-release-gate), run by hand in this demo: a change to a prompt or a model is merged only when the evals score no lower than before.
 
 ```
 engine/evals/
@@ -358,5 +362,5 @@ engine/evals/
 - Scorers compare fields exactly: the right documents found, the right status, the quote really on that page.
 - A model-as-judge scorer only where code can't compare, like whether a drafted checklist covers the regulation. Its rubric is written in the scorer.
 - Every run prints the score per case and the total cost.
-- Evals call the real model and cost money. They run on demand with `make eval`, never in the normal test run.
+- Evals call the real model and cost money. They run on demand with `make eval`, added with the first eval, never as part of `make check`.
 

@@ -45,7 +45,35 @@ Casefile has two parts:
 | Web app | React, Vite, Tailwind, shadcn/ui, TanStack Query |
 | Tracing | OpenTelemetry |
 
-Instructions for running it locally arrive with the first code.
+## Run it locally
+
+You need Docker. Then:
+
+```bash
+make dev
+```
+
+This starts four services, and code changes reload live:
+
+| Service | Address |
+|---|---|
+| Web app | http://localhost:5173 |
+| Engine API docs | http://localhost:8000/docs |
+| Trace viewer (Jaeger) | http://localhost:16686 |
+| Postgres | localhost:5433 |
+
+Everything runs in Docker. These are all the commands:
+
+| Command | Does |
+|---|---|
+| `make dev` | start everything, with live reload |
+| `make down` | stop everything; the database keeps its data |
+| `make logs` | follow the logs of every service |
+| `make shell s=engine` | open a shell in a service: `engine`, `web`, or `db` for psql |
+| `make check` | run every check: lint, format, types and tests |
+| `make reset` | delete the database and start fresh |
+
+Docker here is for local development. Each part's Dockerfile also has a `prod` target, a slim image without live reload, but this demo isn't deployed anywhere.
 
 ## Design
 

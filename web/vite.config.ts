@@ -1,0 +1,19 @@
+import { fileURLToPath } from "node:url";
+
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+// Inside Docker Compose the engine is reachable by its service name; outside, on localhost.
+const ENGINE_URL = process.env.ENGINE_URL ?? "http://localhost:8000";
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+  server: {
+    port: 5173,
+    // The web app calls /api on its own origin; Vite forwards it to the engine.
+    proxy: { "/api": ENGINE_URL },
+  },
+});

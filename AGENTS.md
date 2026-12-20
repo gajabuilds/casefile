@@ -34,6 +34,9 @@ Don't build these. If a task seems to need one, stop and ask.
 
 ```
 casefile/
+├── compose.yaml           # local development: database, engine, web app, trace viewer
+├── Makefile               # the six commands, listed in the README
+├── .env.example           # every setting, with safe local defaults
 ├── engine/                # the Casefile engine: a Python package with an HTTP API
 ├── web/                   # the web app: screens for the admin and the customer
 ├── data/
@@ -416,12 +419,8 @@ No browser end-to-end tests. The whole app is checked by hand in each demo recor
 
 ## Checks
 
-Every check runs from one command at the repository root, and in CI on every push:
-
-- `make lint`: formatting and lint
-- `make types`: type checks
-- `make test`: tests
-- `make eval`: AI evals, on demand
+- `make check` runs every check: lint, format, types and tests, for the engine and the web app. Run it before every commit.
+- `make eval` runs the AI evals. It calls the real model and costs money, so it runs on demand, not as part of `make check`.
 
 ## Commits
 

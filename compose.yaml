@@ -1,0 +1,67 @@
+# Local development: the database, the engine, the web app and a trace viewer, with live reload.
+# Start everything with `make dev`.
+name: casefile
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${DB_PORT}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  engine:
+    build:
+      context: ./engine
+      target: dev
+    env_file: .env
+    environment:
+      # Overrides the localhost URLs in .env: inside Compose, services reach each other by name.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports:
+      - "${ENGINE_PORT}:8000"
+    volumes:
+      # Mount the code, not the virtual environment, so uvicorn reloads on every save.
+      - ./engine/src:/engine/src
+      - ./engine/tests:/engine/tests
+      - ./engine/pyproject.toml:/engine/pyproject.toml
+    depends_on:
+      db:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+
+  web:
+    build:
+      context: ./web
+      target: dev
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "${WEB_PORT}:5173"
+    volumes:
+      - ./web:/web
+      # Keep the image's node_modules, built for Linux, instead of the one on the host.
+      - /web/node_modules
+    depends_on:
+      - engine
+
+  # Receives OpenTelemetry traces from the engine and shows them in a web UI.
+  # Stands in for the collector and tracing backend in AI Operations; traces live in memory.
+  jaeger:
+    image: jaegertracing/jaeger:2.5.0
+    ports:
+      - "${TRACES_PORT}:16686"
+
+volumes:
+  db-data:

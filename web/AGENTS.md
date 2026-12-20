@@ -16,33 +16,39 @@ Strict rules for every file in `web/`. The web app is one client of the engine's
 | Unit tests | vitest, Testing Library, user-event | |
 | API mocks | MSW | mocks at the network level |
 
-A file that fails `make lint` or `make types` is not done.
+A file that fails `make check` is not done.
 
 ## Folder structure
 
 ```
-web/src/
-├── main.tsx              # mounts the app
-├── App.tsx               # layout and page switcher
-├── pages/                # one file per page: Admin, Customer, Results
-├── components/           # components used by more than one page
-│   ├── admin/            # components only the Admin page uses
-│   ├── customer/         # components only the Customer page uses
-│   ├── results/          # components only the Results page uses
-│   └── ui/               # shadcn/ui components, left as generated
-├── api/
-│   ├── schema.ts         # generated from the engine, never edited by hand
-│   ├── builder.ts        # calls to the builder routes
-│   └── checker.ts        # calls to the checker routes
-├── hooks/                # custom hooks
-├── lib/                  # small pure helpers
-├── styles/
-│   ├── tokens.css        # the design system: every colour, size and font
-│   └── index.css         # Tailwind setup and base styles
-└── test/
-    ├── render.tsx        # renderWithProviders(): query client, theme
-    ├── server.ts         # the MSW server used by every test
-    └── handlers.ts       # default API responses, built from synthetic data
+web/
+├── Dockerfile            # two targets: dev (Vite, live reload) and prod (built files served by nginx)
+├── nginx.conf.template   # prod only: serves the app and forwards /api to the engine
+├── index.html
+├── vite.config.ts        # forwards /api to the engine
+└── src/
+    ├── main.tsx              # mounts the app
+    ├── App.tsx               # layout and page switcher
+    ├── pages/                # one file per page: Admin, Customer, Results
+    ├── components/           # components used by more than one page
+    │   ├── admin/            # components only the Admin page uses
+    │   ├── customer/         # components only the Customer page uses
+    │   ├── results/          # components only the Results page uses
+    │   └── ui/               # shadcn/ui components, left as generated
+    ├── api/
+    │   ├── schema.ts         # generated from the engine, never edited by hand
+    │   ├── health.ts         # the health check
+    │   ├── builder.ts        # calls to the builder routes
+    │   └── checker.ts        # calls to the checker routes
+    ├── hooks/                # custom hooks
+    ├── lib/                  # small pure helpers
+    ├── styles/
+    │   ├── tokens.css        # the design system: every colour, size and font
+    │   └── index.css         # Tailwind setup and base styles
+    └── test/
+        ├── render.tsx        # renderWithProviders(): query client, theme
+        ├── server.ts         # the MSW server used by every test
+        └── handlers.ts       # default API responses, built from synthetic data
 ```
 
 `api/builder.ts` and `api/checker.ts` mirror the engine's `api/builder.py` and `api/checker.py`, function for function.

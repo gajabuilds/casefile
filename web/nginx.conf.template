@@ -1,0 +1,15 @@
+# Serves the built web app and forwards API calls to the engine. Used by the prod image only.
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    location /api/ {
+        proxy_pass ${ENGINE_URL};
+        proxy_set_header Host $host;
+    }
+
+    # Every other path is the single-page app.
+    location / {
+        try_files $uri /index.html;
+    }
+}
