@@ -4,7 +4,7 @@
 
 Casefile is an AI agent that checks a customer's KYC documents for a compliance team. A business describes its KYC process once; Casefile turns it into a checklist, guides each customer, catches fixable mistakes on the spot, and hands the reviewer a case file where every finding cites its page and quote. A person makes every decision.
 
-**Status: day 2, design.** No code yet. The build happens in public, one step a day.
+**Status: design done, build starting.** Days 0–2 were design. The build happens in public over the next three days, one step a day.
 
 ## The problem
 
@@ -25,10 +25,27 @@ AI can read these documents in seconds. But in compliance, an AI that summarises
 
 - **Setup, once per KYC process.** The admin describes the country, customer type and documents. Casefile researches the regulations and drafts a pipeline of checks with sources. The admin edits and approves it.
 - **Run, for every customer.** The customer uploads documents. Casefile reads them, verifies every fact against its page, and runs the rules. Fixable problems go straight back to the customer as clear errors.
-- **Review.** The reviewer gets a case file: each finding with its document, page and exact quote. They approve or reject, with a reason. Customers can dispute a result.
+- **Review.** The admin, the compliance reviewer, gets a case file: each finding with its document, page and exact quote. They approve or reject, with a reason. Customers can dispute a result.
 - **Feedback, by hand.** Every decision is saved with its reason. The admin uses them to update the rules as a new version. Casefile never changes its own rules.
 
 Every model call and its cost is logged.
+
+## How it's built
+
+Casefile has two parts:
+
+- **[`engine/`](engine/)**: the Casefile engine, a Python package with an HTTP API. Any system can plug into it, as a library or as a service. Inside it, the **builder** drafts a KYC pipeline from an admin's description, and the **checker** checks a customer's documents against it.
+- **[`web/`](web/)**: the web app, with screens for the admin and the customer. It's one client of the engine's API, with no special access.
+
+| Layer | Choice |
+|---|---|
+| Engine | Python 3.12, FastAPI, Pydantic |
+| AI | Claude, through one client that traces and costs every call |
+| Data | Postgres 16: records, rules, job queue and audit log; uploaded files on disk |
+| Web app | React, Vite, Tailwind, shadcn/ui, TanStack Query |
+| Tracing | OpenTelemetry |
+
+Instructions for running it locally arrive with the first code.
 
 ## Design
 
@@ -36,6 +53,17 @@ Every model call and its cost is logged.
 2. [System Design](docs/01_designs/02_system_design/): the building blocks and how they work together
 3. [AI Design](docs/01_designs/03_ai_design/): the two AI flows, with their guardrails, evals and retry limits
 4. [AI Operations](docs/01_designs/04_ai_operations/): models, cost, OpenTelemetry tracing, releases and monitoring
+5. [Data Design](docs/01_designs/05_data_design/): the database, how rules are stored and versioned, jobs and the audit log
+
+## What this demo leaves out
+
+The design describes the full product. To ship in three days, the demo leaves these out on purpose:
+
+- Login, roles and permissions. All screens are open.
+- Customer disputes.
+- Encrypting stored documents. Only synthetic documents are stored.
+- A fallback model, dashboards and alerts.
+- Anything that needs real customers or real KYC providers.
 
 ## Ground rules
 
@@ -43,8 +71,12 @@ Every model call and its cost is logged.
 - **It's a demo, not a compliance tool,** and not legal or compliance advice.
 - **Evidence or nothing.** If a claim can't be traced to a quote in a document, it doesn't ship.
 
+## Contributing
+
+The rules for working in this repository, for people and AI coding agents alike, are in [AGENTS.md](AGENTS.md).
+
 ## Follow the build
 
-Built in public, one short video per step on Instagram at **@gaja.builds**.
+Built in public, one short video per step, at **@gaja.builds** on Instagram and YouTube.
 
 Casefile is Agent 01 in a series. The idea came from leads found by [Kinfolk](https://github.com/gaju91/kinfolk), my networking agent.
