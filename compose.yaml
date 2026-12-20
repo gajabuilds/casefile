@@ -1,5 +1,5 @@
 # Local development: the database, the engine, the web app and a trace viewer, with live reload.
-# Start everything with `make dev`.
+# Start everything with `make dev`, then open http://app.casefile.localhost.
 name: casefile
 
 services:
@@ -28,8 +28,6 @@ services:
       # Overrides the localhost URLs in .env: inside Compose, services reach each other by name.
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-    ports:
-      - "${ENGINE_PORT}:8000"
     volumes:
       # Mount the code, not the virtual environment, so uvicorn reloads on every save.
       - ./engine/src:/engine/src
@@ -47,8 +45,6 @@ services:
       target: dev
     environment:
       ENGINE_URL: http://engine:8000
-    ports:
-      - "${WEB_PORT}:5173"
     volumes:
       - ./web:/web
       # Keep the image's node_modules, built for Linux, instead of the one on the host.
@@ -60,8 +56,18 @@ services:
   # Stands in for the collector and tracing backend in AI Operations; traces live in memory.
   jaeger:
     image: jaegertracing/jaeger:2.5.0
+
+  # The front door: routes app., api. and tracing.casefile.localhost to the right service.
+  proxy:
+    image: caddy:2.10-alpine
     ports:
-      - "${TRACES_PORT}:16686"
+      - "${PROXY_PORT}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - web
+      - engine
+      - jaeger
 
 volumes:
   db-data:

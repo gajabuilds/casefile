@@ -34,7 +34,8 @@ Don't build these. If a task seems to need one, stop and ask.
 
 ```
 casefile/
-├── compose.yaml           # local development: database, engine, web app, trace viewer
+├── compose.yaml           # local development: database, engine, web app, trace viewer, proxy
+├── Caddyfile              # routes app., api. and tracing.casefile.localhost to their services
 ├── Makefile               # the six commands, listed in the README
 ├── .env.example           # every setting, with safe local defaults
 ├── engine/                # the Casefile engine: a Python package with an HTTP API

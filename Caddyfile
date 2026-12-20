@@ -1,0 +1,16 @@
+# Local development only: gives each service its own name on port 80.
+# Every *.localhost name points at your own machine, so no hosts-file changes are needed.
+
+http://app.casefile.localhost {
+	reverse_proxy web:5173
+}
+
+http://api.casefile.localhost {
+	# The bare address opens the interactive API docs.
+	redir / /docs
+	reverse_proxy engine:8000
+}
+
+http://tracing.casefile.localhost {
+	reverse_proxy jaeger:16686
+}

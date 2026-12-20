@@ -53,14 +53,16 @@ You need Docker. Then:
 make dev
 ```
 
-This starts four services, and code changes reload live:
+This starts every service, and code changes reload live:
 
 | Service | Address |
 |---|---|
-| Web app | http://localhost:5173 |
-| Engine API docs | http://localhost:8000/docs |
-| Trace viewer (Jaeger) | http://localhost:16686 |
+| Web app | http://app.casefile.localhost |
+| Engine API and its docs | http://api.casefile.localhost |
+| Trace viewer (Jaeger) | http://tracing.casefile.localhost |
 | Postgres | localhost:5433 |
+
+Every `*.localhost` name points at your own machine, so these work with no setup. A small proxy, Caddy, routes each name to its service.
 
 Everything runs in Docker. These are all the commands:
 
