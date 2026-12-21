@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # Design allows one: enough to fill a gap, and the cost stays bounded.
     research_retries: int = 1
 
+    # How many times the model client asks again when a model sends back an empty answer.
+    # DeepSeek's JSON mode sometimes does, and its docs say to ask again. Each retry is a model
+    # call, so one keeps the cost bounded; a second empty answer is an AIError.
+    model_retries: int = 1
+
     # The key for Tavily, the web search step 2 uses. Unset means the search can't run.
     tavily_api_key: SecretStr | None = None
 
