@@ -6,7 +6,7 @@ Strict rules for every Python file in `engine/`. They add to the root [AGENTS.md
 
 The engine is an installable Python package, `casefile`, with an HTTP API on top. Another system can use it either way:
 
-- **As a library:** `from casefile.checker.check import check_case`
+- **As a library:** `from casefile.builder.main import setup_pipeline`
 - **As a service:** run the API and call `/api/v1/...`
 
 The model provider and the database sit behind small `Protocol` interfaces (`ModelClient`, `Store`). A system that plugs in can swap them without touching `builder`, `checker` or `rules`.
@@ -23,19 +23,18 @@ engine/
 │       ├── config.py          # every setting and limit, in one place
 │       ├── tracing.py         # logging and OpenTelemetry tracing
 │       ├── errors.py          # CasefileError and the shared error codes
-│       ├── ai/                # the only code that talks to a model
+│       ├── pipeline.py        # what a pipeline is, such as its statuses; shared by every layer
+│       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
-│       │   └── prompts/       # one file per prompt
+│       │   └── tools/         # tools a step's code calls, such as web search
+│       │       └── web_search.py  # the only code that searches the web: an MCP client of Tavily
 │       ├── builder/           # description of a KYC process → pipeline of checks
-│       │   ├── draft.py       # draft_pipeline(): runs the steps in order
-│       │   ├── steps.py       # one function per step
-│       │   ├── guardrails.py  # checks on each step's input and output
-│       │   └── schemas.py     # the data each step takes and returns
-│       ├── checker/           # customer documents + pipeline → findings
-│       │   ├── check.py       # check_case(): runs the steps in order
-│       │   ├── steps.py
-│       │   ├── guardrails.py
-│       │   └── schemas.py
+│       │   ├── main.py        # setup_pipeline(): runs the steps in order
+│       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
+│       │   └── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
+│       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
+│       │   ├── main.py        # check_case(): runs the steps in order
+│       │   └── <step>/        # one folder per step
 │       ├── rules/             # rule operators as pure functions, and the rule schema
 │       ├── store/             # Store interface, Postgres tables, files on disk, job queue
 │       │   └── database.py    # the shared Postgres connection
@@ -43,9 +42,10 @@ engine/
 │       └── api/               # HTTP layer; nothing else imports it, except request models
 │           ├── app.py         # creates the FastAPI app and registers routers
 │           ├── health.py      # GET /api/v1/health
-│           ├── builder.py     # routes for the builder
-│           ├── checker.py     # routes for the checker
-│           └── errors.py      # turns errors into HTTP responses
+│           ├── errors.py      # turns errors into HTTP responses
+│           └── routes/
+│               ├── builder/   # one folder per route, such as setup_pipeline/: route.py, models.py
+│               └── checker/   # same shape as builder/
 ├── tests/                     # mirrors src/casefile/
 └── evals/
     ├── builder/
@@ -75,9 +75,10 @@ A file that fails `make check` is not done.
 
 | Adding | Goes in | Also add |
 |---|---|---|
-| An API route | `api/<part>.py` | test in `tests/api/test_<part>.py` |
-| An AI step | a function in `<part>/steps.py`, called from the part's main module | its schema in `schemas.py`, its guardrail in `guardrails.py`, eval cases in `evals/<part>/` |
-| A prompt | `ai/prompts/<part>_<step>.md` | nothing else; code loads it by name |
+| An API route | `api/routes/<part>/<route>/route.py` | its request and response models in `models.py` next to it, test in `tests/api/routes/<part>/<route>/` |
+| An AI step | `<part>/<step>/main.py`, called from `<part>/main.py` | its schema in `schema.py` next to it, its guardrails in its `main.py`, tests in `tests/<part>/<step>/`, eval in `evals/<part>/<step>/` |
+| A prompt | `<part>/<step>/prompt.md`, or `<part>/<step>/prompts/<name>.md` when the step has more than one | nothing else; the step reads it from its own folder |
+| A tool a step uses | `ai/tools/<tool>.py`, behind a `Protocol` | its fake in `tests/fakes/`, its test in `tests/ai/tools/`, its key and address in `config.py` |
 | A rule operator | `rules/<operator>.py` | entry in `rules/registry.py`, test in `tests/rules/test_<operator>.py`, a row in the Data Design's operator table |
 | A database table | `store/<table>.py` | its section in the [Data Design](../docs/01_designs/05_data_design/); tables are created on start, no migrations |
 | A setting or limit | `config.py` | `.env.example`, with a comment |
@@ -179,10 +180,10 @@ class Finding(BaseModel):
 
 ## API routes
 
-- One `APIRouter` per part: `api/builder.py` and `api/checker.py`, tagged `builder` and `checker`.
-- Handlers are thin: read the request, call `draft_pipeline`, `check_case` or the store, return the result. No business logic, no model calls, no database queries written inline.
+- One `APIRouter` per route, in `api/routes/<part>/<route>/route.py`, tagged `builder` or `checker`.
+- Handlers are thin: read the request, call an entry point in `builder/main.py` or `checker/main.py`, or the store, return the result. No business logic, no model calls, no database queries written inline.
 - Every route declares `response_model`, `status_code`, a `summary`, and the error responses it can return. OpenAPI must describe the API fully without reading code.
-- Request and response models end in `Request` and `Response`: `CreatePipelineRequest`, `CaseResponse`. They live in the part's `schemas.py`.
+- Request and response models end in `Request` and `Response`: `CreatePipelineRequest`, `CaseResponse`. They live in the route's `models.py`.
 - API models inherit from `ApiModel`, which sets `alias_generator=to_camel`, `populate_by_name=True` and `extra="forbid"`. Python stays snake_case; JSON is camelCase.
 - The web app's API types are generated from this OpenAPI schema, so a route change shows up as a type error in the web app.
 
@@ -211,6 +212,7 @@ All errors inherit from `CasefileError` in `errors.py`. Each one carries an `Err
 | `NotFoundError` | 404 | a pipeline, case or document id doesn't exist |
 | `ConflictError` | 409 | the action doesn't fit the current state, like approving a case twice |
 | `AIError` | 502 | the model failed after its retries |
+| `SearchError` | 502 | the web search failed, or found no page |
 | anything else | 500 | a bug; the response says only "Something went wrong" plus the trace id |
 
 - Error codes live in one `ErrorCode` `StrEnum`. Never type a code as a bare string.
@@ -302,7 +304,9 @@ engine/tests/
 ├── conftest.py           # fixtures every test uses: settings, test database, fake model
 ├── factories.py          # make_finding(), make_document(), make_pipeline()
 ├── fakes/
-│   └── model.py          # FakeModelClient
+│   ├── model_client.py   # FakeModelClient
+│   └── web_search.py     # FakeWebSearchClient
+├── ai/                   # mirrors src/casefile/ai/
 ├── rules/                # mirrors src/casefile/rules/
 ├── builder/              # mirrors src/casefile/builder/
 ├── checker/              # mirrors src/casefile/checker/

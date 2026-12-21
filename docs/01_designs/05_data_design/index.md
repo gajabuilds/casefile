@@ -51,7 +51,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `pipeline_id` | text | |
 | `number` | integer | 1, 2, 3… within the pipeline |
 | `description` | text | what the admin asked for; the admin may correct it before drafting |
-| `research` | JSON, nullable | what the AI understood: its intent and the search queries for each KYC area |
+| `research` | JSON, nullable | what the AI understood: its intent, and the KYC areas it picked, each with a reason. The pages it found go in `sources` |
 | `documents` | JSON | the document types this version accepts, which are required, and their formats |
 | `rules` | JSON | the rules, in the format in [section 3](#3-rules) |
 | `status` | text | `researching`, `sources_ready`, `drafting`, `draft`, `approved` or `failed` |
@@ -69,9 +69,10 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `pipeline_version_id` | text | |
 | `url` | text | where the page was found |
 | `title` | text | |
-| `area` | text | the KYC area it covers, such as `identity` |
+| `area` | text | the KYC area it covers, as named in the research ([AI Design, step 2](../03_ai_design/#3-flow-1-kyc-setup)), such as `identity`. A page that covers two areas has a row for each |
+| `reason` | text, nullable | why the AI picked the page, for the admin to read; empty for the admin's own pages |
 | `origin` | text | `ai` or `admin`. Researching again replaces the AI's sources and keeps the admin's |
-| `status` | text | `pending` (added by the admin, not read yet), `saved`, or `blocked` when it can't be used |
+| `status` | text | `pending` (found by the AI or added by the admin, not saved yet), `saved`, or `blocked` when it can't be used |
 | `problem` | text, nullable | why a `blocked` page can't be used: it couldn't be read |
 | `file_path` | text, nullable | the saved copy, so quotes can be checked even if the page changes; empty when `blocked` |
 | `fetched_at` | timestamp | |

@@ -23,7 +23,7 @@ Every step has one of three types:
 
 - **Code:** plain code, no model.
 - **AI call:** one call to the model that returns structured JSON.
-- **AI + tools:** the model calls tools, such as a browser or the Rules Engine, to do its work.
+- **AI + tools:** the step uses tools as well as the model, such as web search or the Rules Engine. In Flow 1, code calls the tools and the model reads what they return.
 
 Each step is surrounded by checks:
 
@@ -43,17 +43,19 @@ The admin describes the KYC process they need. It runs in two phases with the ad
 | # | Step | Type | What it does | Guardrails (live) | Evals (offline) |
 |---|---|---|---|---|---|
 | 1 | Receive request | Code + AI | Accepts the request | Valid request; Scope, a small AI check that the request is about KYC | Scope accuracy |
-| 2 | Understand and plan | AI call | Turns the instruction into an intent and search queries for each area | Coverage check: every area has queries | Stable, Faithful, Relevance |
-| 3 | Search and read | AI + tools | Runs the queries, picks pages, regulator sites first, and saves a copy of each readable one. The admin judges every page | Data fence, Size cap | Authority, Injection test |
+| 2 | Research | AI + tools | Picks the KYC areas the request needs and the searches for each. Code runs them on Tavily's search tool, as an MCP client, and the model picks the official pages among the results. The admin reviews the areas and pages | Data fence; Coverage check: every area has a search, then a page the search really returned | Stable, Faithful, Areas, Authority, Injection test |
+| 3 | Save pages | Code + tools | Saves a copy of each page the admin confirmed, so every quote can be checked against it later | Readable page, Size cap | |
 | 4 | Extract requirements | AI call | Lists each requirement with the exact quote and page it came from | Quote exists on the saved page | Correct |
 | 5 | Reflect | AI call | Re-reads flagged requirements and lists gaps, missing areas and conflicts for the admin. It never searches | One pass | Useful flags |
 | 6 | Draft config | AI call | Turns the requirements into a versioned draft pipeline | Strict schema | Complete |
+
+An area is one question KYC asks about the customer, such as `identity` (who are you?), `address` (where do you live?), `income` or `source_of_funds`. Step 2 picks the areas each request needs and gives a reason for each. There is no fixed list: a money transfer app may need no income check, and a company may need `company_ownership`. No list of websites is fixed either: the pages come from a real web search, and the model picks the official ones. The coverage check is code and only checks shape: the plan has at least one area, every area has a search, and every area ends with a page the search really returned, so no page comes from the model's memory. Whether the areas and pages are the right ones is the admin's call: they review them, remove or add areas and pages, and confirm before anything is saved or drafted.
 
 When a check fails, the flow loops back instead of failing silently:
 
 | Trigger | Goes to | Limit |
 |---|---|---|
-| Coverage check finds an area with no queries | Step 2, told which area is missing | 1 retry |
+| Coverage check finds an area with no search, or no page | Step 2, told which area is missing | 1 retry |
 | A quote is not on its saved page | Step 5 | Every time |
 | Reflection finds an area no source covers | The admin, as a gap: add a page and draft again | none: a person decides |
 | The draft fails the schema | Step 6, with the validator's errors | 1 retry |
@@ -96,9 +98,9 @@ The result is one of three statuses, always with the findings and their evidence
 | **Code orchestrates the steps, not an agent** | A fixed order is predictable, testable and cheap. The model only does the reading and writing inside each step. |
 | **Every fact carries an exact quote** | Code can verify a quote against the source, so invented facts are caught without asking another model. |
 | **Every loop has a limit** | Each retry or reflection costs a model call. A limit keeps cost and time per request bounded. |
-| **Document text is treated as data** | Documents and web pages can contain hidden instructions. Code wraps them in markers, and the tool allowlist and schema check limit what an injection could do. |
+| **Document text is treated as data** | Documents, web pages and search results can contain hidden instructions. Code wraps them in markers, and the schema check and the tool allowlist limit what an injection could do. In Flow 1 the model calls no tools, so an injection can't make it search or fetch anything. |
 | **No RAG in v1** | Regulations for one country and a customer's documents are small enough to read in full. |
-| **No MCP in v1** | The tools are internal and few. A plain function call through the AI Gateway is simpler. |
+| **Web search over MCP** | Step 2's code calls Tavily's search tool as an MCP client, not through Tavily's own SDK. Another search provider with an MCP server can replace it with a new address and key, and no step changes. Code makes the calls, not the model, so the number of searches stays fixed. |
 
 ---
 

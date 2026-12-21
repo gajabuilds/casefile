@@ -12,6 +12,7 @@ Casefile sits between a business's customers and its compliance team. Customers 
 | **Admin** (compliance reviewer) | Configures KYC processes, approves pipelines, reviews cases |
 | **Model provider** (external) | Reads documents and drafts pipelines, called only through Casefile's AI gateway |
 | **Regulation sources** (external) | Public regulations the Draft agent researches |
+| **Search provider** (external) | Tavily. Searches the web for regulation pages, called over MCP by the Draft Worker's code |
 
 Detailed AI design and infrastructure have their own documents.
 
@@ -48,7 +49,7 @@ Casefile is a **client–server system with background workers**. Two clients ta
 | **Check Worker** | Runs one case through the AI and keeps the evidence trail. Safe to retry. |
 | **AI Gateway** | The only path to the model provider. Picks a text or vision model, handles prompt versions, retries, cost and logging, and runs the AI's tool calls. |
 | **Rules Engine** | A tool the AI calls during a check. Turns verified facts into findings using the approved pipeline config. Plain code, so the same facts always give the same findings. |
-| **Regulation Index** | Searchable regulation text, so the Draft agent can cite its sources |
+| **Web Search** | Tavily's search tool, reached as an MCP client. Finds the regulation pages for each KYC area. Code calls it, not the model, so the number of searches stays fixed |
 | **Data** | Database, encrypted document store and an append-only audit log |
 
 **Core principle:** the model reads, code decides, a person approves. The AI produces facts with quotes and calls the rules engine as a tool; the rules engine produces findings; only an admin produces decisions.
@@ -61,7 +62,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 - **S1** The admin submits a process brief and document rules in the Admin Panel.
 - **S2** The API queues a `research_sources` job.
 - **S3** The Draft Worker picks it up.
-- **S4** It finds the official pages that apply and shows them to the admin, who removes, adds or researches again, then confirms. That queues a `draft_rules` job.
+- **S4** The AI works out the KYC areas the process needs. Code searches the web for each through Web Search, and the AI picks the official pages among the results. The admin sees the areas and pages, removes, adds or researches again, then confirms. That queues a `draft_rules` job.
 - **S5** It drafts the pipeline from the confirmed pages through the AI Gateway, then reviews its own draft against them.
 - **S6** The draft is saved. The admin edits and approves it, and the new version goes live.
 
@@ -85,13 +86,14 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 | **Clients → API** | HTTPS and JSON. Uploads return a job id; clients follow the job's status. |
 | **API → Workers** | Jobs on the queue: `research_sources`, `draft_rules`, `check_case` |
 | **Workers → Model provider** | Only through the AI gateway, over HTTPS |
+| **Draft Worker → Search provider** | MCP over HTTPS, to Tavily's MCP server, with the key in a header |
 | **AI → Rules Engine** | Tool call with verified facts. Returns findings. |
 
 ## 7. Cross-Cutting Concerns
 
 | Concern | Approach |
 |---|---|
-| **Security and privacy** | Role-based access (customer sees only their own case). Documents encrypted at rest. Data goes to the model provider only, never to other third parties. |
+| **Security and privacy** | Role-based access (customer sees only their own case). Documents encrypted at rest. Customer data goes to the model provider only, never to other third parties. The setup flow also sends its web searches to the search provider; they name a country, a product and KYC areas, never a customer. |
 | **Reliability** | Jobs are retryable and resume from their last saved step. A failed model call never loses an upload. |
 | **Auditability** | Every model call, decision and config change goes to an append-only log. Any decision can be traced back through its finding and fact to the exact quote, page and document. |
 | **Observability and cost** | Cost and latency recorded per model call, per case and per job. |

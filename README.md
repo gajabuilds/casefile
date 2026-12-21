@@ -41,17 +41,20 @@ Casefile has two parts:
 |---|---|
 | Engine | Python 3.12, FastAPI, Pydantic |
 | AI | Claude, through one client that traces and costs every call |
+| Web search | Tavily, through its MCP server, with the engine as the MCP client |
 | Data | Postgres 16: records, rules, job queue and audit log; uploaded files on disk |
 | Web app | React, Vite, Tailwind, shadcn/ui, TanStack Query |
 | Tracing | OpenTelemetry |
 
 ## Run it locally
 
-You need Docker. Then:
+You need Docker, an [Anthropic API key](https://platform.claude.com/) for the model and a [Tavily API key](https://tavily.com/) for the web search; Tavily's free plan has 1,000 searches a month. Then:
 
 ```bash
 make dev
 ```
+
+The first run creates `.env` from `.env.example`. Put both keys in it, then run `make dev` again so the engine reads them.
 
 This starts every service, and code changes reload live:
 
@@ -73,6 +76,7 @@ Everything runs in Docker. These are all the commands:
 | `make logs` | follow the logs of every service |
 | `make shell s=engine` | open a shell in a service: `engine`, `web`, or `db` for psql |
 | `make check` | run every check: lint, format, types and tests |
+| `make eval` | run the AI evals on the real model and web search; costs a few cents |
 | `make reset` | delete the database and start fresh |
 
 Docker here is for local development. Each part's Dockerfile also has a `prod` target, a slim image without live reload, but this demo isn't deployed anywhere.

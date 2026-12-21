@@ -117,16 +117,19 @@ A reader starts at the top and never has to scroll up to understand what comes n
 
 ## Main modules
 
-Each part has one main module, `builder/draft.py` and `checker/check.py`. Its main function is a flat, ordered list of steps, one call each:
+Each part has one main module, `builder/main.py` and `checker/main.py`, with the part's entry points. Each step lives in its own folder, such as `builder/research/`. An entry point is a flat, ordered list of steps, one call each, like the builder's today:
 
 ```python
-def draft_pipeline(request: DraftRequest) -> Pipeline:
-    """Turn an admin's description of a KYC process into a draft pipeline of checks."""
-    plan = plan_search(request)
-    sources = search_and_save(plan)
-    requirements = extract_requirements(sources)
-    requirements = reflect_on_requirements(requirements, sources)
-    return draft_rules(request, requirements)
+async def setup_pipeline(request: PipelineRequest) -> PipelineSetup:
+    """Set up a KYC pipeline from the admin's request, research it, and return its id."""
+    # 1. Receive request: reject it unless it is a KYC request.
+    await receive_request(request)
+
+    # 2. Research: what the admin wants, the KYC areas it needs, and official pages for each.
+    _research = await research_sources(request)
+
+    # Nothing is saved yet. When pipelines are saved, the store makes this id.
+    return PipelineSetup(pipeline_id=f"pip_{uuid4().hex}")
 ```
 
 - No callbacks, event buses or hidden control flow.
@@ -242,7 +245,8 @@ Python imports are sorted by ruff. TypeScript imports are sorted by eslint.
 
 - Every model call goes through `engine/src/casefile/ai/client.py`. Nothing else imports the model SDK.
 - Every call is traced and its cost is logged.
-- Prompts live in `engine/src/casefile/ai/prompts/`, one file per prompt, never inline in code.
+- Prompts live next to their step, never inline in code: `prompt.md` in the step's folder, or a `prompts/` folder when the step has more than one.
+- Tools a step uses, such as web search, live in `engine/src/casefile/ai/tools/`, one module each, behind a `Protocol` so tests can swap them. Code calls a tool; the model only reads what it returns.
 - AI output is parsed into a Pydantic model. Output that doesn't parse is an error, not a guess.
 
 ## Rules
