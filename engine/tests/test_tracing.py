@@ -6,7 +6,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from casefile.api.app import TRACE_ID_HEADER, create_app
-from casefile.store.database import is_database_reachable
+from casefile.store.database.connection import is_database_reachable
 
 
 async def test_request_returns_the_trace_id_of_its_span() -> None:

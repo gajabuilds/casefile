@@ -37,11 +37,16 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | Column | Type | Notes |
 |---|---|---|
 | `id` | text | `pip_…` |
-| `name` | text | |
-| `country` | text | ISO 3166 code, such as `SA` |
-| `customer_type` | text | `individual` or `company` |
-| `current_version_id` | text, nullable | the approved version new cases use |
+| `country` | text | as the admin gave it, such as `SA` |
+| `customer` | text | the kind of customer, as the admin gave it, such as `individual` |
+| `product` | text | as the admin gave it, such as `investment account` |
+| `instruction` | text | what the admin asked for, in their words |
+| `status` | text | `researching`, `sources_ready` or `failed` |
+| `error_code` | text, nullable | why research failed: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`; set only when `status` is `failed` |
+| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages; empty until research finishes |
 | `created_at` | timestamp | |
+
+This is the pipeline as built so far: research only. Drafting and approval add their columns, such as `name`, when they're built, and the tables below come with them.
 
 **`pipeline_versions`**: one draft or approved set of rules for a pipeline.
 
@@ -199,6 +204,8 @@ This matches the rule in the [README](../../../README.md): Casefile never change
 4. A job that fails for a temporary reason goes back to `queued`, up to the attempt limit in the engine's settings.
 
 The [System Design](../02_system_design/) shows a Draft Worker and a Check Worker. In this demo they're one worker process that runs both kinds of job.
+
+Until drafting is built, research runs without a job: the API process runs it in the background once it has answered the admin, and saves the result on the pipeline. A restart stops it, so on start the engine marks every pipeline still `researching` as `failed`, with `interrupted`, and the admin tries again. The `jobs` table and the worker come with drafting.
 
 ## 6. Audit Log
 

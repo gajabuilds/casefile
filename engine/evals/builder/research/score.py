@@ -17,8 +17,9 @@ from pydantic import BaseModel
 
 from casefile.ai import client
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
-from casefile.builder.research.schema import Research, SearchPlan
+from casefile.builder.research.schema import SearchPlan
 from casefile.config import settings
+from casefile.pipeline import Research
 
 # individual and company: a clear request for that kind of customer. vague: a request with
 # almost no detail. documents_named: the admin names the documents to accept.

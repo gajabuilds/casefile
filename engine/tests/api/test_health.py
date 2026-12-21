@@ -5,7 +5,7 @@ from http import HTTPStatus
 from httpx import ASGITransport, AsyncClient
 
 from casefile.api.app import create_app
-from casefile.store.database import is_database_reachable
+from casefile.store.database.connection import is_database_reachable
 
 
 async def get_health_with_database(*, is_up: bool) -> dict[str, str]:

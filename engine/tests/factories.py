@@ -1,13 +1,8 @@
 """Small builders for test data. Each returns a valid object; a test changes only what it checks."""
 
 from casefile.ai.tools.web_search import SearchResult
-from casefile.builder.research.schema import (
-    Intent,
-    PlannedArea,
-    SearchPlan,
-    SourcePick,
-    SourcePicks,
-)
+from casefile.builder.research.schema import PlannedArea, SearchPlan, SourcePick, SourcePicks
+from casefile.pipeline import Intent, Research, ResearchArea, Source
 
 INTENT = Intent(
     country="SA",
@@ -64,3 +59,12 @@ def make_picks() -> SourcePicks:
 def make_pick(area: str, *, url: str) -> SourcePick:
     """One pick, with a reason."""
     return SourcePick(area=area, url=url, reason=f"SAMA's official rules on {area}.")
+
+
+def make_research() -> Research:
+    """What research returns for make_search_plan(): the identity area, with its page."""
+    page = Source(url=IDENTITY_PAGE.url, title=IDENTITY_PAGE.title, reason="SAMA's rules.")
+    area = ResearchArea(
+        area="identity", reason="Saudi rules require identity checks.", sources=[page]
+    )
+    return Research(intent=INTENT, areas=[area])

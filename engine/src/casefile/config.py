@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     # call, so one keeps the cost bounded; a second empty answer is an AIError.
     model_retries: int = 1
 
+    # How long step 1 may take to check a request, while the admin waits for the answer. The check
+    # is one small model call, usually 1 to 3 seconds; past this the engine answers 502, saves
+    # nothing, and the admin tries again instead of waiting on a model that hangs.
+    receive_timeout_seconds: float = 15
+
     # The key for Tavily, the web search step 2 uses. Unset means the search can't run.
     tavily_api_key: SecretStr | None = None
 

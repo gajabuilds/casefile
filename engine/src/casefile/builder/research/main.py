@@ -21,15 +21,13 @@ from casefile.ai.tools.web_search import SearchResult
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.research.schema import (
     PlannedArea,
-    Research,
-    ResearchArea,
     SearchPlan,
-    Source,
     SourcePick,
     SourcePicks,
 )
 from casefile.config import settings
 from casefile.errors import AIError, SearchError
+from casefile.pipeline import Research, ResearchArea, Source
 
 PROMPTS = Path(__file__).parent / "prompts"
 PLAN_INSTRUCTIONS = (PROMPTS / "plan.md").read_text()

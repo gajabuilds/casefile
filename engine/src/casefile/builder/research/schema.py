@@ -1,18 +1,11 @@
-"""What step 2, Research, works with: the model's plan, its picks, and the research it returns."""
+"""What step 2, Research, asks the model for: its plan and its picks.
+
+What research returns, Research, is part of a pipeline, so it lives in casefile/pipeline.py.
+"""
 
 from pydantic import BaseModel, Field
 
-
-class Intent(BaseModel):
-    """What the admin asked for, in the admin's own terms."""
-
-    country: str = Field(description="The country, exactly as the admin gave it.")
-    customer: str = Field(description="The kind of customer, exactly as the admin gave it.")
-    product: str = Field(description="The product, exactly as the admin gave it.")
-    documents: list[str] = Field(
-        description="The documents the admin named, in their words. Empty when they named none."
-    )
-    summary: str = Field(description="One sentence: what the admin wants.")
+from casefile.pipeline import Intent
 
 
 class PlannedArea(BaseModel):
@@ -44,26 +37,3 @@ class SourcePicks(BaseModel):
     """The model's second answer: the pages it picked from the search results."""
 
     picks: list[SourcePick]
-
-
-class Source(BaseModel):
-    """An official page for one area. Its url and title come from the search, never the model."""
-
-    url: str
-    title: str
-    reason: str
-
-
-class ResearchArea(BaseModel):
-    """A KYC area the request needs, why it needs it, and the official pages found for it."""
-
-    area: str
-    reason: str
-    sources: list[Source]
-
-
-class Research(BaseModel):
-    """What step 2 returns, for the admin to review: what they asked for, its areas, the pages."""
-
-    intent: Intent
-    areas: list[ResearchArea]

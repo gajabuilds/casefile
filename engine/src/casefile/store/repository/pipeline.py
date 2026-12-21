@@ -1,0 +1,89 @@
+"""Saves and reads pipelines, and where their research stands."""
+
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import insert, select, update
+
+from casefile.errors import ErrorCode, NotFoundError
+from casefile.pipeline import NewPipeline, Pipeline, PipelineStatus, Research
+from casefile.store.database import connection
+from casefile.store.database.tables.pipelines import pipelines
+
+RESEARCHING: PipelineStatus = "researching"
+SOURCES_READY: PipelineStatus = "sources_ready"
+FAILED: PipelineStatus = "failed"
+
+
+async def create_pipeline(new_pipeline: NewPipeline) -> Pipeline:
+    """Save an accepted request as a new pipeline, researching."""
+    pipeline = Pipeline(
+        pipeline_id=f"pip_{uuid4().hex}",
+        status=RESEARCHING,
+        error_code=None,
+        research=None,
+    )
+    row = {
+        **new_pipeline.model_dump(),
+        "research": None,
+        "id": pipeline.pipeline_id,
+        "status": pipeline.status,
+        "created_at": datetime.now(UTC),
+    }
+
+    async with connection.engine.begin() as database:
+        await database.execute(insert(pipelines).values(row))
+
+    return pipeline
+
+
+async def get_pipeline(pipeline_id: str) -> Pipeline:
+    """Return the pipeline with this id, with what its research found, or raise NotFoundError."""
+    query = select(
+        pipelines.c.id.label("pipeline_id"),
+        pipelines.c.status,
+        pipelines.c.error_code,
+        pipelines.c.research,
+    ).where(pipelines.c.id == pipeline_id)
+
+    async with connection.engine.connect() as database:
+        result = await database.execute(query)
+        row = result.mappings().one_or_none()
+
+    if row is None:
+        message = f"pipeline {pipeline_id}: not found"
+        raise NotFoundError(message)
+
+    return Pipeline.model_validate(dict(row))
+
+
+async def save_research(pipeline_id: str, research: Research) -> None:
+    """Save what research found, and mark the pipeline's sources ready for the admin."""
+    values = {"status": SOURCES_READY, "research": research.model_dump(mode="json")}
+    await _update_pipeline(pipeline_id, values)
+
+
+async def save_research_failure(pipeline_id: str, error_code: ErrorCode) -> None:
+    """Mark the pipeline's research as failed, with the reason."""
+    await _update_pipeline(pipeline_id, {"status": FAILED, "error_code": error_code})
+
+
+async def fail_unfinished_research() -> None:
+    """Mark research that a restart cut short as interrupted, so no admin waits on it forever."""
+    statement = (
+        update(pipelines)
+        .where(pipelines.c.status == RESEARCHING)
+        .values(status=FAILED, error_code=ErrorCode.INTERRUPTED)
+    )
+
+    async with connection.engine.begin() as database:
+        await database.execute(statement)
+
+
+async def _update_pipeline(pipeline_id: str, values: Mapping[str, object]) -> None:
+    """Change some of a pipeline's columns."""
+    statement = update(pipelines).where(pipelines.c.id == pipeline_id).values(values)
+
+    async with connection.engine.begin() as database:
+        await database.execute(statement)

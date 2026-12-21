@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from casefile.store.database import is_database_reachable
+from casefile.store.database.connection import is_database_reachable
 
 router = APIRouter(prefix="/api/v1", tags=["health"])
 

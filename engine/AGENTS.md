@@ -23,21 +23,24 @@ engine/
 │       ├── config.py          # every setting and limit, in one place
 │       ├── tracing.py         # logging and OpenTelemetry tracing
 │       ├── errors.py          # CasefileError and the shared error codes
-│       ├── pipeline.py        # what a pipeline is, such as its statuses; shared by every layer
+│       ├── pipeline.py        # what a pipeline is: its statuses and its research; shared by every layer
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
 │       │   └── tools/         # tools a step's code calls, such as web search
 │       │       └── web_search.py  # the only code that searches the web: an MCP client of Tavily
 │       ├── builder/           # description of a KYC process → pipeline of checks
-│       │   ├── main.py        # setup_pipeline(): runs the steps in order
+│       │   ├── main.py        # setup_pipeline() and research_pipeline(): run the steps in order
 │       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
 │       │   └── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step
 │       ├── rules/             # rule operators as pure functions, and the rule schema
-│       ├── store/             # Store interface, Postgres tables, files on disk, job queue
-│       │   └── database.py    # the shared Postgres connection
+│       ├── store/             # the only code that saves and reads data
+│       │   ├── database/      # Postgres
+│       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
+│       │   │   └── tables/    # one module per table, named after it: pipelines.py
+│       │   └── repository/    # saves and reads records, one module per record: pipeline.py
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it, except request models
 │           ├── app.py         # creates the FastAPI app and registers routers
@@ -80,7 +83,7 @@ A file that fails `make check` is not done.
 | A prompt | `<part>/<step>/prompt.md`, or `<part>/<step>/prompts/<name>.md` when the step has more than one | nothing else; the step reads it from its own folder |
 | A tool a step uses | `ai/tools/<tool>.py`, behind a `Protocol` | its fake in `tests/fakes/`, its test in `tests/ai/tools/`, its key and address in `config.py` |
 | A rule operator | `rules/<operator>.py` | entry in `rules/registry.py`, test in `tests/rules/test_<operator>.py`, a row in the Data Design's operator table |
-| A database table | `store/<table>.py` | its section in the [Data Design](../docs/01_designs/05_data_design/); tables are created on start, no migrations |
+| A database table | `store/database/tables/<table>.py` | the functions that save and read it in `store/repository/<record>.py`, its section in the [Data Design](../docs/01_designs/05_data_design/); tables are created on start, no migrations |
 | A setting or limit | `config.py` | `.env.example`, with a comment |
 | An error type | `errors.py` of the package that raises it | its HTTP mapping in `api/errors.py` |
 | A synthetic document | `data/synthetic/<case_name>/` | the expected result for evals |
@@ -192,13 +195,13 @@ class Finding(BaseModel):
 The tables, the rule format, versions, jobs and the audit log are described in the [Data Design](../docs/01_designs/05_data_design/). These are the coding rules for working with them.
 
 - Postgres 16, run locally with Docker Compose. SQLAlchemy 2.0 in async mode, with asyncpg.
-- Only `store/` talks to the database. Everything else calls functions on the `Store` interface, such as `store.get_case(case_id)`.
-- Store functions take and return Pydantic models, never SQLAlchemy rows.
-- One table per module in `store/`, named after the table: `store/cases.py`.
+- Only `store/` talks to the database. Everything else calls the functions in `store/repository/`, such as `get_pipeline(pipeline_id)`.
+- Repository functions take and return Pydantic models, never SQLAlchemy rows.
+- One table per module in `store/database/tables/`, named after the table: `tables/cases.py`. Its functions go in `store/repository/`, one module per record: `repository/pipeline.py` saves and reads pipelines.
 - Writes that belong together happen in one transaction, such as saving a case and queueing its job.
 - Approved pipeline versions and `events` rows are never updated or deleted. The store has no function that could.
 - No raw SQL strings, except the job claim query, which needs `FOR UPDATE SKIP LOCKED`.
-- Tests use a fresh database for every test.
+- Tests use a fresh database for every test: the `test_database` fixture points the store at `casefile_engine_test`, with every table made empty.
 
 ## Errors
 
@@ -305,11 +308,13 @@ engine/tests/
 ├── factories.py          # make_finding(), make_document(), make_pipeline()
 ├── fakes/
 │   ├── model_client.py   # FakeModelClient
+│   ├── task_runner.py    # FakeTaskRunner: keeps background work until the test runs it
 │   └── web_search.py     # FakeWebSearchClient
 ├── ai/                   # mirrors src/casefile/ai/
 ├── rules/                # mirrors src/casefile/rules/
 ├── builder/              # mirrors src/casefile/builder/
 ├── checker/              # mirrors src/casefile/checker/
+├── store/                # mirrors src/casefile/store/, against the test database
 └── api/                  # route tests, one file per API module
 ```
 

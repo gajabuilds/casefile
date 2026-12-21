@@ -5,12 +5,13 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from casefile.errors import AIError, RequestRejectedError, SearchError
+from casefile.errors import AIError, NotFoundError, RequestRejectedError, SearchError
 
 
 def add_error_handlers(app: FastAPI) -> None:
     """Register a handler for each engine error."""
     app.add_exception_handler(RequestRejectedError, reject_request)
+    app.add_exception_handler(NotFoundError, report_not_found)
     app.add_exception_handler(AIError, report_ai_failure)
     app.add_exception_handler(SearchError, report_search_failure)
 
@@ -20,6 +21,13 @@ async def reject_request(request: Request, error: Exception) -> JSONResponse:
     del request  # FastAPI passes it; the response doesn't need it.
     assert isinstance(error, RequestRejectedError)
     return JSONResponse({"detail": error.reason}, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
+
+
+async def report_not_found(request: Request, error: Exception) -> JSONResponse:
+    """No record has the id the caller gave: 404."""
+    del request  # FastAPI passes it; the response doesn't need it.
+    assert isinstance(error, NotFoundError)
+    return JSONResponse({"detail": str(error)}, status_code=HTTPStatus.NOT_FOUND)
 
 
 async def report_ai_failure(request: Request, error: Exception) -> JSONResponse:

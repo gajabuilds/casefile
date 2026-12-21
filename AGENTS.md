@@ -120,16 +120,23 @@ A reader starts at the top and never has to scroll up to understand what comes n
 Each part has one main module, `builder/main.py` and `checker/main.py`, with the part's entry points. Each step lives in its own folder, such as `builder/research/`. An entry point is a flat, ordered list of steps, one call each, like the builder's today:
 
 ```python
-async def setup_pipeline(request: PipelineRequest) -> PipelineSetup:
-    """Set up a KYC pipeline from the admin's request, research it, and return its id."""
-    # 1. Receive request: reject it unless it is a KYC request.
+async def setup_pipeline(request: PipelineRequest, background_tasks: TaskRunner) -> Pipeline:
+    """Check the admin's request, save it as a new pipeline, and start its research."""
+    # 1. Receive request: reject it unless it is a KYC request. A rejected request isn't saved.
     await receive_request(request)
 
-    # 2. Research: what the admin wants, the KYC areas it needs, and official pages for each.
-    _research = await research_sources(request)
+    # Accepted: save it, researching, so the admin can follow its research.
+    new_pipeline = NewPipeline(
+        country=request.country,
+        customer=request.customer,
+        product=request.product,
+        instruction=request.instruction,
+    )
+    pipeline = await create_pipeline(new_pipeline)
 
-    # Nothing is saved yet. When pipelines are saved, the store makes this id.
-    return PipelineSetup(pipeline_id=f"pip_{uuid4().hex}")
+    # 2. Research, in the background: it takes a minute or two, and the admin polls the pipeline.
+    background_tasks.add_task(research_pipeline, pipeline, request)
+    return pipeline
 ```
 
 - No callbacks, event buses or hidden control flow.
@@ -279,9 +286,10 @@ No `PUT`. Errors use the shared error shape below.
 
 **Background work**
 
-- Anything that calls the model runs in the background. The `POST` returns `202` with the resource and `status: "queued"`.
+- Anything that calls the model runs in the background. The `POST` returns `202` with the resource and its in-progress status.
 - The client polls the resource with `GET` until its status is final.
-- A resource doing background work has an in-progress status, `drafting` for a pipeline version and `checking` for a case. The client polls until the status changes.
+- A resource doing background work has an in-progress status, `researching` or `drafting` for a pipeline version and `checking` for a case. The client polls until the status changes.
+- One exception: `POST /pipelines` checks that the request is about KYC before it answers. That check is one small model call of a few seconds, and a rejected request is never saved. So the `POST` answers `422` with the reason, or `202` with the pipeline `researching`.
 
 **Fields**
 
@@ -317,7 +325,7 @@ No `PUT`. Errors use the shared error shape below.
 
 | Part | Method and path | Does |
 |---|---|---|
-| builder | `POST /pipelines` | admin describes the KYC process; drafting starts (`202`) |
+| builder | `POST /pipelines` | admin describes the KYC process; it is checked at once, then research starts (`202`) |
 | builder | `GET /pipelines` | list pipelines |
 | builder | `GET /pipelines/{pipeline_id}` | one pipeline, with its current version's rules and sources |
 | builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules; this creates a new draft version if the current one is approved |

@@ -5,13 +5,14 @@ it reaches here. Scope (a small AI check) runs here: is the request about KYC, a
 trying to change how Casefile works, such as "ignore your rules"?
 """
 
+import asyncio
 from pathlib import Path
 
 from casefile.ai import client
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.receive.schema import ScopeVerdict
 from casefile.config import settings
-from casefile.errors import RequestRejectedError
+from casefile.errors import AIError, RequestRejectedError
 
 INSTRUCTIONS = (Path(__file__).parent / "prompt.md").read_text()
 
@@ -24,13 +25,19 @@ async def receive_request(request: PipelineRequest) -> None:
         f"<request>\n{request.instruction}\n</request>"
     )
 
-    verdict = await client.model_client.ask(
-        model=settings.model_small,
-        instructions=INSTRUCTIONS,
-        content=content,
-        output_type=ScopeVerdict,
-        effort="low",
-    )
+    # The admin waits for this answer, so a model that hangs fails fast instead.
+    try:
+        async with asyncio.timeout(settings.receive_timeout_seconds):
+            verdict = await client.model_client.ask(
+                model=settings.model_small,
+                instructions=INSTRUCTIONS,
+                content=content,
+                output_type=ScopeVerdict,
+                effort="low",
+            )
+    except TimeoutError as error:
+        message = f"step 1: no answer within {settings.receive_timeout_seconds} seconds"
+        raise AIError(message) from error
 
     if not verdict.in_scope:
         raise RequestRejectedError(verdict.reason)

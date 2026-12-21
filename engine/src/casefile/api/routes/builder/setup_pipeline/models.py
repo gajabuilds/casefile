@@ -8,6 +8,8 @@ from typing import Annotated
 from pydantic import AnyUrl, BaseModel, ConfigDict, StringConstraints, UrlConstraints
 from pydantic.alias_generators import to_camel
 
+from casefile.pipeline import PipelineStatus
+
 # A field the admin must fill in: spaces around it are dropped, and it can't be empty.
 RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -32,8 +34,9 @@ class SetupPipelineRequest(PipelineRequest):
 
 
 class SetupPipelineResponse(BaseModel):
-    """The id of the new pipeline."""
+    """The new pipeline: its id, and its status, researching, while research runs."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     pipeline_id: str
+    status: PipelineStatus

@@ -1,5 +1,6 @@
 """A stand-in for the model: returns canned answers and records every question. Costs nothing."""
 
+import asyncio
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel
@@ -23,6 +24,8 @@ class FakeModelClient:
 
     answers: list[BaseModel]
     questions: list[Question] = field(default_factory=list[Question])
+    # When true, no question is ever answered, like a model that hangs.
+    is_hanging: bool = False
 
     async def ask[Output: BaseModel](
         self,
@@ -35,5 +38,9 @@ class FakeModelClient:
     ) -> Output:
         """Record the question and return the next answer as output_type."""
         self.questions.append(Question(model, instructions, content, effort))
+
+        if self.is_hanging:
+            await asyncio.Event().wait()
+
         answer = self.answers.pop(0)
         return output_type.model_validate(answer.model_dump())

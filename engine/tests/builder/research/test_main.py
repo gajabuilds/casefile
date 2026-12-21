@@ -4,15 +4,10 @@ import pytest
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.research.main import research_sources
-from casefile.builder.research.schema import (
-    Research,
-    ResearchArea,
-    SearchPlan,
-    Source,
-    SourcePicks,
-)
+from casefile.builder.research.schema import SearchPlan, SourcePicks
 from casefile.config import settings
 from casefile.errors import AIError, SearchError
+from casefile.pipeline import Research, ResearchArea, Source
 from tests.factories import (
     ADDRESS_PAGE,
     IDENTITY_PAGE,

@@ -1,6 +1,6 @@
 """The connection to Postgres, shared by every store module."""
 
-from sqlalchemy import text
+from sqlalchemy import MetaData, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -8,6 +8,15 @@ from casefile.config import settings
 
 # One pool for the whole process. pool_pre_ping drops connections that Postgres closed.
 engine: AsyncEngine = create_async_engine(settings.database_url, pool_pre_ping=True)
+
+# Each module in tables/ adds its table here when it is imported, so create_tables() makes them all.
+metadata = MetaData()
+
+
+async def create_tables() -> None:
+    """Create each imported table that doesn't exist yet. Made on start, with no migrations."""
+    async with engine.begin() as connection:
+        await connection.run_sync(metadata.create_all)
 
 
 async def is_database_reachable() -> bool:

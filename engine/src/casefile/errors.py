@@ -1,4 +1,19 @@
-"""Errors the engine raises on purpose. The API turns each one into an HTTP response."""
+"""Errors the engine raises on purpose, and the codes it saves when background work fails."""
+
+from enum import StrEnum
+
+
+class ErrorCode(StrEnum):
+    """Why background work failed. Saved on the record, so a caller can say what to do next."""
+
+    # The model gave no usable answer, even after its retries.
+    AI_UNAVAILABLE = "ai_unavailable"
+    # The web search failed, or found no page.
+    SEARCH_UNAVAILABLE = "search_unavailable"
+    # The engine stopped before the work finished, such as for a restart.
+    INTERRUPTED = "interrupted"
+    # A bug.
+    ENGINE_ERROR = "engine_error"
 
 
 class RequestRejectedError(Exception):
@@ -8,6 +23,10 @@ class RequestRejectedError(Exception):
         """Keep the reason, so the API can show it."""
         super().__init__(reason)
         self.reason = reason
+
+
+class NotFoundError(Exception):
+    """No record has the id the caller asked for."""
 
 
 class AIError(Exception):

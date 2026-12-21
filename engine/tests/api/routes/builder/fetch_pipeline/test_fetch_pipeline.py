@@ -1,12 +1,28 @@
-"""Tests for GET /api/v1/pipelines/{pipeline_id}: fetching one pipeline."""
+"""Tests for GET /api/v1/pipelines/{pipeline_id}: where one pipeline stands."""
 
 from http import HTTPStatus
 
+import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
+from casefile.errors import ErrorCode
+from casefile.pipeline import NewPipeline, Pipeline
+from casefile.store.repository.pipeline import (
+    create_pipeline,
+    save_research,
+    save_research_failure,
+)
+from tests.factories import make_research
 
-PIPELINE_ID = "pip_129e02e7e16e41e38f56b73bc7b05a81"
+pytestmark = pytest.mark.usefixtures("test_database")
+
+NEW_PIPELINE = NewPipeline(
+    country="SA",
+    customer="individual",
+    product="investment account",
+    instruction="Onboard Saudi investors with identity checks.",
+)
 
 
 async def get_pipeline(pipeline_id: str) -> Response:
@@ -15,8 +31,43 @@ async def get_pipeline(pipeline_id: str) -> Response:
         return await client.get(f"/api/v1/pipelines/{pipeline_id}")
 
 
-async def test_returns_the_pipeline_asked_for() -> None:
-    response = await get_pipeline(PIPELINE_ID)
+async def test_returns_a_new_pipeline_as_researching() -> None:
+    pipeline: Pipeline = await create_pipeline(NEW_PIPELINE)
+
+    response = await get_pipeline(pipeline.pipeline_id)
 
     assert response.status_code == HTTPStatus.OK
-    assert response.json() == {"pipelineId": PIPELINE_ID, "status": "pending"}
+    assert response.json() == {
+        "pipelineId": pipeline.pipeline_id,
+        "status": "researching",
+        "errorCode": None,
+        "research": None,
+    }
+
+
+async def test_returns_what_research_found_when_the_sources_are_ready() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    research = make_research()
+    await save_research(pipeline.pipeline_id, research)
+
+    response = await get_pipeline(pipeline.pipeline_id)
+
+    assert response.json()["status"] == "sources_ready"
+    assert response.json()["research"] == research.model_dump(mode="json")
+
+
+async def test_returns_the_error_code_when_research_failed() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research_failure(pipeline.pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
+
+    response = await get_pipeline(pipeline.pipeline_id)
+
+    assert response.json()["status"] == "failed"
+    assert response.json()["errorCode"] == "search_unavailable"
+    assert response.json()["research"] is None
+
+
+async def test_returns_404_when_no_pipeline_has_the_id() -> None:
+    response = await get_pipeline("pip_missing")
+
+    assert response.status_code == HTTPStatus.NOT_FOUND

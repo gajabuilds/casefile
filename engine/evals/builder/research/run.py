@@ -18,8 +18,9 @@ from litellm.integrations.custom_logger import CustomLogger
 from casefile.ai.tools import web_search
 from casefile.ai.tools.web_search import SearchResult, WebSearchClient
 from casefile.builder.research.main import plan_searches, research_sources
-from casefile.builder.research.schema import Research, SearchPlan
+from casefile.builder.research.schema import SearchPlan
 from casefile.errors import AIError, SearchError
+from casefile.pipeline import Research
 from evals.builder.research.score import (
     CHECKS,
     PASS_RATE,
