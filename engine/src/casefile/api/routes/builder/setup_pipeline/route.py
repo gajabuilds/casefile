@@ -20,10 +20,15 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
     responses={
         HTTPStatus.UNPROCESSABLE_ENTITY.value: {
             "description": "A field is missing or invalid, or the request is not about KYC"
-        }
+        },
+        HTTPStatus.BAD_GATEWAY.value: {
+            "description": (
+                "The AI's research was still incomplete after one retry, or the web search failed"
+            )
+        },
     },
 )
 async def setup_pipeline(request: SetupPipelineRequest) -> SetupPipelineResponse:
     """Hand the request to the builder and return the new pipeline's id."""
-    pipeline_id = await builder.setup_pipeline(request)
-    return SetupPipelineResponse(pipeline_id=pipeline_id)
+    result = await builder.setup_pipeline(request)
+    return SetupPipelineResponse(pipeline_id=result.pipeline_id)

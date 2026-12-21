@@ -8,3 +8,11 @@ class RequestRejectedError(Exception):
         """Keep the reason, so the API can show it."""
         super().__init__(reason)
         self.reason = reason
+
+
+class AIError(Exception):
+    """The model gave no usable answer, even after its retries. The admin's request was fine."""
+
+
+class SearchError(Exception):
+    """The web search failed, so there are no pages to research. The admin's request was fine."""

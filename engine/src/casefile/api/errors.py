@@ -5,12 +5,14 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from casefile.errors import RequestRejectedError
+from casefile.errors import AIError, RequestRejectedError, SearchError
 
 
 def add_error_handlers(app: FastAPI) -> None:
     """Register a handler for each engine error."""
     app.add_exception_handler(RequestRejectedError, reject_request)
+    app.add_exception_handler(AIError, report_ai_failure)
+    app.add_exception_handler(SearchError, report_search_failure)
 
 
 async def reject_request(request: Request, error: Exception) -> JSONResponse:
@@ -18,3 +20,17 @@ async def reject_request(request: Request, error: Exception) -> JSONResponse:
     del request  # FastAPI passes it; the response doesn't need it.
     assert isinstance(error, RequestRejectedError)
     return JSONResponse({"detail": error.reason}, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
+
+
+async def report_ai_failure(request: Request, error: Exception) -> JSONResponse:
+    """The model failed after its retries: 502, so the caller knows the request itself was fine."""
+    del request  # FastAPI passes it; the response doesn't need it.
+    assert isinstance(error, AIError)
+    return JSONResponse({"detail": str(error)}, status_code=HTTPStatus.BAD_GATEWAY)
+
+
+async def report_search_failure(request: Request, error: Exception) -> JSONResponse:
+    """The web search failed: 502, so the caller knows the request itself was fine."""
+    del request  # FastAPI passes it; the response doesn't need it.
+    assert isinstance(error, SearchError)
+    return JSONResponse({"detail": str(error)}, status_code=HTTPStatus.BAD_GATEWAY)

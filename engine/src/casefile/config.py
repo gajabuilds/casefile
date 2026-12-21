@@ -1,17 +1,42 @@
 """Every setting the engine reads, in one place, loaded from environment variables."""
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Engine settings. Each one comes from the environment variable of the same name."""
 
-    model_config = SettingsConfigDict(frozen=True)
+    # An empty variable, such as "TAVILY_API_KEY=" copied from .env.example, counts as not set,
+    # so the setting keeps its default instead of becoming an empty string.
+    model_config = SettingsConfigDict(frozen=True, env_ignore_empty=True)
 
     database_url: str = "postgresql+asyncpg://casefile:casefile@localhost:5433/casefile"
 
     # The model for small, quick checks, as a LiteLLM name: "provider/model".
     model_small: str = "anthropic/claude-haiku-5-5"
+
+    # The model for the main reading and writing steps, such as planning the research.
+    model_mid: str = "anthropic/claude-sonnet-5-5"
+
+    # The model for rare calls where careful reasoning matters more than cost: the evals' judge.
+    model_large: str = "anthropic/claude-opus-5-5"
+
+    # How many times step 2 asks the model again when an answer has a gap: an area with no search
+    # in its plan, or an area with no page among its picks. Each retry is a model call, so AI
+    # Design allows one: enough to fill a gap, and the cost stays bounded.
+    research_retries: int = 1
+
+    # The key for Tavily, the web search step 2 uses. Unset means the search can't run.
+    tavily_api_key: SecretStr | None = None
+
+    # Tavily's MCP server. Step 2 is its MCP client and calls its search tool there.
+    tavily_mcp_url: str = "https://mcp.tavily.com/mcp/"
+
+    # Searches per KYC area, and pages kept per search. Each search costs a Tavily credit (1,000 are
+    # free a month) and every page is text the model reads, so both keep the cost bounded.
+    searches_per_area: int = 2
+    results_per_search: int = 5
 
     # Where traces are sent, such as http://localhost:4318. Unset means tracing is off.
     otel_exporter_otlp_endpoint: str | None = None

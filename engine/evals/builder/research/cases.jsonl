@@ -1,0 +1,8 @@
+{"kind": "individual", "country": "SA", "customer": "individual", "product": "investment account", "instruction": "Onboard Saudi resident investors. We need identity, address and source of funds checks."}
+{"kind": "individual", "country": "AE", "customer": "individual", "product": "remittance", "instruction": "Let foreign workers in the UAE send money home through our app. Keep it minimal."}
+{"kind": "company", "country": "SA", "customer": "company", "product": "corporate bank account", "instruction": "Onboard limited companies: check their registration, their beneficial owners and their directors."}
+{"kind": "company", "country": "GB", "customer": "company", "product": "merchant payments", "instruction": "Onboard small UK merchants that accept card payments, including checks on the people who own them."}
+{"kind": "vague", "country": "SA", "customer": "individual", "product": "credit card", "instruction": "kyc for credit card applicants pls, keep it minimal"}
+{"kind": "vague", "country": "IN", "customer": "individual", "product": "brokerage", "instruction": "standard onboarding"}
+{"kind": "documents_named", "country": "SA", "customer": "individual", "product": "investment account", "instruction": "Accept a passport or national ID, a utility bill under 3 months old, and the last 3 months of bank statements."}
+{"kind": "documents_named", "country": "AE", "customer": "individual", "product": "remittance", "instruction": "Customers upload their Emirates ID and a salary certificate. Build the checks around those."}
