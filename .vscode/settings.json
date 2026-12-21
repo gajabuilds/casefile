@@ -1,0 +1,10 @@
+{
+    "makefile.configureOnOpen": true,
+    "python.defaultInterpreterPath": "${workspaceFolder}/engine/.venv/bin/python",
+    "python.analysis.extraPaths": ["${workspaceFolder}/engine", "${workspaceFolder}/engine/src"],
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/.ruff_cache": true
+    }
+}
