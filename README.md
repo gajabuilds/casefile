@@ -60,7 +60,7 @@ This starts every service, and code changes reload live:
 
 | Service | Address |
 |---|---|
-| Web app | http://app.casefile.localhost |
+| Web app, for the admin | http://admin.casefile.localhost |
 | Engine API and its docs | http://api.casefile.localhost |
 | Trace viewer (Jaeger) | http://tracing.casefile.localhost |
 | Postgres | localhost:5433 |

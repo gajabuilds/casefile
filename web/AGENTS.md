@@ -76,6 +76,17 @@ web/
 
 So far `pages/` holds only `AdminPage.tsx`, and `components/` holds the shared components, `admin/` and `ui/`. `customer/` and `results/` come with their pages.
 
+## Addresses
+
+One web app serves both people, each at their own address:
+
+| Address | Who | Pages |
+|---|---|---|
+| http://admin.casefile.localhost | the admin | Admin |
+| http://customer.casefile.localhost | the customer | Customer, once it exists |
+
+Caddy sends both names to the same `web` service. When the Customer page arrives, `App.tsx` picks the page from `window.location.hostname`, and the Caddyfile gets the `customer.` name. Until then every name shows the Admin page.
+
 ## Where new code goes
 
 | Adding | Goes in | Also add |

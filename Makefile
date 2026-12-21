@@ -12,7 +12,7 @@ s ?= engine
 help: ## List every command
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-8s %s\n", $$1, $$2}'
 
-dev: ## Start everything with live reload; then open http://app.casefile.localhost
+dev: ## Start everything with live reload; then open http://admin.casefile.localhost
 	@test -f .env || cp .env.example .env
 	$(COMPOSE) up --build
 

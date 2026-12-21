@@ -1,5 +1,5 @@
 # Local development: the database, the engine, the web app and a trace viewer, with live reload.
-# Start everything with `make dev`, then open http://app.casefile.localhost.
+# Start everything with `make dev`, then open http://admin.casefile.localhost.
 name: casefile
 
 services:
@@ -58,7 +58,7 @@ services:
   jaeger:
     image: jaegertracing/jaeger:2.5.0
 
-  # The front door: routes app., api. and tracing.casefile.localhost to the right service.
+  # The front door: routes admin., api. and tracing.casefile.localhost to the right service.
   proxy:
     image: caddy:2.10-alpine
     ports:
