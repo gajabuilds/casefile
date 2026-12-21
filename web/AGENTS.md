@@ -7,14 +7,27 @@ Strict rules for every file in `web/`. The web app is one client of the engine's
 | Job | Tool | Setting |
 |---|---|---|
 | Build | Vite | React + TypeScript template |
-| UI | React 19, Tailwind, shadcn/ui | |
+| UI | React 19, Tailwind v4, shadcn/ui | `components.json`; icons from lucide-react |
+| Fonts | `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono` | self-hosted, imported in `styles/index.css` |
 | Server data | TanStack Query | |
-| API types | openapi-typescript | generated from the engine's OpenAPI schema |
+| API types | openapi-typescript | `npm run generate:api` writes `api/schema.ts` from the running engine |
 | Format | prettier | print width 100, double quotes, trailing commas, `prettier-plugin-tailwindcss` |
-| Lint | eslint | `typescript-eslint` strict type-checked, `react-hooks`, `jsx-a11y`, `simple-import-sort` |
-| Types | tsc | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
-| Unit tests | vitest, Testing Library, user-event | |
+| Lint | eslint 9 | `typescript-eslint` strict type-checked, `react-hooks`, `jsx-a11y`, `simple-import-sort` |
+| Types | tsc (TypeScript 6.0) | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
+| Unit tests | vitest, Testing Library, user-event | jsdom |
 | API mocks | MSW | mocks at the network level |
+
+TypeScript stays on 6.0, the last release with a JavaScript API: typescript-eslint's type-checked rules and openapi-typescript both need it, and TypeScript 7 has none. eslint stays on 9 until `eslint-plugin-jsx-a11y` supports 10.
+
+The npm scripts, which `make check` runs inside the `web` container:
+
+| Script | Does |
+|---|---|
+| `npm run lint` | eslint |
+| `npm run format:check` | prettier, without writing; `npm run format` writes |
+| `npm run typecheck` | tsc |
+| `npm test` | vitest, once |
+| `npm run generate:api` | regenerates `api/schema.ts` from the engine's `/openapi.json` |
 
 A file that fails `make check` is not done.
 
@@ -25,33 +38,43 @@ web/
 ├── Dockerfile            # two targets: dev (Vite, live reload) and prod (built files served by nginx)
 ├── nginx.conf.template   # prod only: serves the app and forwards /api to the engine
 ├── index.html
-├── vite.config.ts        # forwards /api to the engine
+├── vite.config.ts        # forwards /api to the engine; also the vitest setup
+├── components.json       # shadcn/ui settings for its CLI
+├── eslint.config.js      # the lint rules, enforcing this guide where a tool can
+├── prettier.config.js    # formatting
+├── public/
+│   └── logo-mark.svg     # the Casefile mark: the favicon, the sidebar and the welcome card
 └── src/
-    ├── main.tsx              # mounts the app
+    ├── main.tsx              # mounts the app inside its providers
     ├── App.tsx               # layout and page switcher
     ├── pages/                # one file per page: Admin, Customer, Results
-    ├── components/           # components used by more than one page
+    ├── components/           # components used by more than one page: the shell, the theme
     │   ├── admin/            # components only the Admin page uses
     │   ├── customer/         # components only the Customer page uses
     │   ├── results/          # components only the Results page uses
     │   └── ui/               # shadcn/ui components, left as generated
     ├── api/
     │   ├── schema.ts         # generated from the engine, never edited by hand
+    │   ├── client.ts         # the one place that calls the engine; turns failures into ApiError
+    │   ├── queryClient.ts    # when queries retry, and where failures are logged
     │   ├── health.ts         # the health check
     │   ├── builder.ts        # calls to the builder routes
-    │   └── checker.ts        # calls to the checker routes
+    │   └── checker.ts        # calls to the checker routes, from the first checker route on
     ├── hooks/                # custom hooks
     ├── lib/                  # small pure helpers
     ├── styles/
     │   ├── tokens.css        # the design system: every colour, size and font
     │   └── index.css         # Tailwind setup and base styles
     └── test/
-        ├── render.tsx        # renderWithProviders(): query client, theme
+        ├── setup.ts          # runs before every test file: matchers, MSW, a clean page
+        ├── render.tsx        # renderWithProviders() and renderHookWithProviders()
         ├── server.ts         # the MSW server used by every test
         └── handlers.ts       # default API responses, built from synthetic data
 ```
 
-`api/builder.ts` and `api/checker.ts` mirror the engine's `api/builder.py` and `api/checker.py`, function for function.
+`api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The engine has no checker routes yet, so there is no `api/checker.ts` yet.
+
+So far `pages/` holds only `AdminPage.tsx`, and `components/` holds the shared components, `admin/` and `ui/`. `customer/` and `results/` come with their pages.
 
 ## Where new code goes
 
@@ -117,7 +140,8 @@ function statusVariant(status: Finding["status"]) {
 - Props type is named `<Component>Props` and destructured in the signature.
 - Under 120 lines. If it grows, split it into smaller components.
 - Components show data and raise events. They don't fetch, and they hold no business logic.
-- Pages fetch data through hooks and pass it down.
+- Pages fetch data through hooks and pass it down. `App.tsx` counts as a page: it reads the engine's status and the theme for the shell.
+- `ThemeProvider` is the one component that imports from `hooks/`: it supplies the context `useTheme` reads. Every other component gets the theme through props.
 
 ## Naming
 
@@ -184,6 +208,7 @@ export const caseKeys = {
 | Failure | Shown as |
 |---|---|
 | A form field is invalid | inline, under the field |
+| Setting up a pipeline fails | on the setup card: the step that failed, what to do, and Retry or Edit request; the form keeps what the user typed |
 | An action fails (save, upload, approve) | a toast, and the form keeps what the user typed |
 | A page can't load its data | an error state in place of the content, with a Retry button |
 | A component crashes | the page's `ErrorBoundary` fallback, with a Reload button |
@@ -221,28 +246,47 @@ Change a token and the whole app changes. No component needs editing.
 
 ### Colour
 
-Brand colours come from the Casefile logo.
+Brand colours come from the Casefile logo. Where a design colour failed WCAG AA, the token is a shade deeper.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | `#FFFFFF` | `#0B1220` | page |
-| `surface` | `#F8FAFC` | `#111A2E` | cards, panels |
+| `background` | `#F6F8FB` | `#0B1220` | page |
+| `surface` | `#FFFFFF` | `#111A2E` | cards, panels |
+| `subtle` | `#F8FAFC` | `#0E1627` | card footers, ids and quotes set apart |
+| `accent` | `#F1F5F9` | `#1A2540` | hover background of quiet buttons |
 | `border` | `#E2E8F0` | `#1E293B` | dividers, card edges |
-| `foreground` | `#1E293B` | `#E2E8F0` | main text |
-| `muted` | `#64748B` | `#94A3B8` | secondary text |
-| `primary` | `#0D9488` | `#14B8A6` | main actions, focus ring |
-| `accent` | `#2563EB` | `#60A5FA` | links, highlights |
+| `border-strong` | `#CBD5E1` | `#334155` | inputs, steps still to come |
+| `foreground` | `#0F172A` | `#E2E8F0` | main text |
+| `muted` | `#475569` | `#94A3B8` | secondary text |
+| `faint` | `#5F6E85` | `#7D8BA3` | hints, metadata, placeholders |
+| `primary` | `#0F766E` | `#2DD4BF` | main actions, focus ring, work in progress |
+| `primary-foreground` | `#FFFFFF` | `#042F2E` | text on `primary` |
+| `primary-soft` | `#F0FDFA` | `primary` at 12% | background behind work in progress |
 
-Status colours, one per finding result. Each has a text colour and a soft background:
+The sidebar stays navy in both themes:
 
-| Token | Meaning |
-|---|---|
-| `pass` | the check passed |
-| `fix` | the customer can fix it (re-upload, missing page) |
-| `fail` | the check failed; the admin must look |
-| `review` | waiting on a person |
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `sidebar` | `#0B1220` | `#080D19` | the sidebar; a shade darker than the dark page |
+| `sidebar-foreground` | `#CBD5E1` | same | nav items |
+| `sidebar-strong` | `#FFFFFF` | same | the wordmark, the current page |
+| `sidebar-muted` | `#94A3B8` | same | labels, the engine's status |
+| `sidebar-border` | `#1E293B` | same | dividers |
+| `sidebar-hover`, `sidebar-active` | `#131D30`, `#14233A` | same | nav item on hover, the current page |
+| `sidebar-brand` | `#5EEAD4` | same | "file" in the wordmark, focus outlines |
+| `sidebar-online`, `sidebar-warning`, `sidebar-offline` | `#34D399`, `#FBBF24`, `#F87171` | same | the engine's status dot, the demo badge |
+
+Status colours, one per finding result. Each has a text colour and a soft background, `pass-soft` and so on: a 50 shade on light, the text colour at 12% on dark.
+
+| Token | Light | Dark | Meaning |
+|---|---|---|---|
+| `pass` | `#047857` | `#34D399` | the check passed |
+| `fix` | `#B45309` | `#FBBF24` | the customer can fix it (re-upload, missing page) |
+| `fail` | `#B91C1C` | `#F87171` | the check failed; the admin must look |
+| `review` | `#1D4ED8` | `#60A5FA` | waiting on a person |
 
 - Components use semantic names only: `bg-surface`, `text-muted`, `text-fail`. Never `bg-slate-50` or `text-red-600`.
+- shadcn/ui components read their own names: `input`, `ring`, `card`, `secondary`, `muted-foreground`, `destructive` and the like. `tokens.css` points each one at a Casefile colour above. Our own components use the Casefile names only.
 - Text and background pairs meet WCAG AA contrast (4.5:1 for body text) in both themes.
 
 ### Typography
@@ -252,13 +296,16 @@ Status colours, one per finding result. Each has a text colour and a soft backgr
 
 | Style | Size / line height | Weight | Use |
 |---|---|---|---|
-| `text-display` | 36 / 44 | 700 | page title, once per page |
-| `text-title` | 24 / 32 | 600 | section title |
+| `text-display` | 30 / 38, tracking −0.02em | 600 | page title, once per page |
+| `text-title` | 24 / 32, tracking −0.015em | 600 | section title, the title of a status card |
 | `text-heading` | 18 / 28 | 600 | card title |
 | `text-body` | 15 / 24 | 400 | default text |
-| `text-small` | 13 / 20 | 400 | labels, table cells |
+| `text-control` | 14 / 20 | 400 | nav items, links, step names, dense text |
+| `text-small` | 13 / 20 | 400 | labels, hints, table cells |
 | `text-caption` | 12 / 16 | 500 | badges, metadata |
-| `text-quote` | 14 / 22, mono | 400 | evidence quoted from a document |
+| `text-overline` | 11 / 16, tracking 0.06em, uppercase | 600 | small group labels |
+| `text-quote` | 14 / 22, mono | 400 | evidence quoted from a document, ids |
+| `text-wordmark` | 21 / 28, tracking −0.02em | 700 and 300 | the Casefile wordmark only: bold "Case", light "file" |
 
 ### Spacing
 
@@ -270,16 +317,19 @@ Status colours, one per finding result. Each has a text colour and a soft backgr
 
 | Token | Value | Use |
 |---|---|---|
-| `radius-sm` | 6px | badges, inputs |
-| `radius-md` | 10px | buttons |
+| `radius-sm` | 6px | small marks: ids, focus outlines on links |
+| `radius-md` | 10px | buttons, inputs, callouts, icon tiles |
 | `radius-lg` | 14px | cards, panels |
+| `radius-full` | round | badges, status dots, step markers |
 | `shadow-card` | soft, one layer | cards on the light theme; dark uses borders instead |
+| `shadow-button` | soft, one layer | the main button on a card, light theme only |
 
 - Motion is for feedback only, using Tailwind's default `transition` timing. No custom animations.
 
 ### Layout
 
-- Content width: at most `1120px`, centred.
+- Content width: at most `1120px` (`max-w-content`), centred.
+- The sidebar sits on the left from `lg` up. Below `lg` it becomes a bar across the top.
 - Breakpoints: Tailwind defaults (`sm`, `md`, `lg`). Design for `lg` first. Every page still works at `sm`.
 - Icons: lucide-react, sizes `16` and `20` only, stroke `1.75`.
 
@@ -288,7 +338,8 @@ Status colours, one per finding result. Each has a text colour and a soft backgr
 - Tailwind classes only, pointing at tokens. No inline `style` objects. No raw hex, px or font sizes in components.
 - No CSS files beyond `styles/tokens.css` and `styles/index.css`.
 - Class order is sorted by the prettier Tailwind plugin.
-- Conditional classes use `cn()` from `lib/cn.ts`.
+- Conditional classes use `cn()` from `lib/cn.ts`. It's shadcn's `cn` package, told about the text styles and shadows in `tokens.css`.
+- shadcn/ui components import `cn` from the package directly, as generated, so it doesn't know the named text styles. Don't pass `text-small` and the like to a shadcn component's `className`: it would read them as colours.
 - shadcn/ui components in `components/ui/` stay as generated, so upgrades stay easy. They read the same tokens. Customise by wrapping them.
 - Every screen is checked in both themes before it's done.
 

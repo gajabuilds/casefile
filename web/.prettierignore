@@ -1,0 +1,8 @@
+# Generated: never edited by hand, so never reformatted either.
+src/api/schema.ts
+src/components/ui
+package-lock.json
+dist
+
+# Docs keep their own hand-aligned tables.
+*.md

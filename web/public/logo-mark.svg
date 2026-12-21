@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150">
+  <defs>
+    <linearGradient id="casefile-mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="150" height="150" rx="38" fill="url(#casefile-mark)"/>
+  <rect x="40" y="34" width="58" height="52" rx="6" fill="#FFFFFF"/>
+  <path d="M50 48h36M50 60h28" stroke="#2563EB" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+  <path d="M20 74a8 8 0 0 1 8-8h92a8 8 0 0 1 8 8l-6 42a8 8 0 0 1-8 7H34a8 8 0 0 1-8-7z" fill="#ECFEFF"/>
+  <polyline points="56,94 68,106 92,82" fill="none" stroke="#0D9488" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

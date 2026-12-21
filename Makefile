@@ -34,7 +34,10 @@ check: ## Run every check: lint, format, types and tests
 	$(COMPOSE) exec engine ruff format --check .
 	$(COMPOSE) exec engine pyright
 	$(COMPOSE) exec engine pytest
+	$(COMPOSE) exec web npm run lint
+	$(COMPOSE) exec web npm run format:check
 	$(COMPOSE) exec web npm run typecheck
+	$(COMPOSE) exec web npm test
 
 eval: ## Run the AI evals on the real model; costs a few cents
 	$(COMPOSE) exec engine python -m evals.builder.receive.run

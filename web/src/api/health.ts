@@ -1,9 +1,10 @@
 /** Calls to the engine's health route. */
 
-export type Health = {
-  status: "ok" | "degraded";
-  database: "ok" | "unreachable";
-};
+import { requestJson } from "@/api/client";
+import type { components } from "@/api/schema";
+
+/** Whether the engine and its database are up. */
+export type Health = components["schemas"]["HealthResponse"];
 
 export const healthKeys = {
   all: ["health"] as const,
@@ -11,11 +12,6 @@ export const healthKeys = {
 
 /** Ask the engine whether it and its database are up. */
 export async function getHealth(): Promise<Health> {
-  const response = await fetch("/api/v1/health");
-
-  if (!response.ok) {
-    throw new Error(`Health check failed with status ${response.status}.`);
-  }
-
-  return (await response.json()) as Health;
+  const response = await requestJson<Health>("/api/v1/health");
+  return response.data;
 }

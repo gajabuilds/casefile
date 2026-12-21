@@ -1,0 +1,41 @@
+import { Plus } from "lucide-react";
+
+import { Callout } from "@/components/admin/Callout";
+import { Button } from "@/components/ui/button";
+
+type SetupDoneProps = {
+  pipelineId: string;
+  onSetUpAnother: () => void;
+  onBackToPipelines: () => void;
+};
+
+/** The end of a setup that worked: the new pipeline's id and what comes next. */
+export function SetupDone({ pipelineId, onSetUpAnother, onBackToPipelines }: SetupDoneProps) {
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <span className="text-caption text-faint">Pipeline id</span>
+        <code className="w-fit max-w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-quote break-all select-all">
+          {pipelineId}
+        </code>
+      </div>
+
+      <Callout tone="pass" title="Next: review the sources">
+        <p>
+          Casefile picked the KYC areas and found official pages for them. Reviewing them here isn't
+          built yet, so the pipeline waits at step 3 for now.
+        </p>
+      </Callout>
+
+      <div className="flex flex-wrap gap-3">
+        <Button variant="outline" onClick={onSetUpAnother}>
+          <Plus />
+          Set up another pipeline
+        </Button>
+        <Button variant="ghost" onClick={onBackToPipelines}>
+          Back to pipelines
+        </Button>
+      </div>
+    </>
+  );
+}

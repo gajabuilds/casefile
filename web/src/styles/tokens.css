@@ -1,0 +1,183 @@
+/*
+ * The design system: every colour, size, font and shadow the app uses.
+ * Light values sit on :root, dark values on .dark. Tailwind reads them through @theme below,
+ * so components write `bg-surface` or `text-muted` and never a raw value.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --background: #f6f8fb;
+  --surface: #ffffff;
+  --subtle: #f8fafc;
+  --accent: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Text. --faint is darker than the design's #64748B so it passes AA on the page colour. */
+  --foreground: #0f172a;
+  --muted: #475569;
+  --faint: #5f6e85;
+
+  /* Brand. Buttons use the deeper teal so white text on them passes AA. */
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --primary-soft: #f0fdfa;
+
+  /* Status: one text colour and one soft background per result */
+  --pass: #047857;
+  --pass-soft: #ecfdf5;
+  --fix: #b45309;
+  --fix-soft: #fffbeb;
+  --fail: #b91c1c;
+  --fail-soft: #fef2f2;
+  --review: #1d4ed8;
+  --review-soft: #eff6ff;
+
+  /* The sidebar stays navy in both themes */
+  --sidebar: #0b1220;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-strong: #ffffff;
+  --sidebar-muted: #94a3b8;
+  --sidebar-border: #1e293b;
+  --sidebar-hover: #131d30;
+  --sidebar-active: #14233a;
+  --sidebar-brand: #5eead4;
+  --sidebar-online: #34d399;
+  --sidebar-warning: #fbbf24;
+  --sidebar-offline: #f87171;
+
+  /* Depth: the light theme lifts cards with a soft shadow */
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  --button-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0b1220;
+  --surface: #111a2e;
+  --subtle: #0e1627;
+  --accent: #1a2540;
+  --border: #1e293b;
+  --border-strong: #334155;
+
+  --foreground: #e2e8f0;
+  --muted: #94a3b8;
+  --faint: #7d8ba3;
+
+  /* On dark, the brighter teal carries dark text, which passes AA. */
+  --primary: #2dd4bf;
+  --primary-foreground: #042f2e;
+  --primary-soft: rgb(45 212 191 / 0.12);
+
+  --pass: #34d399;
+  --pass-soft: rgb(52 211 153 / 0.12);
+  --fix: #fbbf24;
+  --fix-soft: rgb(251 191 36 / 0.12);
+  --fail: #f87171;
+  --fail-soft: rgb(248 113 113 / 0.12);
+  --review: #60a5fa;
+  --review-soft: rgb(96 165 250 / 0.12);
+
+  /* A shade darker than the page, with a border, so the sidebar's edge still shows. */
+  --sidebar: #080d19;
+
+  /* Dark uses borders instead of shadows. */
+  --card-shadow: none;
+  --button-shadow: none;
+}
+
+@theme inline {
+  /* Casefile's colours */
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-pass: var(--pass);
+  --color-pass-soft: var(--pass-soft);
+  --color-fix: var(--fix);
+  --color-fix-soft: var(--fix-soft);
+  --color-fail: var(--fail);
+  --color-fail-soft: var(--fail-soft);
+  --color-review: var(--review);
+  --color-review-soft: var(--review-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-strong: var(--sidebar-strong);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-brand: var(--sidebar-brand);
+  --color-sidebar-online: var(--sidebar-online);
+  --color-sidebar-warning: var(--sidebar-warning);
+  --color-sidebar-offline: var(--sidebar-offline);
+
+  /* The names shadcn/ui components read, pointed at Casefile's colours */
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+  --color-secondary: var(--accent);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent-foreground: var(--foreground);
+  --color-muted-foreground: var(--faint);
+  --color-destructive: var(--fail);
+
+  /* Fonts, self-hosted through @fontsource */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+
+  /* Text styles: size, line height, and weight or tracking where the style sets one */
+  --text-display: 30px;
+  --text-display--line-height: 38px;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: 24px;
+  --text-title--line-height: 32px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.015em;
+  --text-heading: 18px;
+  --text-heading--line-height: 28px;
+  --text-heading--font-weight: 600;
+  --text-body: 15px;
+  --text-body--line-height: 24px;
+  --text-control: 14px;
+  --text-control--line-height: 20px;
+  --text-small: 13px;
+  --text-small--line-height: 20px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+  --text-overline: 11px;
+  --text-overline--line-height: 16px;
+  --text-overline--font-weight: 600;
+  --text-overline--letter-spacing: 0.06em;
+  --text-quote: 14px;
+  --text-quote--line-height: 22px;
+  --text-wordmark: 21px;
+  --text-wordmark--line-height: 28px;
+  --text-wordmark--letter-spacing: -0.02em;
+
+  /* Shape and depth */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: var(--card-shadow);
+  --shadow-button: var(--button-shadow);
+
+  /* Layout */
+  --container-content: 1120px;
+}

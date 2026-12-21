@@ -1,0 +1,20 @@
+/* Tailwind setup, the self-hosted fonts and the base styles every page shares. */
+
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./tokens.css";
+
+/* ThemeProvider puts the `dark` class on <html>; `dark:` classes follow it, not the system. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-body text-foreground antialiased;
+  }
+
+  /* One focus ring for every element that doesn't draw its own. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+}
