@@ -1,4 +1,3 @@
-import type { ApiError } from "@/api/client";
 import { Callout } from "@/components/admin/Callout";
 import { Reference } from "@/components/admin/Reference";
 import { SetupDone } from "@/components/admin/SetupDone";
@@ -6,13 +5,13 @@ import { SetupFailed } from "@/components/admin/SetupFailed";
 import { SetupHeader } from "@/components/admin/SetupHeader";
 import { SetupSteps } from "@/components/admin/SetupSteps";
 import { errorMessageFor } from "@/lib/errorMessages";
-import { type SetupPhase, setupSteps } from "@/lib/setupSteps";
+import { type SetupFailure, type SetupPhase, setupSteps } from "@/lib/setupSteps";
 
 type SetupProgressProps = {
   phase: SetupPhase;
   elapsedSeconds: number;
   pipelineId: string | null;
-  error: ApiError | null;
+  failure: SetupFailure | null;
   traceId: string | null;
   onRetry: () => void;
   onEditRequest: () => void;
@@ -47,16 +46,23 @@ export function SetupProgress(props: SetupProgressProps) {
 }
 
 function Outcome(props: OutcomeProps) {
-  const { phase, pipelineId, error, onRetry, onEditRequest, onSetUpAnother, onBackToPipelines } =
+  const { phase, pipelineId, failure, onRetry, onEditRequest, onSetUpAnother, onBackToPipelines } =
     props;
-  const isRunning = phase === "ready" || phase === "running";
+  const isChecking = phase === "ready" || phase === "checking";
 
-  if (isRunning) {
+  if (isChecking) {
     return (
-      <Callout tone="info" title="Both steps run in one call">
+      <Callout tone="info" title="Research starts once the request is accepted">
+        <p>A request that isn&apos;t about KYC is turned down here, and nothing is saved.</p>
+      </Callout>
+    );
+  }
+
+  if (phase === "researching") {
+    return (
+      <Callout tone="info" title="Research runs in the background">
         <p>
-          The engine checks the request, then researches it, and answers once both are over. Until
-          then, both steps show as running.
+          The request is saved. This page asks the engine every few seconds how research is going.
         </p>
       </Callout>
     );
@@ -72,14 +78,13 @@ function Outcome(props: OutcomeProps) {
     );
   }
 
-  const code = error?.code ?? "engine_error";
   const canRetry = phase !== "rejected";
   const retryLabel = phase === "research_failed" ? "Try again" : "Retry";
 
   return (
     <SetupFailed
-      message={errorMessageFor(code)}
-      reason={error?.reason ?? null}
+      message={errorMessageFor(failure?.code ?? "engine_error")}
+      reason={failure?.reason ?? null}
       canRetry={canRetry}
       retryLabel={retryLabel}
       onRetry={onRetry}

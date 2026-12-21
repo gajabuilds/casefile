@@ -17,15 +17,20 @@ type HeaderText = {
   subtitle: string;
 };
 
-const RUNNING: HeaderText = {
+const CHECKING: HeaderText = {
   tone: "running",
-  title: "Setting up your pipeline",
-  subtitle: "Usually under a minute. Keep this page open.",
+  title: "Checking your request",
+  subtitle: "A few seconds. Keep this page open.",
 };
 
 const HEADERS: Record<SetupPhase, HeaderText> = {
-  ready: RUNNING,
-  running: RUNNING,
+  ready: CHECKING,
+  checking: CHECKING,
+  researching: {
+    tone: "running",
+    title: "Researching official sources",
+    subtitle: "Usually a minute or two. Keep this page open.",
+  },
   done: {
     tone: "done",
     title: "Pipeline set up",
@@ -36,6 +41,11 @@ const HEADERS: Record<SetupPhase, HeaderText> = {
     title: "Request not accepted",
     subtitle: "Step 1 found the request isn't about KYC, so research didn't run.",
   },
+  check_failed: {
+    tone: "failed",
+    title: "Setup stopped at the check",
+    subtitle: "Step 1 couldn't finish checking the request, so research didn't run.",
+  },
   research_failed: {
     tone: "failed",
     title: "Setup stopped at research",
@@ -44,7 +54,7 @@ const HEADERS: Record<SetupPhase, HeaderText> = {
   interrupted: {
     tone: "failed",
     title: "Setup stopped",
-    subtitle: "The engine didn't finish, so neither step is known to be done.",
+    subtitle: "The engine didn't answer, so no step is known to be done.",
   },
 };
 

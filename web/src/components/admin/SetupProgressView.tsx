@@ -1,17 +1,18 @@
-import type { SetupPipelineRequest } from "@/api/builder";
-import type { ApiError } from "@/api/client";
+import type { Research, SetupPipelineRequest } from "@/api/builder";
 import { BackLink } from "@/components/admin/BackLink";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RequestSummary } from "@/components/admin/RequestSummary";
+import { ResearchFindings } from "@/components/admin/ResearchFindings";
 import { SetupProgress } from "@/components/admin/SetupProgress";
-import type { SetupPhase } from "@/lib/setupSteps";
+import { isSetupRunning, type SetupFailure, type SetupPhase } from "@/lib/setupSteps";
 
 type SetupProgressViewProps = {
   phase: SetupPhase;
   request: SetupPipelineRequest;
   elapsedSeconds: number;
   pipelineId: string | null;
-  error: ApiError | null;
+  research: Research | null;
+  failure: SetupFailure | null;
   traceId: string | null;
   onRetry: () => void;
   onEditRequest: () => void;
@@ -20,9 +21,9 @@ type SetupProgressViewProps = {
 };
 
 /** A setup on its way through the engine, beside the request it was given. */
-export function SetupProgressView({ request, ...progress }: SetupProgressViewProps) {
-  // Leaving mid-setup would lose the answer, so the way back appears once the engine answers.
-  const isRunning = progress.phase === "running";
+export function SetupProgressView({ request, research, ...progress }: SetupProgressViewProps) {
+  // Leaving mid-setup would lose track of it, so the way back appears once it has ended.
+  const isRunning = isSetupRunning(progress.phase);
 
   return (
     <div className="flex flex-col gap-8">
@@ -35,7 +36,10 @@ export function SetupProgressView({ request, ...progress }: SetupProgressViewPro
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_var(--container-xs)]">
-        <SetupProgress {...progress} />
+        <div className="flex min-w-0 flex-col gap-6">
+          <SetupProgress {...progress} />
+          {research !== null && <ResearchFindings research={research} />}
+        </div>
         <RequestSummary request={request} />
       </div>
     </div>

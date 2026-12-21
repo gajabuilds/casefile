@@ -1,23 +1,22 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ApiError, type ApiErrorCode } from "@/api/client";
 import { SetupProgress } from "@/components/admin/SetupProgress";
-import type { SetupPhase } from "@/lib/setupSteps";
+import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import { PIPELINE_ID, TRACE_ID } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 
 type Setup = {
   phase: SetupPhase;
-  error?: ApiError | null;
+  failure?: SetupFailure | null;
   pipelineId?: string | null;
 };
 
-function buildError(code: ApiErrorCode, reason: string | null = null) {
-  return new ApiError({ code, message: "Specimen failure.", traceId: TRACE_ID, reason });
+function failureWith(code: string, reason: string | null = null): SetupFailure {
+  return { code, reason };
 }
 
-function renderProgress({ phase, error = null, pipelineId = null }: Setup) {
+function renderProgress({ phase, failure = null, pipelineId = null }: Setup) {
   const actions = {
     onRetry: vi.fn(),
     onEditRequest: vi.fn(),
@@ -29,7 +28,7 @@ function renderProgress({ phase, error = null, pipelineId = null }: Setup) {
       phase={phase}
       elapsedSeconds={23}
       pipelineId={pipelineId}
-      error={error}
+      failure={failure}
       traceId={TRACE_ID}
       {...actions}
     />,
@@ -51,18 +50,28 @@ function stateOfStep(title: string) {
 }
 
 describe("SetupProgress", () => {
-  it("shows both steps running, with the time so far, while the engine works", () => {
-    renderProgress({ phase: "running" });
+  it("shows the check running, with the time so far, while the engine checks the request", () => {
+    renderProgress({ phase: "checking" });
 
-    expect(screen.getByRole("heading", { name: "Setting up your pipeline" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Checking your request" })).toBeInTheDocument();
     expect(stateOfStep("Check request").getByText("Running")).toBeInTheDocument();
-    expect(stateOfStep("Research").getByText("Running")).toBeInTheDocument();
+    expect(stateOfStep("Research").getByText("Waiting")).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveAccessibleName("Elapsed: 0:23");
-    expect(screen.getByText("Usually under a minute. Keep this page open.")).toBeInTheDocument();
+  });
+
+  it("shows the check done and research running while research runs in the background", () => {
+    renderProgress({ phase: "researching" });
+
+    expect(
+      screen.getByRole("heading", { name: "Researching official sources" }),
+    ).toBeInTheDocument();
+    expect(stateOfStep("Check request").getByText("Done")).toBeInTheDocument();
+    expect(stateOfStep("Research").getByText("Running")).toBeInTheDocument();
+    expect(screen.getByText("Usually a minute or two. Keep this page open.")).toBeInTheDocument();
   });
 
   it("marks the steps after research as coming later", () => {
-    renderProgress({ phase: "running" });
+    renderProgress({ phase: "researching" });
 
     expect(stateOfStep("Review sources").getByText("Coming later")).toBeInTheDocument();
     expect(stateOfStep("Draft rules").getByText("Coming later")).toBeInTheDocument();
@@ -83,7 +92,7 @@ describe("SetupProgress", () => {
     const reason = "This asks for a travel itinerary, not a KYC process.";
     const { user, actions } = renderProgress({
       phase: "rejected",
-      error: buildError("request_rejected", reason),
+      failure: failureWith("request_rejected", reason),
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent(reason);
@@ -99,7 +108,7 @@ describe("SetupProgress", () => {
   it("fails the research step and offers to try again when research fails", async () => {
     const { user, actions } = renderProgress({
       phase: "research_failed",
-      error: buildError("upstream_failed"),
+      failure: failureWith("search_unavailable"),
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Research didn't finish");
@@ -111,8 +120,16 @@ describe("SetupProgress", () => {
     expect(actions.onRetry).toHaveBeenCalledOnce();
   });
 
+  it("fails the check and offers Retry when the AI doesn't answer the check", () => {
+    renderProgress({ phase: "check_failed", failure: failureWith("upstream_failed") });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("The check didn't finish");
+    expect(stateOfStep("Check request").getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
   it("shows a plain error with Retry when the call itself failed", () => {
-    renderProgress({ phase: "interrupted", error: buildError("network_error") });
+    renderProgress({ phase: "interrupted", failure: failureWith("network_error") });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Can't reach the engine");
     expect(stateOfStep("Research").getByText("Stopped")).toBeInTheDocument();

@@ -8,6 +8,9 @@ const KNOWN_CODES = [
   "upstream_failed",
   "engine_error",
   "network_error",
+  "ai_unavailable",
+  "search_unavailable",
+  "interrupted",
 ];
 
 describe("errorMessageFor", () => {
@@ -17,8 +20,10 @@ describe("errorMessageFor", () => {
     }
   });
 
-  it("tells the user the request was fine when research fails", () => {
+  it("tells the user the request was fine when the AI or the search fails", () => {
     expect(errorMessageFor("upstream_failed").action).toMatch(/request was fine/);
+    expect(errorMessageFor("ai_unavailable").action).toMatch(/request was fine/);
+    expect(errorMessageFor("search_unavailable").action).toMatch(/request was fine/);
   });
 
   it("still says what to do for a code it doesn't know", () => {

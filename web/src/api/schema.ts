@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Set up a KYC pipeline
-         * @description Hand the request to the builder and return the new pipeline's id.
+         * @description Checks at once that the request is about KYC. An accepted request is saved as a pipeline with status researching, and its research runs in the background: fetch the pipeline until its status is sources_ready or failed.
          */
         post: operations["setup_pipeline_api_v1_pipelines_post"];
         delete?: never;
@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Fetch a KYC pipeline
-         * @description Return the pipeline with this id. A shell for now: every pipeline is still pending.
+         * @description Where the pipeline stands. While its status is researching, fetch it again every few seconds. When it is sources_ready, research holds what research found: the admin's intent, the KYC areas it needs, and official pages for each. When it is failed, errorCode says why.
          */
         get: operations["fetch_pipeline_api_v1_pipelines__pipeline_id__get"];
         put?: never;
@@ -69,8 +69,14 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ErrorCode
+         * @description Why background work failed. Saved on the record, so a caller can say what to do next.
+         * @enum {string}
+         */
+        ErrorCode: "ai_unavailable" | "search_unavailable" | "interrupted" | "engine_error";
+        /**
          * FetchPipelineResponse
-         * @description The pipeline the admin asked for.
+         * @description Where the pipeline the admin asked for stands, and what its research found.
          */
         FetchPipelineResponse: {
             /** Pipelineid */
@@ -79,7 +85,9 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "researched" | "drafted" | "approved" | "failed";
+            status: "researching" | "sources_ready" | "failed";
+            errorCode: components["schemas"]["ErrorCode"] | null;
+            research: components["schemas"]["Research"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -103,6 +111,58 @@ export interface components {
             database: "ok" | "unreachable";
         };
         /**
+         * Intent
+         * @description What the admin asked for, in the admin's own terms.
+         */
+        Intent: {
+            /**
+             * Country
+             * @description The country, exactly as the admin gave it.
+             */
+            country: string;
+            /**
+             * Customer
+             * @description The kind of customer, exactly as the admin gave it.
+             */
+            customer: string;
+            /**
+             * Product
+             * @description The product, exactly as the admin gave it.
+             */
+            product: string;
+            /**
+             * Documents
+             * @description The documents the admin named, in their words. Empty when they named none.
+             */
+            documents: string[];
+            /**
+             * Summary
+             * @description One sentence: what the admin wants.
+             */
+            summary: string;
+        };
+        /**
+         * Research
+         * @description What step 2 returns, for the admin to review: what they asked for, its areas, the pages.
+         */
+        Research: {
+            intent: components["schemas"]["Intent"];
+            /** Areas */
+            areas: components["schemas"]["ResearchArea"][];
+        };
+        /**
+         * ResearchArea
+         * @description A KYC area the request needs, why it needs it, and the official pages found for it.
+         */
+        ResearchArea: {
+            /** Area */
+            area: string;
+            /** Reason */
+            reason: string;
+            /** Sources */
+            sources: components["schemas"]["Source"][];
+        };
+        /**
          * SetupPipelineRequest
          * @description The admin's request as JSON: camelCase, and unknown fields are rejected, not ignored.
          */
@@ -123,11 +183,28 @@ export interface components {
         };
         /**
          * SetupPipelineResponse
-         * @description The id of the new pipeline.
+         * @description The new pipeline: its id, and its status, researching, while research runs.
          */
         SetupPipelineResponse: {
             /** Pipelineid */
             pipelineId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "researching" | "sources_ready" | "failed";
+        };
+        /**
+         * Source
+         * @description An official page for one area. Its url and title come from the search, never the model.
+         */
+        Source: {
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
+            /** Reason */
+            reason: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -185,7 +262,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -200,7 +277,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The AI's research was still incomplete after one retry, or the web search failed */
+            /** @description The AI couldn't check the request, even after its retry */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -228,6 +305,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FetchPipelineResponse"];
                 };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -5,10 +5,13 @@ import { describe, expect, it } from "vitest";
 import { AdminPage } from "@/pages/AdminPage";
 import {
   PIPELINE_ID,
+  pipelineFailed,
+  pipelineResearching,
   setupAnswers,
   setupNeverAnswers,
   setupRecords,
   setupUnreachable,
+  SPECIMEN_RESEARCH,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
@@ -49,19 +52,32 @@ describe("AdminPage", () => {
     expect(screen.getByLabelText("Product")).toHaveValue("Remittance");
   });
 
-  it("shows both steps running, beside the request, while the engine works", async () => {
+  it("shows the check running, beside the request, while the engine checks it", async () => {
     server.use(setupNeverAnswers());
     const { user } = renderWithProviders(<AdminPage />);
 
     await submitExample(user);
 
     expect(
-      await screen.findByRole("heading", { name: "Setting up your pipeline" }),
+      await screen.findByRole("heading", { name: "Checking your request" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Running")).toHaveLength(2);
+    expect(screen.getAllByText("Running")).toHaveLength(1);
     expect(screen.getByRole("timer")).toHaveAccessibleName(/Elapsed: 0:0\d/);
     const summary = screen.getByRole("region", { name: "Your request" });
     expect(within(summary).getByText("Saudi Arabia")).toBeInTheDocument();
+  });
+
+  it("marks the check done and research running once the engine accepts the request", async () => {
+    server.use(pipelineResearching());
+    const { user } = renderWithProviders(<AdminPage />);
+
+    await submitExample(user);
+
+    expect(
+      await screen.findByRole("heading", { name: "Researching official sources" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Done")).toHaveLength(1);
+    expect(screen.getAllByText("Running")).toHaveLength(1);
   });
 
   it("sends the request trimmed, with the sources split into links", async () => {
@@ -97,6 +113,26 @@ describe("AdminPage", () => {
     expect(screen.getAllByText("Done")).toHaveLength(2);
   });
 
+  it("shows what research found once the sources are ready", async () => {
+    const { user } = renderWithProviders(<AdminPage />);
+
+    await submitExample(user);
+
+    const findings = await screen.findByRole("region", { name: "What research found" });
+    expect(within(findings).getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
+    expect(within(findings).getByRole("heading", { name: "Source of funds" })).toBeInTheDocument();
+  });
+
+  it("shows no findings while research still runs", async () => {
+    server.use(pipelineResearching());
+    const { user } = renderWithProviders(<AdminPage />);
+
+    await submitExample(user);
+    await screen.findByRole("heading", { name: "Researching official sources" });
+
+    expect(screen.queryByRole("region", { name: "What research found" })).not.toBeInTheDocument();
+  });
+
   it("shows why a request isn't about KYC, and keeps what was typed for editing", async () => {
     const reason = "This asks for a travel itinerary, not a KYC process.";
     server.use(setupAnswers(422, { detail: reason }));
@@ -125,8 +161,20 @@ describe("AdminPage", () => {
     );
   });
 
-  it("fails the research step on a bad gateway, and tries again", async () => {
-    server.use(setupAnswers(502, { detail: "The web search failed." }));
+  it("fails the check on a bad gateway, and retries", async () => {
+    server.use(setupAnswers(502, { detail: "step 1: no answer within 15 seconds" }));
+    const { user } = renderWithProviders(<AdminPage />);
+    await submitExample(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The check didn't finish");
+
+    server.resetHandlers();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+  });
+
+  it("fails the research step when research fails in the background, and tries again", async () => {
+    server.use(pipelineFailed("search_unavailable"));
     const { user } = renderWithProviders(<AdminPage />);
     await submitExample(user);
     expect(await screen.findByRole("alert")).toHaveTextContent("Research didn't finish");

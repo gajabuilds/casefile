@@ -15,6 +15,7 @@ import {
   type PipelineFormValues,
   toPipelineRequest,
 } from "@/lib/pipelineForm";
+import { isSetupRunning } from "@/lib/setupSteps";
 
 /** The three views of the Pipelines page: the landing, the form, and a setup in progress. */
 type AdminView = "landing" | "form" | "progress";
@@ -24,13 +25,12 @@ export function AdminPage() {
   const [view, setView] = useState<AdminView>("landing");
   const [formValues, setFormValues] = useState<PipelineFormValues>(EMPTY_PIPELINE_FORM);
   const setup = useSetupPipeline();
-  const elapsedSeconds = useElapsedSeconds(setup.submittedAt, setup.isPending);
+  const elapsedSeconds = useElapsedSeconds(setup.submittedAt, isSetupRunning(setup.phase));
   useScrollToTop(view);
 
   // Field errors from the engine show on the form; every other failure shows on the progress.
-  const setupError = setup.error;
-  const hasFieldErrors = setupError?.code === "invalid_fields";
-  const serverErrors = hasFieldErrors ? messagesForFields(setupError.invalidFields) : {};
+  // Only an invalid_fields error lists fields, so every other leaves the form without errors.
+  const serverErrors = messagesForFields(setup.error?.invalidFields ?? []);
 
   function handleStartForm(values: PipelineFormValues) {
     setup.reset();
@@ -88,7 +88,7 @@ export function AdminPage() {
       <PipelineFormView
         values={formValues}
         serverErrors={serverErrors}
-        serverTraceId={setupError?.traceId ?? null}
+        serverTraceId={setup.error?.traceId ?? null}
         onChange={handleFormChange}
         onSubmit={(values) => {
           startSetup(toPipelineRequest(values));
@@ -103,9 +103,10 @@ export function AdminPage() {
       phase={setup.phase}
       request={setup.variables}
       elapsedSeconds={elapsedSeconds}
-      pipelineId={setup.data?.data.pipelineId ?? null}
-      error={setupError}
-      traceId={setup.data?.traceId ?? setupError?.traceId ?? null}
+      pipelineId={setup.pipelineId}
+      research={setup.research}
+      failure={setup.failure}
+      traceId={setup.data?.traceId ?? setup.error?.traceId ?? null}
       onRetry={handleRetry}
       onEditRequest={() => {
         setView("form");

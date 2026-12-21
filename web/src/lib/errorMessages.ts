@@ -1,6 +1,7 @@
 /**
  * Plain words for every error code the app can meet. Each message says what to do next.
- * The codes are the ApiError codes from api/client.ts.
+ * The codes are the ApiError codes from api/client.ts, and the engine's ErrorCode values for
+ * research that failed in the background.
  */
 
 /** What the user reads about a failure: what happened, then what to do. */
@@ -19,8 +20,20 @@ const MESSAGES: Record<string, ErrorMessage> = {
     action: "Fix the fields marked below, then set the pipeline up again.",
   },
   upstream_failed: {
+    title: "The check didn't finish",
+    action: "The AI didn't answer in time. Your request was fine, so try again.",
+  },
+  ai_unavailable: {
     title: "Research didn't finish",
-    action: "The AI or the web search didn't answer. Your request was fine, so try again.",
+    action: "The AI didn't give a usable answer. Your request was fine, so try again.",
+  },
+  search_unavailable: {
+    title: "Research didn't finish",
+    action: "The web search didn't answer. Your request was fine, so try again.",
+  },
+  interrupted: {
+    title: "Research was cut short",
+    action: "The engine restarted before research finished. Try again.",
   },
   engine_error: {
     title: "The engine hit a problem",

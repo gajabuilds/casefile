@@ -22,8 +22,8 @@ export function SetupDone({ pipelineId, onSetUpAnother, onBackToPipelines }: Set
 
       <Callout tone="pass" title="Next: review the sources">
         <p>
-          Casefile picked the KYC areas and found official pages for them. Reviewing them here isn't
-          built yet, so the pipeline waits at step 3 for now.
+          The KYC areas and official pages research found are below. Keeping, removing or adding
+          pages isn&apos;t built yet, so the pipeline waits at step 3 for now.
         </p>
       </Callout>
 

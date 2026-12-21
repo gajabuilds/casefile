@@ -1,0 +1,73 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { Research } from "@/api/builder";
+import { ResearchFindings } from "@/components/admin/ResearchFindings";
+import { SPECIMEN_RESEARCH } from "@/test/handlers";
+import { renderWithProviders } from "@/test/render";
+
+const PAGE = {
+  url: "https://www.sama.gov.sa/en-US/specimen-identity",
+  title: "Customer identification (specimen)",
+  reason: "SAMA's rule on identity checks.",
+};
+
+function researchWith(changes: Partial<Research["intent"]>, extraArea = false): Research {
+  const intent = { ...SPECIMEN_RESEARCH.intent, ...changes };
+  const identity = {
+    area: "identity",
+    reason: "Every investor proves who they are.",
+    sources: [PAGE],
+  };
+  const areas = extraArea ? [...SPECIMEN_RESEARCH.areas, identity] : SPECIMEN_RESEARCH.areas;
+
+  return { intent, areas };
+}
+
+describe("ResearchFindings", () => {
+  it("shows what the admin asked for, in research's own words", () => {
+    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+
+    expect(screen.getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
+  });
+
+  it("names each KYC area in plain words, with why the request needs it", () => {
+    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+
+    expect(screen.getByRole("heading", { name: "Source of funds" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Saudi rules require checking where an investor's money comes from."),
+    ).toBeInTheDocument();
+  });
+
+  it("links each official page, opening in a new tab, with the site it is on", () => {
+    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+
+    const pages = screen.getByRole("list", { name: "Official pages for Source of funds" });
+    const link = within(pages).getByRole("link", { name: /Source of funds \| SAMA Rulebook/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://rulebook.sama.gov.sa/en/specimen-source-of-funds",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(within(pages).getByText("rulebook.sama.gov.sa")).toBeInTheDocument();
+  });
+
+  it("counts the areas and the pages", () => {
+    renderWithProviders(<ResearchFindings research={researchWith({}, true)} />);
+
+    expect(screen.getByText("2 KYC areas · 2 official pages")).toBeInTheDocument();
+  });
+
+  it("lists the documents the admin named, only when there are some", () => {
+    const { unmount } = renderWithProviders(<ResearchFindings research={researchWith({})} />);
+    expect(screen.queryByText("Documents you named")).not.toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(
+      <ResearchFindings research={researchWith({ documents: ["passport", "utility bill"] })} />,
+    );
+
+    expect(screen.getByText("passport, utility bill")).toBeInTheDocument();
+  });
+});

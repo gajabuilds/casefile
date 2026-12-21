@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type SetupPhase, setupSteps } from "@/lib/setupSteps";
+import { isSetupRunning, type SetupPhase, setupSteps } from "@/lib/setupSteps";
 
 function statesIn(phase: SetupPhase) {
   return setupSteps(phase).map((step) => step.state);
@@ -19,8 +19,12 @@ describe("setupSteps", () => {
     ]);
   });
 
-  it("runs the check and the research together, since the engine reports them together", () => {
-    expect(statesIn("running").slice(0, 2)).toEqual(["running", "running"]);
+  it("runs the check first, with research waiting for it", () => {
+    expect(statesIn("checking").slice(0, 2)).toEqual(["running", "waiting"]);
+  });
+
+  it("marks the check done while research runs in the background", () => {
+    expect(statesIn("researching").slice(0, 2)).toEqual(["done", "running"]);
   });
 
   it("marks both steps done when the setup succeeds", () => {
@@ -29,6 +33,10 @@ describe("setupSteps", () => {
 
   it("fails the check and skips the research when the request is rejected", () => {
     expect(statesIn("rejected").slice(0, 2)).toEqual(["failed", "skipped"]);
+  });
+
+  it("fails the check and skips the research when the check can't finish", () => {
+    expect(statesIn("check_failed").slice(0, 2)).toEqual(["failed", "skipped"]);
   });
 
   it("passes the check and fails the research when research fails", () => {
@@ -41,5 +49,18 @@ describe("setupSteps", () => {
 
   it("keeps the last three steps for later in every phase", () => {
     expect(statesIn("done").slice(2)).toEqual(["later", "later", "later"]);
+  });
+});
+
+describe("isSetupRunning", () => {
+  it("is running while the engine checks or researches", () => {
+    expect(isSetupRunning("checking")).toBe(true);
+    expect(isSetupRunning("researching")).toBe(true);
+  });
+
+  it("is not running before anything is sent, or once the setup has ended", () => {
+    expect(isSetupRunning("ready")).toBe(false);
+    expect(isSetupRunning("done")).toBe(false);
+    expect(isSetupRunning("research_failed")).toBe(false);
   });
 });
