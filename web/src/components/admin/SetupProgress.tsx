@@ -9,11 +9,11 @@ import { type SetupFailure, type SetupPhase, setupSteps } from "@/lib/setupSteps
 
 type SetupProgressProps = {
   phase: SetupPhase;
-  elapsedSeconds: number;
+  elapsedSeconds: number | null;
   pipelineId: string | null;
   failure: SetupFailure | null;
   traceId: string | null;
-  onRetry: () => void;
+  onRetry: (() => void) | null;
   onEditRequest: () => void;
   onSetUpAnother: () => void;
   onBackToPipelines: () => void;
@@ -78,16 +78,16 @@ function Outcome(props: OutcomeProps) {
     );
   }
 
-  const canRetry = phase !== "rejected";
+  // Sending a request again that isn't about KYC gets the same answer, so only editing helps.
+  const retry = phase === "rejected" ? null : onRetry;
   const retryLabel = phase === "research_failed" ? "Try again" : "Retry";
 
   return (
     <SetupFailed
       message={errorMessageFor(failure?.code ?? "engine_error")}
       reason={failure?.reason ?? null}
-      canRetry={canRetry}
       retryLabel={retryLabel}
-      onRetry={onRetry}
+      onRetry={retry}
       onEditRequest={onEditRequest}
     />
   );

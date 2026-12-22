@@ -4,33 +4,38 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { RequestSummary } from "@/components/admin/RequestSummary";
 import { ResearchFindings } from "@/components/admin/ResearchFindings";
 import { SetupProgress } from "@/components/admin/SetupProgress";
-import { isSetupRunning, type SetupFailure, type SetupPhase } from "@/lib/setupSteps";
+import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
 
 type SetupProgressViewProps = {
+  title: string;
   phase: SetupPhase;
-  request: SetupPipelineRequest;
-  elapsedSeconds: number;
+  request: Omit<SetupPipelineRequest, "sources">;
+  /** The pages the admin gave; null when they aren't known, as the engine doesn't keep them. */
+  sources: string[] | null;
+  elapsedSeconds: number | null;
   pipelineId: string | null;
   research: Research | null;
   failure: SetupFailure | null;
   traceId: string | null;
-  onRetry: () => void;
+  onRetry: (() => void) | null;
   onEditRequest: () => void;
   onSetUpAnother: () => void;
   onBackToPipelines: () => void;
 };
 
 /** A setup on its way through the engine, beside the request it was given. */
-export function SetupProgressView({ request, research, ...progress }: SetupProgressViewProps) {
-  // Leaving mid-setup would lose track of it, so the way back appears once it has ended.
-  const isRunning = isSetupRunning(progress.phase);
+export function SetupProgressView(props: SetupProgressViewProps) {
+  const { title, request, sources, research, ...progress } = props;
+  // Nothing is saved until the check passes, so leaving during it would lose the request. Once
+  // saved, the pipeline is in the list, so the way back is there for every other phase.
+  const canLeave = progress.phase !== "checking";
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
-        {!isRunning && <BackLink label="Pipelines" onSelect={progress.onBackToPipelines} />}
+        {canLeave && <BackLink label="Pipelines" onSelect={progress.onBackToPipelines} />}
         <PageHeader
-          title="New KYC pipeline"
+          title={title}
           description={`${request.product} · ${request.customer} · ${request.country}`}
         />
       </div>
@@ -40,7 +45,7 @@ export function SetupProgressView({ request, research, ...progress }: SetupProgr
           <SetupProgress {...progress} />
           {research !== null && <ResearchFindings research={research} />}
         </div>
-        <RequestSummary request={request} />
+        <RequestSummary request={request} sources={sources} />
       </div>
     </div>
   );

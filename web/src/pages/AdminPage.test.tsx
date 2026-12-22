@@ -1,60 +1,138 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import type { PipelineFormValues } from "@/lib/pipelineForm";
 import { AdminPage } from "@/pages/AdminPage";
 import {
+  listAnswers,
+  listNeverAnswers,
+  listSpecimens,
   PIPELINE_ID,
-  pipelineFailed,
-  pipelineResearching,
   setupAnswers,
   setupNeverAnswers,
   setupRecords,
   setupUnreachable,
-  SPECIMEN_RESEARCH,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 import { server } from "@/test/server";
 
-/** Start from the Saudi investment account example and send it. */
+/** The Pipelines page as App shows it, with each way out recorded. */
+function renderPage(draft: PipelineFormValues | null = null) {
+  const actions = { onPipelineCreated: vi.fn(), onOpenPipeline: vi.fn() };
+  const rendered = renderWithProviders(<AdminPage draft={draft} {...actions} />);
+
+  return { ...rendered, actions };
+}
+
+/** Start from the Saudi investment account example, once the list has loaded, and send it. */
 async function submitExample(user: UserEvent) {
-  await user.click(screen.getByRole("button", { name: /Investment account/ }));
+  await user.click(await screen.findByRole("button", { name: /Investment account/ }));
   await user.click(screen.getByRole("button", { name: "Set up pipeline" }));
 }
 
 describe("AdminPage", () => {
-  it("shows the welcome card while there are no pipelines yet", () => {
-    renderWithProviders(<AdminPage />);
+  it("shows placeholder rows while the list of pipelines loads", () => {
+    server.use(listNeverAnswers());
+
+    renderPage();
 
     expect(screen.getByRole("heading", { name: "KYC pipelines" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading pipelines" })).toBeInTheDocument();
+  });
+
+  it("shows a plain error with Retry when the list can't load, and loads it again", async () => {
+    server.use(listAnswers(500, { detail: "Internal Server Error" }));
+    const { user } = renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The engine hit a problem");
+    expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
+
+    server.resetHandlers();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
     expect(
-      screen.getByRole("heading", { name: "Set up your first KYC process" }),
+      await screen.findByRole("heading", { name: "Set up your first KYC process" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the welcome card while there are no pipelines yet", async () => {
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Set up your first KYC process" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New pipeline" })).toBeInTheDocument();
   });
 
-  it("opens an empty form for a new pipeline", async () => {
-    const { user } = renderWithProviders(<AdminPage />);
+  it("lists every pipeline with where it stands", async () => {
+    server.use(listSpecimens());
 
-    await user.click(screen.getByRole("button", { name: "New pipeline" }));
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Pipelines" });
+    const rows = within(list).getAllByRole("link");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent(/Digital wallet · Individual · Singapore.*Researching/);
+    expect(rows[1]).toHaveTextContent(/Investment account.*Sources ready/);
+    expect(rows[2]).toHaveTextContent(/Remittance.*Failed/);
+    expect(screen.queryByRole("heading", { name: "Set up your first KYC process" })).toBeNull();
+  });
+
+  it("opens a pipeline from the list", async () => {
+    server.use(listSpecimens());
+    const { user, actions } = renderPage();
+
+    await user.click(await screen.findByRole("link", { name: /Investment account/ }));
+
+    expect(actions.onOpenPipeline).toHaveBeenCalledWith(PIPELINE_ID);
+  });
+
+  it("starts a new pipeline from beside the list", async () => {
+    server.use(listSpecimens());
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "New pipeline" }));
+
+    expect(screen.getByRole("heading", { name: "New KYC pipeline" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Country")).toHaveValue("");
+  });
+
+  it("opens an empty form for a new pipeline", async () => {
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "New pipeline" }));
 
     expect(screen.getByRole("heading", { name: "New KYC pipeline" })).toBeInTheDocument();
     expect(screen.getByLabelText("Country")).toHaveValue("");
   });
 
   it("fills the form from an example", async () => {
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user } = renderPage();
 
-    await user.click(screen.getByRole("button", { name: /Remittance/ }));
+    await user.click(await screen.findByRole("button", { name: /Remittance/ }));
 
     expect(screen.getByLabelText("Country")).toHaveValue("United Arab Emirates");
     expect(screen.getByLabelText("Product")).toHaveValue("Remittance");
   });
 
+  it("opens the form filled in when it starts from a request sent back to edit", () => {
+    renderPage({
+      country: "Saudi Arabia",
+      customer: "Individual",
+      product: "Investment account",
+      instruction: "Check identity and address.",
+      sources: "",
+    });
+
+    expect(screen.getByRole("heading", { name: "New KYC pipeline" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Country")).toHaveValue("Saudi Arabia");
+    expect(screen.getByLabelText("Product")).toHaveValue("Investment account");
+  });
+
   it("shows the check running, beside the request, while the engine checks it", async () => {
     server.use(setupNeverAnswers());
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user } = renderPage();
 
     await submitExample(user);
 
@@ -63,33 +141,33 @@ describe("AdminPage", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText("Running")).toHaveLength(1);
     expect(screen.getByRole("timer")).toHaveAccessibleName(/Elapsed: 0:0\d/);
+    expect(screen.queryByRole("button", { name: "Pipelines" })).not.toBeInTheDocument();
     const summary = screen.getByRole("region", { name: "Your request" });
     expect(within(summary).getByText("Saudi Arabia")).toBeInTheDocument();
   });
 
-  it("marks the check done and research running once the engine accepts the request", async () => {
-    server.use(pipelineResearching());
-    const { user } = renderWithProviders(<AdminPage />);
+  it("hands the new pipeline over, with its reference, once the engine accepts it", async () => {
+    const { user, actions } = renderPage();
 
     await submitExample(user);
 
-    expect(
-      await screen.findByRole("heading", { name: "Researching official sources" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Done")).toHaveLength(1);
-    expect(screen.getAllByText("Running")).toHaveLength(1);
+    await waitFor(() => {
+      expect(actions.onPipelineCreated).toHaveBeenCalledWith(PIPELINE_ID, TRACE_ID);
+    });
   });
 
   it("sends the request trimmed, with the sources split into links", async () => {
     const received: unknown[] = [];
     server.use(setupRecords((body) => received.push(body)));
-    const { user } = renderWithProviders(<AdminPage />);
-    await user.click(screen.getByRole("button", { name: /Investment account/ }));
+    const { user, actions } = renderPage();
+    await user.click(await screen.findByRole("button", { name: /Investment account/ }));
 
     await user.type(screen.getByLabelText(/Sources/), "  https://www.sama.gov.sa/en-US/Laws  ");
     await user.click(screen.getByRole("button", { name: "Set up pipeline" }));
 
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await waitFor(() => {
+      expect(actions.onPipelineCreated).toHaveBeenCalledOnce();
+    });
     expect(received).toEqual([
       {
         country: "Saudi Arabia",
@@ -102,46 +180,16 @@ describe("AdminPage", () => {
     ]);
   });
 
-  it("shows the new pipeline's id and the reference when the setup succeeds", async () => {
-    const { user } = renderWithProviders(<AdminPage />);
-
-    await submitExample(user);
-
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
-    expect(screen.getByText(PIPELINE_ID)).toBeInTheDocument();
-    expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
-    expect(screen.getAllByText("Done")).toHaveLength(2);
-  });
-
-  it("shows what research found once the sources are ready", async () => {
-    const { user } = renderWithProviders(<AdminPage />);
-
-    await submitExample(user);
-
-    const findings = await screen.findByRole("region", { name: "What research found" });
-    expect(within(findings).getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
-    expect(within(findings).getByRole("heading", { name: "Source of funds" })).toBeInTheDocument();
-  });
-
-  it("shows no findings while research still runs", async () => {
-    server.use(pipelineResearching());
-    const { user } = renderWithProviders(<AdminPage />);
-
-    await submitExample(user);
-    await screen.findByRole("heading", { name: "Researching official sources" });
-
-    expect(screen.queryByRole("region", { name: "What research found" })).not.toBeInTheDocument();
-  });
-
   it("shows why a request isn't about KYC, and keeps what was typed for editing", async () => {
     const reason = "This asks for a travel itinerary, not a KYC process.";
     server.use(setupAnswers(422, { detail: reason }));
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user, actions } = renderPage();
 
     await submitExample(user);
 
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
+    expect(actions.onPipelineCreated).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Edit request" }));
 
@@ -151,7 +199,7 @@ describe("AdminPage", () => {
   it("goes back to the form with the fields the engine turned down", async () => {
     const detail = [{ type: "string_too_short", loc: ["body", "product"], msg: "Too short" }];
     server.use(setupAnswers(422, { detail }));
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user } = renderPage();
 
     await submitExample(user);
 
@@ -163,31 +211,21 @@ describe("AdminPage", () => {
 
   it("fails the check on a bad gateway, and retries", async () => {
     server.use(setupAnswers(502, { detail: "step 1: no answer within 15 seconds" }));
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user, actions } = renderPage();
     await submitExample(user);
     expect(await screen.findByRole("alert")).toHaveTextContent("The check didn't finish");
 
     server.resetHandlers();
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
-  });
-
-  it("fails the research step when research fails in the background, and tries again", async () => {
-    server.use(pipelineFailed("search_unavailable"));
-    const { user } = renderWithProviders(<AdminPage />);
-    await submitExample(user);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Research didn't finish");
-
-    server.resetHandlers();
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(actions.onPipelineCreated).toHaveBeenCalledWith(PIPELINE_ID, TRACE_ID);
+    });
   });
 
   it("shows a plain error with Retry when the engine fails", async () => {
     server.use(setupAnswers(500, { detail: "Internal Server Error" }));
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user } = renderPage();
 
     await submitExample(user);
 
@@ -197,7 +235,7 @@ describe("AdminPage", () => {
 
   it("shows a plain error with Retry, and no reference, when the engine can't be reached", async () => {
     server.use(setupUnreachable());
-    const { user } = renderWithProviders(<AdminPage />);
+    const { user } = renderPage();
 
     await submitExample(user);
 
@@ -206,13 +244,16 @@ describe("AdminPage", () => {
     expect(screen.queryByText(/Reference:/)).not.toBeInTheDocument();
   });
 
-  it("goes back to the welcome card from a finished setup", async () => {
-    const { user } = renderWithProviders(<AdminPage />);
+  it("goes back to the list from a check that failed", async () => {
+    server.use(setupAnswers(500, { detail: "Internal Server Error" }));
+    const { user } = renderPage();
     await submitExample(user);
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await screen.findByRole("alert");
 
-    await user.click(screen.getByRole("button", { name: "Back to pipelines" }));
+    await user.click(screen.getByRole("button", { name: "Pipelines" }));
 
-    expect(screen.getByRole("heading", { name: "KYC pipelines" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Set up your first KYC process" }),
+    ).toBeInTheDocument();
   });
 });

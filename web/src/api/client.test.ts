@@ -70,6 +70,19 @@ describe("requestJson", () => {
     expect(error.code).toBe("upstream_failed");
   });
 
+  it("reads a 404 as nothing found with that id", async () => {
+    server.use(
+      http.get(PATH, () =>
+        HttpResponse.json({ detail: "not found" }, { status: 404, headers: TRACE_HEADERS }),
+      ),
+    );
+
+    const error = await failureOf(requestJson(PATH));
+
+    expect(error.code).toBe("not_found");
+    expect(error.traceId).toBe(TRACE_ID);
+  });
+
   it("reads any other failure as an engine error, even when the body isn't JSON", async () => {
     server.use(http.get(PATH, () => new HttpResponse("Internal Server Error", { status: 500 })));
 

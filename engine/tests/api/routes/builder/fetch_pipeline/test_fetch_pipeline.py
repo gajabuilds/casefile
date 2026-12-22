@@ -31,7 +31,7 @@ async def get_pipeline(pipeline_id: str) -> Response:
         return await client.get(f"/api/v1/pipelines/{pipeline_id}")
 
 
-async def test_returns_a_new_pipeline_as_researching() -> None:
+async def test_returns_a_new_pipeline_as_researching_with_what_was_asked_for() -> None:
     pipeline: Pipeline = await create_pipeline(NEW_PIPELINE)
 
     response = await get_pipeline(pipeline.pipeline_id)
@@ -39,6 +39,11 @@ async def test_returns_a_new_pipeline_as_researching() -> None:
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {
         "pipelineId": pipeline.pipeline_id,
+        "country": NEW_PIPELINE.country,
+        "customer": NEW_PIPELINE.customer,
+        "product": NEW_PIPELINE.product,
+        "instruction": NEW_PIPELINE.instruction,
+        "createdAt": pipeline.created_at.isoformat().replace("+00:00", "Z"),
         "status": "researching",
         "errorCode": None,
         "research": None,

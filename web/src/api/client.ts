@@ -11,13 +11,14 @@ const TRACE_ID_HEADER = "X-Trace-Id";
 
 // The statuses whose meaning the app relies on; every other failure is an engine error.
 const UNPROCESSABLE_CONTENT = 422;
-const BAD_GATEWAY = 502;
+const CODES_BY_STATUS: Record<number, ApiErrorCode> = { 404: "not_found", 502: "upstream_failed" };
 
 /** Each way a call can fail. lib/errorMessages.ts has the words for each. */
 export type ApiErrorCode =
   | "request_rejected" // 422 with a reason: the engine read the request and turned it down
   | "invalid_fields" // 422 with a list: some fields failed the engine's validation
   | "upstream_failed" // 502: the AI or the web search failed; the request itself was fine
+  | "not_found" // 404: nothing has the id the call asked for
   | "engine_error" // any other failure inside the engine
   | "network_error"; // no answer at all: the engine couldn't be reached
 
@@ -125,11 +126,8 @@ function toApiError(status: number, detail: unknown, traceId: string | null): Ap
     return new ApiError({ code: "invalid_fields", message, traceId, invalidFields });
   }
 
-  if (status === BAD_GATEWAY) {
-    return new ApiError({ code: "upstream_failed", message, traceId });
-  }
-
-  return new ApiError({ code: "engine_error", message, traceId });
+  const code = CODES_BY_STATUS[status] ?? "engine_error";
+  return new ApiError({ code, message, traceId });
 }
 
 /** FastAPI names each bad field by where it sits: ["body", "country"] or ["body", "sources", 0]. */

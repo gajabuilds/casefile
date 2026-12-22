@@ -6,6 +6,7 @@ import {
   PIPELINE_EXAMPLES,
   type PipelineFormValues,
   splitSources,
+  toPipelineFormValues,
   toPipelineRequest,
   validatePipelineForm,
 } from "@/lib/pipelineForm";
@@ -96,5 +97,18 @@ describe("toPipelineRequest", () => {
       instruction: "Check identity and address.",
       sources: ["https://a.example"],
     });
+  });
+});
+
+describe("toPipelineFormValues", () => {
+  it("puts a saved request back in the form, with the sources box empty", () => {
+    const saved = {
+      country: "Saudi Arabia",
+      customer: "Individual",
+      product: "Investment account",
+      instruction: "Check identity and address.",
+    };
+
+    expect(toPipelineFormValues(saved)).toEqual({ ...saved, sources: "" });
   });
 });

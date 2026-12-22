@@ -1,18 +1,23 @@
 import type { SetupPipelineRequest } from "@/api/builder";
 
 type RequestSummaryProps = {
-  request: SetupPipelineRequest;
+  request: Omit<SetupPipelineRequest, "sources">;
+  /** The pages the admin gave; null when they aren't known, as the engine doesn't keep them. */
+  sources: string[] | null;
+};
+
+type SourcesProps = {
+  sources: string[];
 };
 
 /** The request being set up, as it was sent, so the admin sees what the engine is working on. */
-export function RequestSummary({ request }: RequestSummaryProps) {
+export function RequestSummary({ request, sources }: RequestSummaryProps) {
   const rows = [
     { label: "Country", value: request.country },
     { label: "Customer", value: request.customer },
     { label: "Product", value: request.product },
     { label: "What to check", value: request.instruction },
   ];
-  const hasSources = request.sources.length > 0;
 
   return (
     <section
@@ -31,19 +36,27 @@ export function RequestSummary({ request }: RequestSummaryProps) {
           </div>
         ))}
 
-        <div className="flex flex-col gap-1">
-          <dt className="text-caption text-faint">Sources</dt>
-          {hasSources ? (
-            request.sources.map((source) => (
-              <dd key={source} className="font-mono text-caption font-normal break-all">
-                {source}
-              </dd>
-            ))
-          ) : (
-            <dd className="text-control text-muted">None given: Casefile searches for them.</dd>
-          )}
-        </div>
+        {sources !== null && <Sources sources={sources} />}
       </dl>
     </section>
+  );
+}
+
+function Sources({ sources }: SourcesProps) {
+  const hasSources = sources.length > 0;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-caption text-faint">Sources</dt>
+      {hasSources ? (
+        sources.map((source) => (
+          <dd key={source} className="font-mono text-caption font-normal break-all">
+            {source}
+          </dd>
+        ))
+      ) : (
+        <dd className="text-control text-muted">None given: Casefile searches for them.</dd>
+      )}
+    </div>
   );
 }

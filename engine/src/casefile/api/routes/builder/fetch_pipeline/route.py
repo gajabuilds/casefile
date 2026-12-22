@@ -33,6 +33,11 @@ async def fetch_pipeline(
     pipeline = await get_pipeline(request.pipeline_id)
     return FetchPipelineResponse(
         pipeline_id=pipeline.pipeline_id,
+        country=pipeline.country,
+        customer=pipeline.customer,
+        product=pipeline.product,
+        instruction=pipeline.instruction,
+        created_at=pipeline.created_at,
         status=pipeline.status,
         error_code=pipeline.error_code,
         research=pipeline.research,

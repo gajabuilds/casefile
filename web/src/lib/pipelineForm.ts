@@ -117,6 +117,19 @@ export function toPipelineRequest(values: PipelineFormValues) {
   };
 }
 
+/** A saved request back in the form, to edit it. Sources aren't saved, so their box is empty. */
+export function toPipelineFormValues(
+  request: Omit<PipelineFormValues, "sources">,
+): PipelineFormValues {
+  return {
+    country: request.country,
+    customer: request.customer,
+    product: request.product,
+    instruction: request.instruction,
+    sources: "",
+  };
+}
+
 /** The links in the sources box: one per line, blank lines and spaces dropped. */
 export function splitSources(text: string): string[] {
   const lines = text.split(LINE_BREAK);

@@ -1,18 +1,31 @@
 import { Plus, ShieldCheck } from "lucide-react";
 
-import { HowItWorks } from "@/components/admin/HowItWorks";
+import type { PipelineItem } from "@/api/builder";
+import type { ApiError } from "@/api/client";
+import { FirstPipeline } from "@/components/admin/FirstPipeline";
+import { LoadFailed } from "@/components/admin/LoadFailed";
+import { LoadingCard } from "@/components/admin/LoadingCard";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { LogoMark } from "@/components/LogoMark";
+import { PipelineExamples } from "@/components/admin/PipelineExamples";
+import { PipelineList } from "@/components/admin/PipelineList";
 import { Button } from "@/components/ui/button";
-import { PIPELINE_EXAMPLES, type PipelineExample } from "@/lib/pipelineForm";
+import { errorMessageFor } from "@/lib/errorMessages";
+import { EMPTY_PIPELINE_FORM, type PipelineFormValues } from "@/lib/pipelineForm";
 
 type PipelinesLandingProps = {
-  onNewPipeline: () => void;
-  onUseExample: (example: PipelineExample) => void;
+  /** Null until the list has loaded. */
+  pipelines: PipelineItem[] | null;
+  error: ApiError | null;
+  onRetry: () => void;
+  onOpenPipeline: (pipelineId: string) => void;
+  onNewPipeline: (values: PipelineFormValues) => void;
 };
 
-/** The Pipelines page before any pipeline exists: what a pipeline is, and how to start one. */
-export function PipelinesLanding({ onNewPipeline, onUseExample }: PipelinesLandingProps) {
+// While the list loads: about as many rows as a demo has pipelines.
+const LOADING_ROWS = 3;
+
+/** The Pipelines page's start: every pipeline so far, or a welcome card before the first. */
+export function PipelinesLanding(props: PipelinesLandingProps) {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -20,49 +33,51 @@ export function PipelinesLanding({ onNewPipeline, onUseExample }: PipelinesLandi
         description="Each pipeline turns one KYC process into checks that cite the regulation behind them. Nothing runs on a customer until you approve it."
       />
 
-      <section
-        aria-labelledby="first-pipeline"
-        className="flex flex-col items-center gap-8 rounded-lg border border-border bg-surface px-6 pt-12 pb-8 text-center shadow-card sm:px-8"
-      >
-        <div className="flex max-w-xl flex-col items-center gap-4">
-          <LogoMark className="size-15" />
-          <h2 id="first-pipeline" className="text-title">
-            Set up your first KYC process
-          </h2>
-          <p className="text-pretty text-muted">
-            Describe who you onboard, where and for which product. Casefile finds the regulator's
-            own pages and drafts checks from them, for you to approve.
-          </p>
-          <Button size="lg" className="shadow-button" onClick={onNewPipeline}>
-            <Plus />
-            New pipeline
-          </Button>
-        </div>
-
-        <HowItWorks />
-
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <span className="text-small text-faint">Or start from an example</span>
-          {PIPELINE_EXAMPLES.map((example) => (
-            <Button
-              key={example.id}
-              variant="outline"
-              onClick={() => {
-                onUseExample(example);
-              }}
-            >
-              <span className="font-mono text-caption text-faint">{example.countryCode}</span>
-              {example.label}
-            </Button>
-          ))}
-        </div>
-      </section>
+      <LandingContent {...props} />
 
       <p className="flex items-center gap-2 text-small text-faint">
         <ShieldCheck aria-hidden className="shrink-0" />
         Every check cites the page and quote it came from. A person approves every pipeline and
         every case.
       </p>
+    </div>
+  );
+}
+
+function LandingContent(props: PipelinesLandingProps) {
+  const { pipelines, error, onRetry, onOpenPipeline, onNewPipeline } = props;
+
+  if (error !== null) {
+    const message = errorMessageFor(error.code);
+    return <LoadFailed message={message} traceId={error.traceId} onRetry={onRetry} />;
+  }
+
+  if (pipelines === null) {
+    return <LoadingCard label="Loading pipelines" rows={LOADING_ROWS} />;
+  }
+
+  const isEmpty = pipelines.length === 0;
+
+  if (isEmpty) {
+    return <FirstPipeline onNewPipeline={onNewPipeline} />;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          className="shadow-button"
+          onClick={() => {
+            onNewPipeline(EMPTY_PIPELINE_FORM);
+          }}
+        >
+          <Plus />
+          New pipeline
+        </Button>
+        <PipelineExamples onUseExample={onNewPipeline} />
+      </div>
+
+      <PipelineList pipelines={pipelines} onOpenPipeline={onOpenPipeline} />
     </div>
   );
 }

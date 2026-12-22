@@ -67,7 +67,9 @@ describe("SetupProgress", () => {
     ).toBeInTheDocument();
     expect(stateOfStep("Check request").getByText("Done")).toBeInTheDocument();
     expect(stateOfStep("Research").getByText("Running")).toBeInTheDocument();
-    expect(screen.getByText("Usually a minute or two. Keep this page open.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Usually a minute or two. It carries on if you leave this page."),
+    ).toBeInTheDocument();
   });
 
   it("marks the steps after research as coming later", () => {
@@ -134,5 +136,26 @@ describe("SetupProgress", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Can't reach the engine");
     expect(stateOfStep("Research").getByText("Stopped")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("offers only Edit request, and no clock, when there is no retry and no known time", () => {
+    renderWithProviders(
+      <SetupProgress
+        phase="research_failed"
+        elapsedSeconds={null}
+        pipelineId={PIPELINE_ID}
+        failure={failureWith("ai_unavailable")}
+        traceId={null}
+        onRetry={null}
+        onEditRequest={vi.fn()}
+        onSetUpAnother={vi.fn()}
+        onBackToPipelines={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Research didn't finish");
+    expect(screen.queryByRole("button", { name: /Retry|Try again/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit request" })).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
   });
 });

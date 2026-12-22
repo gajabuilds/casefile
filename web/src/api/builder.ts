@@ -14,7 +14,13 @@ export type SetupPipelineRequest = components["schemas"]["SetupPipelineRequest"]
 /** The pipeline the engine saved: its id, and its status, researching. */
 export type SetupPipelineResponse = components["schemas"]["SetupPipelineResponse"];
 
-/** Where a pipeline stands: still researching, its sources ready, or failed with a code. */
+/** Every pipeline, newest first, as a list with items. */
+export type ListPipelinesResponse = components["schemas"]["ListPipelinesResponse"];
+
+/** One pipeline in the list: what was asked for, and where it stands, without its research. */
+export type PipelineItem = components["schemas"]["PipelineItem"];
+
+/** One pipeline: what the admin asked for, where it stands, and what its research found. */
 export type FetchPipelineResponse = components["schemas"]["FetchPipelineResponse"];
 
 /** What research found: the admin's intent, and the KYC areas it needs with official pages. */
@@ -25,6 +31,7 @@ export type ResearchArea = components["schemas"]["ResearchArea"];
 
 export const pipelineKeys = {
   all: ["pipelines"] as const,
+  list: ["pipelines", "list"] as const,
   detail: (pipelineId: string) => ["pipelines", pipelineId] as const,
 };
 
@@ -40,6 +47,12 @@ export async function setupPipeline(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
+}
+
+/** Ask the engine for every pipeline, newest first. */
+export async function listPipelines(): Promise<ListPipelinesResponse> {
+  const response = await requestJson<ListPipelinesResponse>("/api/v1/pipelines");
+  return response.data;
 }
 
 /** Ask the engine where one pipeline stands. */

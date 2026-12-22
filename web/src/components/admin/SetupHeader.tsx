@@ -6,6 +6,11 @@ import type { SetupPhase } from "@/lib/setupSteps";
 
 type SetupHeaderProps = {
   phase: SetupPhase;
+  elapsedSeconds: number | null;
+};
+
+type ClockProps = {
+  isRunning: boolean;
   elapsedSeconds: number;
 };
 
@@ -29,7 +34,7 @@ const HEADERS: Record<SetupPhase, HeaderText> = {
   researching: {
     tone: "running",
     title: "Researching official sources",
-    subtitle: "Usually a minute or two. Keep this page open.",
+    subtitle: "Usually a minute or two. It carries on if you leave this page.",
   },
   done: {
     tone: "done",
@@ -66,13 +71,15 @@ const ICON_CLASSES: Record<Tone, string> = {
   failed: "bg-fail-soft text-fail",
 };
 
-/** The top of the setup card: an icon for the state, what is happening, and a real clock. */
+/**
+ * The top of the setup card: an icon for the state, what is happening, and a real clock. The
+ * clock is left out when the time isn't known, such as for a pipeline opened after it ended.
+ */
 export function SetupHeader({ phase, elapsedSeconds }: SetupHeaderProps) {
   const { tone, title, subtitle } = HEADERS[phase];
   const Icon = ICONS[tone];
   const isRunning = tone === "running";
-  const clockLabel = isRunning ? "Elapsed" : "Took";
-  const duration = formatDuration(elapsedSeconds);
+  const hasClock = elapsedSeconds !== null;
 
   return (
     <div className="flex flex-wrap items-start gap-4 border-b border-border p-6 sm:px-8">
@@ -90,18 +97,23 @@ export function SetupHeader({ phase, elapsedSeconds }: SetupHeaderProps) {
         <p className="text-control text-muted">{subtitle}</p>
       </div>
 
-      <div
-        role="timer"
-        aria-label={`${clockLabel}: ${duration}`}
-        className="flex flex-col items-end"
-      >
-        <span aria-hidden className="font-mono text-title font-medium tabular-nums">
-          {duration}
-        </span>
-        <span aria-hidden className="text-caption text-faint">
-          {clockLabel}
-        </span>
-      </div>
+      {hasClock && <Clock isRunning={isRunning} elapsedSeconds={elapsedSeconds} />}
+    </div>
+  );
+}
+
+function Clock({ isRunning, elapsedSeconds }: ClockProps) {
+  const clockLabel = isRunning ? "Elapsed" : "Took";
+  const duration = formatDuration(elapsedSeconds);
+
+  return (
+    <div role="timer" aria-label={`${clockLabel}: ${duration}`} className="flex flex-col items-end">
+      <span aria-hidden className="font-mono text-title font-medium tabular-nums">
+        {duration}
+      </span>
+      <span aria-hidden className="text-caption text-faint">
+        {clockLabel}
+      </span>
     </div>
   );
 }

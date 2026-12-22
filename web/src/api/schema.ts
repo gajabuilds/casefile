@@ -31,7 +31,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List KYC pipelines
+         * @description Every pipeline, newest first, with what was asked for and where it stands. Fetch one by its id for what its research found. No pages: a demo has a handful of pipelines.
+         */
+        get: operations["list_pipelines_api_v1_pipelines_get"];
         put?: never;
         /**
          * Set up a KYC pipeline
@@ -76,11 +80,24 @@ export interface components {
         ErrorCode: "ai_unavailable" | "search_unavailable" | "interrupted" | "engine_error";
         /**
          * FetchPipelineResponse
-         * @description Where the pipeline the admin asked for stands, and what its research found.
+         * @description What the admin asked for, where the pipeline stands, and what its research found.
          */
         FetchPipelineResponse: {
             /** Pipelineid */
             pipelineId: string;
+            /** Country */
+            country: string;
+            /** Customer */
+            customer: string;
+            /** Product */
+            product: string;
+            /** Instruction */
+            instruction: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
             /**
              * Status
              * @enum {string}
@@ -140,6 +157,40 @@ export interface components {
              * @description One sentence: what the admin wants.
              */
             summary: string;
+        };
+        /**
+         * ListPipelinesResponse
+         * @description Every pipeline, newest first. A list is an object with items, so fields can be added.
+         */
+        ListPipelinesResponse: {
+            /** Items */
+            items: components["schemas"]["PipelineItem"][];
+        };
+        /**
+         * PipelineItem
+         * @description One pipeline in the list: what was asked for, and where it stands. Its research is left
+         *     out; fetch the pipeline by its id for that.
+         */
+        PipelineItem: {
+            /** Pipelineid */
+            pipelineId: string;
+            /** Country */
+            country: string;
+            /** Customer */
+            customer: string;
+            /** Product */
+            product: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "researching" | "sources_ready" | "failed";
+            errorCode: components["schemas"]["ErrorCode"] | null;
         };
         /**
          * Research
@@ -248,6 +299,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    list_pipelines_api_v1_pipelines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPipelinesResponse"];
                 };
             };
         };

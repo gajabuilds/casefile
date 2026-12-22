@@ -1,0 +1,151 @@
+import { act, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { POLL_INTERVAL_MS } from "@/hooks/usePipeline";
+import { PipelinePage } from "@/pages/PipelinePage";
+import {
+  PIPELINE_ID,
+  pipelineAnswers,
+  pipelineFailed,
+  pipelineMissing,
+  pipelineNeverAnswers,
+  pipelineResearching,
+  pipelineResearchingOnce,
+  SPECIMEN_PIPELINE,
+  SPECIMEN_RESEARCH,
+  TRACE_ID,
+} from "@/test/handlers";
+import { renderWithProviders } from "@/test/render";
+import { server } from "@/test/server";
+
+/** The specimen pipeline's page, as App shows it, with each way out recorded. */
+function renderPage(traceId: string | null = null) {
+  const actions = { onBack: vi.fn(), onEditRequest: vi.fn(), onSetUpAnother: vi.fn() };
+  const rendered = renderWithProviders(
+    <PipelinePage pipelineId={PIPELINE_ID} traceId={traceId} {...actions} />,
+  );
+
+  return { ...rendered, actions };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("PipelinePage", () => {
+  it("shows placeholder rows, with the way back, while the pipeline loads", () => {
+    server.use(pipelineNeverAnswers());
+
+    renderPage();
+
+    expect(screen.getByRole("status", { name: "Loading the pipeline" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pipelines" })).toBeInTheDocument();
+  });
+
+  it("shows a plain error with Retry when the pipeline can't load, and loads it again", async () => {
+    server.use(pipelineAnswers(500, { detail: "Internal Server Error" }));
+    const { user } = renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The engine hit a problem");
+
+    server.resetHandlers();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+  });
+
+  it("says a pipeline that doesn't exist doesn't, with the way back and no Retry", async () => {
+    server.use(pipelineMissing());
+    const { user, actions } = renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This pipeline doesn't exist");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Pipelines" }));
+
+    expect(actions.onBack).toHaveBeenCalledOnce();
+  });
+
+  it("shows no findings while research still runs", async () => {
+    server.use(pipelineResearching());
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Researching official sources" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Done")).toHaveLength(1);
+    expect(screen.getAllByText("Running")).toHaveLength(1);
+    expect(screen.getByRole("timer")).toHaveAccessibleName(/^Elapsed: /);
+    expect(screen.queryByRole("region", { name: "What research found" })).not.toBeInTheDocument();
+  });
+
+  it("shows the pipeline's request, its id and what research found once its sources are ready", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(screen.getByText(PIPELINE_ID)).toBeInTheDocument();
+    const summary = screen.getByRole("region", { name: "Your request" });
+    expect(within(summary).getByText(SPECIMEN_PIPELINE.instruction)).toBeInTheDocument();
+    const findings = screen.getByRole("region", { name: "What research found" });
+    expect(within(findings).getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
+  });
+
+  it("shows the reference only when the pipeline was just created in this tab", async () => {
+    renderPage(TRACE_ID);
+
+    await screen.findByRole("heading", { name: "Pipeline set up" });
+
+    expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
+  });
+
+  it("shows no reference and no clock for a pipeline opened after its research ended", async () => {
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Pipeline set up" });
+
+    expect(screen.queryByText(/Reference:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  });
+
+  it("keeps asking while research runs, and shows the result once it's done", async () => {
+    // Only the polling interval is faked, so the next ask comes without waiting two seconds.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    server.use(pipelineResearchingOnce());
+    renderPage();
+    await screen.findByRole("heading", { name: "Researching official sources" });
+
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+
+    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveAccessibleName(/^Took: /);
+  });
+
+  it("shows why research failed, with no retry, and sends the request back to edit", async () => {
+    server.use(pipelineFailed("search_unavailable"));
+    const { user, actions } = renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Research didn't finish");
+    expect(screen.queryByRole("button", { name: /Retry|Try again/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Edit request" }));
+
+    expect(actions.onEditRequest).toHaveBeenCalledWith({
+      country: SPECIMEN_PIPELINE.country,
+      customer: SPECIMEN_PIPELINE.customer,
+      product: SPECIMEN_PIPELINE.product,
+      instruction: SPECIMEN_PIPELINE.instruction,
+      sources: "",
+    });
+  });
+
+  it("sets up another pipeline, or goes back to the list, from a finished setup", async () => {
+    const { user, actions } = renderPage();
+    await screen.findByRole("heading", { name: "Pipeline set up" });
+
+    await user.click(screen.getByRole("button", { name: "Set up another pipeline" }));
+    await user.click(screen.getByRole("button", { name: "Back to pipelines" }));
+
+    expect(actions.onSetUpAnother).toHaveBeenCalledOnce();
+    expect(actions.onBack).toHaveBeenCalledOnce();
+  });
+});

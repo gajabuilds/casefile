@@ -8,6 +8,7 @@ const KNOWN_CODES = [
   "upstream_failed",
   "engine_error",
   "network_error",
+  "not_found",
   "ai_unavailable",
   "search_unavailable",
   "interrupted",

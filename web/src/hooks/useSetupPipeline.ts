@@ -1,53 +1,49 @@
 import { type MutationStatus, useMutation } from "@tanstack/react-query";
 
 import {
-  type FetchPipelineResponse,
   setupPipeline,
   type SetupPipelineRequest,
   type SetupPipelineResponse,
 } from "@/api/builder";
 import type { ApiError, ApiResponse } from "@/api/client";
-import { usePipeline } from "@/hooks/usePipeline";
-import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
+import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
+import { isSetupRunning, type SetupFailure, type SetupPhase } from "@/lib/setupSteps";
 
-/** What the app knows about a setup: the call that sent it, and the pipeline it made. */
+/** What to do once step 1 accepts a request: it is saved, as the pipeline with this id. */
+type OnAccepted = (pipelineId: string, traceId: string | null) => void;
+
+/** What the app knows about step 1: where the call that sent the request stands. */
 export type SetupState = {
   setupStatus: MutationStatus;
   setupError: ApiError | null;
-  pipeline: FetchPipelineResponse | undefined;
-  pipelineError: ApiError | null;
 };
 
 /**
- * Set up a KYC pipeline. Step 1 answers the call; step 2 runs in the background, so the hook
- * follows the new pipeline until its research ends. `phase` says how far the setup got.
+ * Step 1 of setting up a KYC pipeline: send the request, which the engine checks is about KYC.
+ * Once it is accepted, the pipeline is saved and has its own page, which follows its research.
  */
-export function useSetupPipeline() {
+export function useSetupPipeline(onAccepted: OnAccepted) {
   const mutation = useMutation<ApiResponse<SetupPipelineResponse>, ApiError, SetupPipelineRequest>({
     mutationFn: setupPipeline,
+    onSuccess: (response) => {
+      onAccepted(response.data.pipelineId, response.traceId);
+    },
   });
-  const pipelineId = mutation.data?.data.pipelineId ?? null;
-  const pipelineQuery = usePipeline(pipelineId);
-
-  const state: SetupState = {
-    setupStatus: mutation.status,
-    setupError: mutation.error,
-    pipeline: pipelineQuery.data,
-    pipelineError: pipelineQuery.error,
-  };
+  const state: SetupState = { setupStatus: mutation.status, setupError: mutation.error };
+  const phase = setupPhaseOf(state);
+  const elapsedSeconds = useElapsedSeconds(mutation.submittedAt, isSetupRunning(phase));
 
   return {
     ...mutation,
-    pipelineId,
-    research: pipelineQuery.data?.research ?? null,
-    phase: setupPhaseOf(state),
+    phase,
     failure: setupFailureOf(state),
+    elapsedSeconds,
   };
 }
 
-/** How far a setup got: the call's answer first, then the pipeline's status once it exists. */
+/** How far step 1 got. Once accepted, research has started in the background. */
 export function setupPhaseOf(state: SetupState): SetupPhase {
-  const { setupStatus, setupError, pipeline, pipelineError } = state;
+  const { setupStatus, setupError } = state;
 
   if (setupStatus === "idle") {
     return "ready";
@@ -61,31 +57,18 @@ export function setupPhaseOf(state: SetupState): SetupPhase {
     return failedCallPhaseOf(setupError);
   }
 
-  if (pipeline?.status === "sources_ready") {
-    return "done";
-  }
-
-  const hasResearchFailed = pipeline?.status === "failed" || pipelineError !== null;
-  return hasResearchFailed ? "research_failed" : "researching";
+  return "researching";
 }
 
-/** Why the setup stopped, in a code the messages know; null while nothing has gone wrong. */
+/** Why step 1 stopped, in a code the messages know; null while nothing has gone wrong. */
 export function setupFailureOf(state: SetupState): SetupFailure | null {
-  const { setupError, pipeline, pipelineError } = state;
+  const { setupError } = state;
 
-  if (setupError !== null) {
-    return { code: setupError.code, reason: setupError.reason };
+  if (setupError === null) {
+    return null;
   }
 
-  if (pipeline?.status === "failed") {
-    return { code: pipeline.errorCode ?? "engine_error", reason: null };
-  }
-
-  if (pipelineError !== null) {
-    return { code: pipelineError.code, reason: null };
-  }
-
-  return null;
+  return { code: setupError.code, reason: setupError.reason };
 }
 
 /** Step 1 turns down a request with a reason, or fails when the AI doesn't answer in time. */

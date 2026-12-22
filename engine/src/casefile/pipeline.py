@@ -1,5 +1,6 @@
 """What a KYC pipeline is: its statuses, and what its research found. Shared by every layer."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -66,11 +67,16 @@ class NewPipeline(BaseModel):
 
 
 class Pipeline(BaseModel):
-    """A saved pipeline: where its research stands, and what it found once it has finished."""
+    """A saved pipeline: what the admin asked for, where its research stands, and what it found."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     pipeline_id: str
+    country: str
+    customer: str
+    product: str
+    instruction: str
+    created_at: datetime
     status: PipelineStatus
     error_code: ErrorCode | None
     research: Research | None

@@ -15,11 +15,26 @@ RESEARCHING: PipelineStatus = "researching"
 SOURCES_READY: PipelineStatus = "sources_ready"
 FAILED: PipelineStatus = "failed"
 
+# Every column a Pipeline is read from, under the names its fields have.
+PIPELINE_COLUMNS = (
+    pipelines.c.id.label("pipeline_id"),
+    pipelines.c.country,
+    pipelines.c.customer,
+    pipelines.c.product,
+    pipelines.c.instruction,
+    pipelines.c.created_at,
+    pipelines.c.status,
+    pipelines.c.error_code,
+    pipelines.c.research,
+)
+
 
 async def create_pipeline(new_pipeline: NewPipeline) -> Pipeline:
     """Save an accepted request as a new pipeline, researching."""
     pipeline = Pipeline(
+        **new_pipeline.model_dump(),
         pipeline_id=f"pip_{uuid4().hex}",
+        created_at=datetime.now(UTC),
         status=RESEARCHING,
         error_code=None,
         research=None,
@@ -29,7 +44,7 @@ async def create_pipeline(new_pipeline: NewPipeline) -> Pipeline:
         "research": None,
         "id": pipeline.pipeline_id,
         "status": pipeline.status,
-        "created_at": datetime.now(UTC),
+        "created_at": pipeline.created_at,
     }
 
     async with connection.engine.begin() as database:
@@ -40,12 +55,7 @@ async def create_pipeline(new_pipeline: NewPipeline) -> Pipeline:
 
 async def get_pipeline(pipeline_id: str) -> Pipeline:
     """Return the pipeline with this id, with what its research found, or raise NotFoundError."""
-    query = select(
-        pipelines.c.id.label("pipeline_id"),
-        pipelines.c.status,
-        pipelines.c.error_code,
-        pipelines.c.research,
-    ).where(pipelines.c.id == pipeline_id)
+    query = select(*PIPELINE_COLUMNS).where(pipelines.c.id == pipeline_id)
 
     async with connection.engine.connect() as database:
         result = await database.execute(query)
@@ -56,6 +66,17 @@ async def get_pipeline(pipeline_id: str) -> Pipeline:
         raise NotFoundError(message)
 
     return Pipeline.model_validate(dict(row))
+
+
+async def get_pipelines() -> list[Pipeline]:
+    """Return every pipeline, newest first. A demo has a handful, so there are no pages."""
+    query = select(*PIPELINE_COLUMNS).order_by(pipelines.c.created_at.desc())
+
+    async with connection.engine.connect() as database:
+        result = await database.execute(query)
+        rows = result.mappings().all()
+
+    return [Pipeline.model_validate(dict(row)) for row in rows]
 
 
 async def save_research(pipeline_id: str, research: Research) -> None:

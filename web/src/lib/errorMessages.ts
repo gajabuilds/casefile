@@ -43,6 +43,11 @@ const MESSAGES: Record<string, ErrorMessage> = {
     title: "Can't reach the engine",
     action: "Check that Casefile is running with `make dev`, then try again.",
   },
+  // Pipelines are the only thing the app opens by id so far.
+  not_found: {
+    title: "This pipeline doesn't exist",
+    action: "The link may be old or mistyped. Go back to Pipelines and open one from the list.",
+  },
 };
 
 // For a code this file doesn't know yet: still tells the user what to do.

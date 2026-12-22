@@ -7,16 +7,17 @@ import type { ErrorMessage } from "@/lib/errorMessages";
 type SetupFailedProps = {
   message: ErrorMessage;
   reason: string | null;
-  canRetry: boolean;
   retryLabel: string;
-  onRetry: () => void;
+  /** Null when trying again can't help, or isn't built yet: only Edit request is offered. */
+  onRetry: (() => void) | null;
   onEditRequest: () => void;
 };
 
 /** The end of a setup that failed: why, in plain words, and the way forward. */
 export function SetupFailed(props: SetupFailedProps) {
-  const { message, reason, canRetry, retryLabel, onRetry, onEditRequest } = props;
+  const { message, reason, retryLabel, onRetry, onEditRequest } = props;
   const hasReason = reason !== null;
+  const canRetry = onRetry !== null;
   const editVariant = canRetry ? "outline" : "default";
 
   return (
@@ -31,7 +32,7 @@ export function SetupFailed(props: SetupFailedProps) {
       </Callout>
 
       <div className="flex flex-wrap gap-3">
-        {canRetry && (
+        {onRetry !== null && (
           <Button onClick={onRetry}>
             <RotateCw />
             {retryLabel}

@@ -1,35 +1,38 @@
 import { useState } from "react";
 
 import type { SetupPipelineRequest } from "@/api/builder";
-import type { ApiError } from "@/api/client";
 import { PipelineFormView } from "@/components/admin/PipelineFormView";
 import { PipelinesLanding } from "@/components/admin/PipelinesLanding";
 import { SetupProgressView } from "@/components/admin/SetupProgressView";
-import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
+import { usePipelines } from "@/hooks/usePipelines";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useSetupPipeline } from "@/hooks/useSetupPipeline";
 import {
   EMPTY_PIPELINE_FORM,
   messagesForFields,
-  type PipelineExample,
   type PipelineFormValues,
   toPipelineRequest,
 } from "@/lib/pipelineForm";
-import { isSetupRunning } from "@/lib/setupSteps";
 
-/** The three views of the Pipelines page: the landing, the form, and a setup in progress. */
+type AdminPageProps = {
+  /** A request to open the form with, such as one sent back to edit; null opens the list. */
+  draft: PipelineFormValues | null;
+  onPipelineCreated: (pipelineId: string, traceId: string | null) => void;
+  onOpenPipeline: (pipelineId: string) => void;
+};
+
+/** The three views of the Pipelines page: the list, the form, and the check of a new request. */
 type AdminView = "landing" | "form" | "progress";
 
-/** The admin's Pipelines page: start a pipeline, describe it, and watch the engine set it up. */
-export function AdminPage() {
-  const [view, setView] = useState<AdminView>("landing");
-  const [formValues, setFormValues] = useState<PipelineFormValues>(EMPTY_PIPELINE_FORM);
-  const setup = useSetupPipeline();
-  const elapsedSeconds = useElapsedSeconds(setup.submittedAt, isSetupRunning(setup.phase));
+/** The admin's Pipelines page: every pipeline so far, and the form and check for a new one. */
+export function AdminPage({ draft, onPipelineCreated, onOpenPipeline }: AdminPageProps) {
+  const [view, setView] = useState<AdminView>(draft === null ? "landing" : "form");
+  const [formValues, setFormValues] = useState<PipelineFormValues>(draft ?? EMPTY_PIPELINE_FORM);
+  const pipelines = usePipelines();
+  const setup = useSetupPipeline(onPipelineCreated);
   useScrollToTop(view);
 
-  // Field errors from the engine show on the form; every other failure shows on the progress.
-  // Only an invalid_fields error lists fields, so every other leaves the form without errors.
+  // Only an invalid_fields error lists fields: they show on the form, other failures on the check.
   const serverErrors = messagesForFields(setup.error?.invalidFields ?? []);
 
   function handleStartForm(values: PipelineFormValues) {
@@ -46,15 +49,9 @@ export function AdminPage() {
     }
   }
 
-  function handleSetupError(error: ApiError) {
-    if (error.code === "invalid_fields") {
-      setView("form");
-    }
-  }
-
   function startSetup(request: SetupPipelineRequest) {
     setView("progress");
-    setup.mutate(request, { onError: handleSetupError });
+    setup.mutate(request);
   }
 
   function handleRetry() {
@@ -71,17 +68,18 @@ export function AdminPage() {
   if (view === "landing") {
     return (
       <PipelinesLanding
-        onNewPipeline={() => {
-          handleStartForm(EMPTY_PIPELINE_FORM);
-        }}
-        onUseExample={(example: PipelineExample) => {
-          handleStartForm(example.values);
-        }}
+        pipelines={pipelines.data?.items ?? null}
+        error={pipelines.error}
+        onRetry={pipelines.retry}
+        onOpenPipeline={onOpenPipeline}
+        onNewPipeline={handleStartForm}
       />
     );
   }
 
-  const isFormShown = view === "form" || setup.variables === undefined;
+  // Fields the engine turned down are fixed on the form, so it shows again with them marked.
+  const hasFieldErrors = setup.error?.code === "invalid_fields";
+  const isFormShown = view === "form" || setup.variables === undefined || hasFieldErrors;
 
   if (isFormShown) {
     return (
@@ -100,13 +98,15 @@ export function AdminPage() {
 
   return (
     <SetupProgressView
+      title="New KYC pipeline"
       phase={setup.phase}
       request={setup.variables}
-      elapsedSeconds={elapsedSeconds}
-      pipelineId={setup.pipelineId}
-      research={setup.research}
+      sources={setup.variables.sources}
+      elapsedSeconds={setup.elapsedSeconds}
+      pipelineId={null}
+      research={null}
       failure={setup.failure}
-      traceId={setup.data?.traceId ?? setup.error?.traceId ?? null}
+      traceId={setup.error?.traceId ?? null}
       onRetry={handleRetry}
       onEditRequest={() => {
         setView("form");

@@ -1,4 +1,4 @@
-/** Runs before every test file: DOM matchers, the MSW server, and a clean page between tests. */
+/** Runs before every test file: DOM matchers, the MSW server, and a clean page and address. */
 
 import "@testing-library/jest-dom/vitest";
 
@@ -17,6 +17,8 @@ afterEach(() => {
   server.resetHandlers();
   window.localStorage.clear();
   document.documentElement.className = "";
+  // The address can name a pipeline; each test starts from the list of pipelines.
+  window.history.replaceState(null, "", "/");
 });
 
 afterAll(() => {

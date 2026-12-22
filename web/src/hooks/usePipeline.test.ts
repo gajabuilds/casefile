@@ -2,39 +2,44 @@ import { waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { FetchPipelineResponse } from "@/api/builder";
+import { ApiError } from "@/api/client";
 import { pollIntervalFor, usePipeline } from "@/hooks/usePipeline";
-import { PIPELINE_ID, SPECIMEN_RESEARCH } from "@/test/handlers";
+import { PIPELINE_ID, SPECIMEN_PIPELINE, TRACE_ID } from "@/test/handlers";
 import { renderHookWithProviders } from "@/test/render";
 
 const RESEARCHING: FetchPipelineResponse = {
-  pipelineId: PIPELINE_ID,
+  ...SPECIMEN_PIPELINE,
   status: "researching",
-  errorCode: null,
   research: null,
 };
-const SOURCES_READY: FetchPipelineResponse = {
-  ...RESEARCHING,
-  status: "sources_ready",
-  research: SPECIMEN_RESEARCH,
-};
+const SOURCES_READY: FetchPipelineResponse = SPECIMEN_PIPELINE;
 const FAILED: FetchPipelineResponse = {
   ...RESEARCHING,
   status: "failed",
   errorCode: "ai_unavailable",
 };
+const NOT_FOUND = new ApiError({ code: "not_found", message: "Specimen.", traceId: TRACE_ID });
 
 describe("pollIntervalFor", () => {
   it("keeps asking every two seconds while research runs", () => {
-    expect(pollIntervalFor(RESEARCHING)).toBe(2000);
+    expect(pollIntervalFor(RESEARCHING, null)).toBe(2000);
   });
 
   it("keeps asking before the first answer comes", () => {
-    expect(pollIntervalFor(undefined)).toBe(2000);
+    expect(pollIntervalFor(undefined, null)).toBe(2000);
+  });
+
+  it("keeps asking while research runs, even after one read failed", () => {
+    expect(pollIntervalFor(RESEARCHING, NOT_FOUND)).toBe(2000);
   });
 
   it("stops asking once the sources are ready or research failed", () => {
-    expect(pollIntervalFor(SOURCES_READY)).toBe(false);
-    expect(pollIntervalFor(FAILED)).toBe(false);
+    expect(pollIntervalFor(SOURCES_READY, null)).toBe(false);
+    expect(pollIntervalFor(FAILED, null)).toBe(false);
+  });
+
+  it("stops asking when the pipeline couldn't be read at all", () => {
+    expect(pollIntervalFor(undefined, NOT_FOUND)).toBe(false);
   });
 });
 

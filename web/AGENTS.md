@@ -47,9 +47,9 @@ web/
 └── src/
     ├── main.tsx              # mounts the app inside its providers
     ├── App.tsx               # layout and page switcher
-    ├── pages/                # one file per page: Admin, Customer, Results
+    ├── pages/                # one file per page: Admin, Pipeline, Customer, Results
     ├── components/           # components used by more than one page: the shell, the theme
-    │   ├── admin/            # components only the Admin page uses
+    │   ├── admin/            # components only the admin's pages use: Admin and Pipeline
     │   ├── customer/         # components only the Customer page uses
     │   ├── results/          # components only the Results page uses
     │   └── ui/               # shadcn/ui components, left as generated
@@ -74,7 +74,7 @@ web/
 
 `api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The engine has no checker routes yet, so there is no `api/checker.ts` yet.
 
-So far `pages/` holds only `AdminPage.tsx`, and `components/` holds the shared components, `admin/` and `ui/`. `customer/` and `results/` come with their pages.
+So far `pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. `components/` holds the shared components, `admin/` and `ui/`. `customer/` and `results/` come with their pages.
 
 ## Addresses
 
@@ -82,8 +82,10 @@ One web app serves both people, each at their own address:
 
 | Address | Who | Pages |
 |---|---|---|
-| http://admin.casefile.localhost | the admin | Admin |
+| http://admin.casefile.localhost | the admin | Admin, Pipeline |
 | http://customer.casefile.localhost | the customer | Customer, once it exists |
+
+On the admin's address, `?pipeline=pip_…` opens that pipeline's page, so a refresh, a failure or a shared link keeps it open. `App.tsx` reads the address through `hooks/usePipelineAddress.ts`, and the browser's Back button follows it.
 
 Caddy sends both names to the same `web` service. When the Customer page arrives, `App.tsx` picks the page from `window.location.hostname`, and the Caddyfile gets the `customer.` name. Until then every name shows the Admin page.
 

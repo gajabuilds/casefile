@@ -1,5 +1,5 @@
 import { act, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ApiError, type ApiErrorCode } from "@/api/client";
 import {
@@ -8,13 +8,7 @@ import {
   type SetupState,
   useSetupPipeline,
 } from "@/hooks/useSetupPipeline";
-import {
-  PIPELINE_ID,
-  pipelineFailed,
-  pipelineResearching,
-  SPECIMEN_RESEARCH,
-  TRACE_ID,
-} from "@/test/handlers";
+import { PIPELINE_ID, setupAnswers, TRACE_ID } from "@/test/handlers";
 import { renderHookWithProviders } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -26,24 +20,14 @@ const REQUEST = {
   sources: [],
 };
 
-const ACCEPTED: SetupState = {
-  setupStatus: "success",
-  setupError: null,
-  pipeline: undefined,
-  pipelineError: null,
-};
+const ACCEPTED: SetupState = { setupStatus: "success", setupError: null };
 
 function apiError(code: ApiErrorCode, reason: string | null = null) {
   return new ApiError({ code, message: "Specimen failure.", traceId: TRACE_ID, reason });
 }
 
 function failedCall(code: ApiErrorCode): SetupState {
-  return { ...ACCEPTED, setupStatus: "error", setupError: apiError(code) };
-}
-
-function pipelineWith(status: "researching" | "sources_ready" | "failed"): SetupState {
-  const errorCode = status === "failed" ? "search_unavailable" : null;
-  return { ...ACCEPTED, pipeline: { pipelineId: PIPELINE_ID, status, errorCode, research: null } };
+  return { setupStatus: "error", setupError: apiError(code) };
 }
 
 describe("setupPhaseOf", () => {
@@ -68,31 +52,18 @@ describe("setupPhaseOf", () => {
     expect(setupPhaseOf(failedCall("engine_error"))).toBe("interrupted");
   });
 
-  it("is researching once accepted, until the pipeline says otherwise", () => {
+  it("is researching once accepted, since research starts in the background", () => {
     expect(setupPhaseOf(ACCEPTED)).toBe("researching");
-    expect(setupPhaseOf(pipelineWith("researching"))).toBe("researching");
-  });
-
-  it("is done when the pipeline's sources are ready", () => {
-    expect(setupPhaseOf(pipelineWith("sources_ready"))).toBe("done");
-  });
-
-  it("fails the research when the pipeline failed or can't be read", () => {
-    expect(setupPhaseOf(pipelineWith("failed"))).toBe("research_failed");
-    expect(setupPhaseOf({ ...ACCEPTED, pipelineError: apiError("network_error") })).toBe(
-      "research_failed",
-    );
   });
 });
 
 describe("setupFailureOf", () => {
   it("has no failure while nothing has gone wrong", () => {
-    expect(setupFailureOf(pipelineWith("researching"))).toBeNull();
+    expect(setupFailureOf(ACCEPTED)).toBeNull();
   });
 
   it("gives the call's code and the engine's reason when step 1 turns the request down", () => {
     const state: SetupState = {
-      ...ACCEPTED,
       setupStatus: "error",
       setupError: apiError("request_rejected", "Not KYC."),
     };
@@ -100,61 +71,42 @@ describe("setupFailureOf", () => {
     expect(setupFailureOf(state)).toEqual({ code: "request_rejected", reason: "Not KYC." });
   });
 
-  it("gives the pipeline's error code when research failed", () => {
-    expect(setupFailureOf(pipelineWith("failed"))).toEqual({
-      code: "search_unavailable",
+  it("gives the call's code, with no reason, when the call failed", () => {
+    expect(setupFailureOf(failedCall("network_error"))).toEqual({
+      code: "network_error",
       reason: null,
     });
-  });
-
-  it("gives the poll's code when the pipeline can't be read", () => {
-    const state = { ...ACCEPTED, pipelineError: apiError("network_error") };
-
-    expect(setupFailureOf(state)).toEqual({ code: "network_error", reason: null });
   });
 });
 
 describe("useSetupPipeline", () => {
-  it("is done with the new pipeline's id once its research finishes", async () => {
-    const { result } = renderHookWithProviders(useSetupPipeline);
+  it("hands over the new pipeline's id and trace id once the request is accepted", async () => {
+    const onAccepted = vi.fn();
+    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted));
 
     act(() => {
       result.current.mutate(REQUEST);
     });
 
     await waitFor(() => {
-      expect(result.current.phase).toBe("done");
+      expect(result.current.phase).toBe("researching");
     });
-    expect(result.current.pipelineId).toBe(PIPELINE_ID);
-    expect(result.current.research).toEqual(SPECIMEN_RESEARCH);
-    expect(result.current.data?.traceId).toBe(TRACE_ID);
+    expect(onAccepted).toHaveBeenCalledWith(PIPELINE_ID, TRACE_ID);
   });
 
-  it("is researching while the pipeline is still researching", async () => {
-    server.use(pipelineResearching());
-    const { result } = renderHookWithProviders(useSetupPipeline);
+  it("is rejected, with the engine's reason, when the request isn't about KYC", async () => {
+    server.use(setupAnswers(422, { detail: "Not KYC." }));
+    const onAccepted = vi.fn();
+    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted));
 
     act(() => {
       result.current.mutate(REQUEST);
     });
 
     await waitFor(() => {
-      expect(result.current.pipelineId).toBe(PIPELINE_ID);
+      expect(result.current.phase).toBe("rejected");
     });
-    expect(result.current.phase).toBe("researching");
-  });
-
-  it("fails the research with the engine's code when research failed", async () => {
-    server.use(pipelineFailed("ai_unavailable"));
-    const { result } = renderHookWithProviders(useSetupPipeline);
-
-    act(() => {
-      result.current.mutate(REQUEST);
-    });
-
-    await waitFor(() => {
-      expect(result.current.phase).toBe("research_failed");
-    });
-    expect(result.current.failure).toEqual({ code: "ai_unavailable", reason: null });
+    expect(result.current.failure).toEqual({ code: "request_rejected", reason: "Not KYC." });
+    expect(onAccepted).not.toHaveBeenCalled();
   });
 });

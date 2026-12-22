@@ -11,6 +11,7 @@ from casefile.store.repository.pipeline import (
     create_pipeline,
     fail_unfinished_research,
     get_pipeline,
+    get_pipelines,
     save_research,
     save_research_failure,
 )
@@ -44,6 +45,21 @@ async def test_get_pipeline_returns_the_pipeline_as_it_was_created() -> None:
     fetched = await get_pipeline(created.pipeline_id)
 
     assert fetched == created
+
+
+async def test_get_pipelines_returns_every_pipeline_newest_first() -> None:
+    older = await create_pipeline(NEW_PIPELINE)
+    newer = await create_pipeline(NEW_PIPELINE)
+
+    listed = await get_pipelines()
+
+    assert listed == [newer, older]
+
+
+async def test_get_pipelines_returns_an_empty_list_when_none_is_saved() -> None:
+    listed = await get_pipelines()
+
+    assert listed == []
 
 
 async def test_get_pipeline_raises_not_found_when_no_pipeline_has_the_id() -> None:
