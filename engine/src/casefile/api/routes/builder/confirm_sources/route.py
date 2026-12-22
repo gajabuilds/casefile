@@ -20,9 +20,11 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
         "area, first. The pipeline's status becomes saving_pages, and a copy of each page is "
         "saved in the background: fetch the pipeline until its status changes. Each page's "
         "status becomes saved, or blocked with its problem. When every page is saved, the "
-        "status becomes pages_saved. Otherwise the sources go back to sources_ready, for the "
-        "admin to remove or replace the blocked pages and confirm again; errorCode is set when "
-        "the saving itself didn't finish. Pages already saved aren't read again."
+        "status becomes extracting, and each area's requirements are listed from its saved "
+        "pages, each with the page's own words as its quote; then it becomes "
+        "requirements_ready. Otherwise the sources go back to sources_ready, for the admin to "
+        "remove or replace the blocked pages and confirm again; errorCode is set when saving or "
+        "listing didn't finish. Pages already saved aren't read again."
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No pipeline has this id"},

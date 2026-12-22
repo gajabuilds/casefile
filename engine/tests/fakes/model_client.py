@@ -26,6 +26,8 @@ class FakeModelClient:
     questions: list[Question] = field(default_factory=list[Question])
     # When true, no question is ever answered, like a model that hangs.
     is_hanging: bool = False
+    # When set, every question raises it, like a model that fails after its retries.
+    error: Exception | None = None
 
     async def ask[Output: BaseModel](
         self,
@@ -41,6 +43,9 @@ class FakeModelClient:
 
         if self.is_hanging:
             await asyncio.Event().wait()
+
+        if self.error is not None:
+            raise self.error
 
         answer = self.answers.pop(0)
         return output_type.model_validate(answer.model_dump())

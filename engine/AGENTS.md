@@ -23,7 +23,8 @@ engine/
 │       ├── config.py          # every setting and limit, in one place
 │       ├── tracing.py         # logging and OpenTelemetry tracing
 │       ├── errors.py          # CasefileError and the shared error codes
-│       ├── pipeline.py        # what a pipeline is: its statuses and its research; shared by every layer
+│       ├── pipeline.py        # what a pipeline is: its statuses, research and requirements; shared by every layer
+│       ├── quote.py           # the Quote exists guardrail: are the model's quoted words in a text? Every step uses it
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
 │       │   └── tools/         # tools a step's code calls, grouped by kind
@@ -36,7 +37,8 @@ engine/
 │       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
 │       │   ├── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
 │       │   ├── review/        # the admin's review of step 2's sources: main.py, plain rules; no AI
-│       │   └── save_pages/    # step 3: main.py, saves a copy of each confirmed page; no AI
+│       │   ├── save_pages/    # step 3: main.py, saves a copy of each confirmed page; no AI
+│       │   └── extract_requirements/  # step 4: main.py, prompt.md, schema.py; lists each area's requirements
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step
@@ -46,7 +48,7 @@ engine/
 │       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
 │       │   │   └── tables/    # one module per table, named after it: pipelines.py
 │       │   ├── repository/    # saves and reads records, one module per record: pipeline.py
-│       │   └── file_store.py  # FileStore: saves files, such as each page's copy, in a folder
+│       │   └── file_store.py  # FileStore: saves and reads files, such as each page's copy, in a folder
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it, except request models
 │           ├── app.py         # creates the FastAPI app and registers routers
@@ -373,7 +375,8 @@ engine/evals/
 │   └── <step>/           # one folder per AI step, named like the step's folder in builder/
 │       ├── cases.jsonl   # one case per line: the input and the expected result
 │       ├── score.py      # how one case is judged right, and the pass rate
-│       └── run.py        # runs every case through the real step; prints the score and the cost
+│       ├── run.py        # runs every case through the real step; prints the score and the cost
+│       └── pages/        # extract_requirements only: the specimen regulation pages its cases read
 └── checker/              # same shape as builder/
 ```
 

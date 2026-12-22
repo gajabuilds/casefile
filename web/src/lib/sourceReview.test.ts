@@ -5,6 +5,7 @@ import {
   areasWithoutPage,
   checkAddedLink,
   hasBlockedPage,
+  isEveryPageSaved,
   toReviewRequest,
   withoutArea,
   withoutPage,
@@ -84,6 +85,14 @@ describe("sourceReview", () => {
 
   it("names the areas with no page", () => {
     expect(areasWithoutPage(AREAS)).toEqual(["address"]);
+  });
+
+  it("knows every page is saved only when each page of each area is", () => {
+    const saved = { sources: [{ status: "saved" }] };
+    const pending = { sources: [{ status: "saved" }, { status: "pending" }] };
+
+    expect(isEveryPageSaved([saved, { sources: [] }])).toBe(true);
+    expect(isEveryPageSaved([saved, pending])).toBe(false);
   });
 
   it("finds a page step 4 couldn't save, in any area", () => {

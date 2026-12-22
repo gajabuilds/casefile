@@ -3,79 +3,16 @@ import { CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 import { SetupClock } from "@/components/admin/SetupClock";
 import { cn } from "@/lib/cn";
 import type { SetupPhase } from "@/lib/setupSteps";
+import { type HeaderTone, setupHeaderFor } from "@/lib/setupText";
 
 type SetupHeaderProps = {
   phase: SetupPhase;
   elapsedSeconds: number | null;
 };
 
-type Tone = "running" | "done" | "failed";
-
-type HeaderText = {
-  tone: Tone;
-  title: string;
-  subtitle: string;
-};
-
-const CHECKING: HeaderText = {
-  tone: "running",
-  title: "Checking your request",
-  subtitle: "A few seconds. Keep this page open.",
-};
-
-const HEADERS: Record<SetupPhase, HeaderText> = {
-  ready: CHECKING,
-  checking: CHECKING,
-  researching: {
-    tone: "running",
-    title: "Researching official sources",
-    subtitle: "Usually a minute or two. It carries on if you leave this page.",
-  },
-  done: {
-    tone: "done",
-    title: "Sources ready for your review",
-    subtitle: "Research found the KYC areas and official pages. Check them below.",
-  },
-  saving: {
-    tone: "running",
-    title: "Saving the pages",
-    subtitle: "Usually a few seconds. It carries on if you leave this page.",
-  },
-  saved: {
-    tone: "done",
-    title: "Pages saved",
-    subtitle: "Every page you confirmed has a saved copy. The checks will quote from these.",
-  },
-  save_failed: {
-    tone: "failed",
-    title: "Pages not saved yet",
-    subtitle: "Saving stopped before every page had a copy. See why below, then confirm again.",
-  },
-  rejected: {
-    tone: "failed",
-    title: "Request not accepted",
-    subtitle: "Step 1 found the request isn't about KYC, so research didn't run.",
-  },
-  check_failed: {
-    tone: "failed",
-    title: "Setup stopped at the check",
-    subtitle: "Step 1 couldn't finish checking the request, so research didn't run.",
-  },
-  research_failed: {
-    tone: "failed",
-    title: "Setup stopped at research",
-    subtitle: "The request passed step 1. Step 2 stopped before it finished.",
-  },
-  interrupted: {
-    tone: "failed",
-    title: "Setup stopped",
-    subtitle: "The engine didn't answer, so no step is known to be done.",
-  },
-};
-
 const ICONS = { running: LoaderCircle, done: CircleCheck, failed: CircleX };
 
-const ICON_CLASSES: Record<Tone, string> = {
+const ICON_CLASSES: Record<HeaderTone, string> = {
   running: "bg-primary-soft text-primary",
   done: "bg-pass-soft text-pass",
   failed: "bg-fail-soft text-fail",
@@ -86,7 +23,7 @@ const ICON_CLASSES: Record<Tone, string> = {
  * clock is left out when the time isn't known, such as for a pipeline opened after it ended.
  */
 export function SetupHeader({ phase, elapsedSeconds }: SetupHeaderProps) {
-  const { tone, title, subtitle } = HEADERS[phase];
+  const { tone, title, subtitle } = setupHeaderFor(phase);
   const Icon = ICONS[tone];
   const isRunning = tone === "running";
   const hasClock = elapsedSeconds !== null;

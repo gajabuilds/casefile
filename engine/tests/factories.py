@@ -1,8 +1,9 @@
 """Small builders for test data. Each returns a valid object; a test changes only what it checks."""
 
 from casefile.ai.tools.web.web_search import SearchResult
+from casefile.builder.extract_requirements.schema import FoundRequirement, FoundRequirements
 from casefile.builder.research.schema import PlannedArea, SearchPlan, SourcePick, SourcePicks
-from casefile.pipeline import Intent, Research, ResearchArea, Source
+from casefile.pipeline import Intent, Requirement, Research, ResearchArea, Source
 
 INTENT = Intent(
     country="SA",
@@ -40,6 +41,9 @@ PAGE_QUOTES = {
     ADDRESS_PAGE.url: "must record the customer's national address",
     WEB_ADDRESS_PAGE.url: "must record the customer's national address",
 }
+
+# A rule the identity page's saved copy states, which step 4 lists as a requirement.
+IDENTITY_RULE = "Banks shall verify the identity of every customer before opening an account."
 
 
 def make_search_plan(*, empty_areas: tuple[str, ...] = ()) -> SearchPlan:
@@ -121,3 +125,34 @@ def make_research_with_an_empty_area() -> Research:
 def make_page_text(word_count: int = 200) -> str:
     """A page's text with this many words: by default, enough to pass step 3's guardrails."""
     return " ".join(["regulation"] * word_count)
+
+
+def make_rule_page_text() -> str:
+    """A saved page's text that states IDENTITY_RULE, long enough for step 3's guardrails."""
+    return f"{IDENTITY_RULE} {make_page_text()}"
+
+
+def make_found_requirement(
+    area: str = "identity", *, quote: str = IDENTITY_RULE
+) -> FoundRequirement:
+    """One requirement as the model lists it: by default, the identity rule, quoted exactly."""
+    return FoundRequirement(
+        area=area,
+        description="Verify the customer's identity before opening an account.",
+        quote=quote,
+    )
+
+
+def make_found_requirements(*found: FoundRequirement) -> FoundRequirements:
+    """The model's answer for one page: the requirements given, or one identity requirement."""
+    requirements = list(found) or [make_found_requirement()]
+    return FoundRequirements(requirements=requirements)
+
+
+def make_requirement(url: str = IDENTITY_PAGE.url) -> Requirement:
+    """The requirement step 4 keeps for make_found_requirement(), quoted from the page at url."""
+    return Requirement(
+        description="Verify the customer's identity before opening an account.",
+        quote=IDENTITY_RULE,
+        url=url,
+    )

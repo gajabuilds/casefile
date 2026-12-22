@@ -1,4 +1,4 @@
-"""Tests for the builder's entry points: set up a pipeline, research it, review it, save pages."""
+"""Tests for the builder's entry points: set up a pipeline, research it, review it, read pages."""
 
 import pytest
 from sqlalchemy import func, select
@@ -12,6 +12,7 @@ from casefile.api.routes.builder.update_sources.models import (
 from casefile.builder import main as builder
 from casefile.builder.receive.schema import ScopeVerdict
 from casefile.errors import (
+    AIError,
     ConflictError,
     ErrorCode,
     InputError,
@@ -23,16 +24,20 @@ from casefile.store.database.tables.pipelines import pipelines
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
+    mark_extracting,
     save_research,
     save_research_failure,
 )
 from tests.factories import (
     IDENTITY_PAGE,
     make_found_pages,
+    make_found_requirements,
     make_page_text,
     make_picks,
+    make_requirement,
     make_research,
     make_research_with_an_empty_area,
+    make_rule_page_text,
     make_search_plan,
 )
 from tests.fakes.model_client import FakeModelClient
@@ -300,18 +305,53 @@ async def test_confirm_sources_refuses_and_changes_nothing_while_an_area_has_no_
     assert background_tasks.tasks == []
 
 
-async def test_saving_marks_the_pages_saved_once_every_page_is_saved(
-    fake_reader: FakePageReader,
+async def test_saving_lists_the_requirements_once_every_page_is_saved(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
 ) -> None:
-    fake_reader.texts[IDENTITY_PAGE.url] = make_page_text()
+    fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
+    fake_model.answers.append(make_found_requirements())
     ready = await make_ready_pipeline(make_research())
 
-    saved = await confirm_and_save(ready)
+    extracted = await confirm_and_save(ready)
 
-    assert saved.status == "pages_saved"
-    assert saved.error_code is None
-    assert saved.research is not None
-    assert saved.research.areas[0].sources[0].status == "saved"
+    assert extracted.status == "requirements_ready"
+    assert extracted.error_code is None
+    assert extracted.research is not None
+    assert extracted.research.areas[0].sources[0].status == "saved"
+    assert extracted.research.areas[0].requirements == [make_requirement()]
+
+
+async def test_listing_requirements_hands_the_saved_pages_back_when_the_model_fails(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
+) -> None:
+    fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
+    fake_model.error = AIError("deepseek: returned no answer in 2 attempts")
+    ready = await make_ready_pipeline(make_research())
+
+    returned = await confirm_and_save(ready)
+
+    assert returned.status == "sources_ready"
+    assert returned.error_code == ErrorCode.AI_UNAVAILABLE
+    assert returned.research is not None
+    assert returned.research.areas[0].sources[0].status == "saved"
+    assert returned.research.areas[0].requirements == []
+
+
+async def test_confirming_again_after_listing_failed_reads_no_page_and_lists_again(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
+) -> None:
+    fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
+    fake_model.error = AIError("deepseek: returned no answer in 2 attempts")
+    ready = await make_ready_pipeline(make_research())
+    await confirm_and_save(ready)
+
+    # The model answers again.
+    fake_model.error = None
+    fake_model.answers.append(make_found_requirements())
+    extracted = await confirm_and_save(ready)
+
+    assert fake_reader.reads == [[IDENTITY_PAGE.url]]
+    assert extracted.status == "requirements_ready"
 
 
 async def test_saving_hands_a_page_it_could_not_save_back_for_review() -> None:
@@ -327,19 +367,21 @@ async def test_saving_hands_a_page_it_could_not_save_back_for_review() -> None:
 
 
 async def test_confirming_again_reads_only_the_pages_not_saved_yet(
-    fake_reader: FakePageReader,
+    fake_reader: FakePageReader, fake_model: FakeModelClient
 ) -> None:
     fake_reader.texts[IDENTITY_PAGE.url] = make_page_text()
     ready = await make_ready_pipeline()
     await builder.update_sources(ready.pipeline_id, REVIEW)
     await confirm_and_save(ready)
 
-    # The admin's added page couldn't be opened the first time. It can now.
+    # The admin's added page couldn't be opened the first time. It can now. Each of the two
+    # pages then gets its requirements listed: none, here.
     fake_reader.texts[ADDED_URL] = make_page_text()
-    saved = await confirm_and_save(ready)
+    fake_model.answers.extend([make_found_requirements(), make_found_requirements()])
+    extracted = await confirm_and_save(ready)
 
     assert fake_reader.reads == [[IDENTITY_PAGE.url, ADDED_URL], [ADDED_URL]]
-    assert saved.status == "pages_saved"
+    assert extracted.status == "requirements_ready"
 
 
 async def test_saving_hands_the_sources_back_with_search_unavailable_when_the_reader_fails(
@@ -384,8 +426,20 @@ async def test_start_research_raises_conflict_while_the_pages_are_saving(
     assert fake_model.questions == []
 
 
+async def test_start_research_raises_conflict_while_the_requirements_are_being_listed(
+    fake_model: FakeModelClient,
+) -> None:
+    ready = await make_ready_pipeline(make_research())
+    await mark_extracting(ready.pipeline_id, make_research())
+
+    with pytest.raises(ConflictError):
+        await builder.start_research(ready.pipeline_id, CHANGED_REQUEST, FakeTaskRunner())
+
+    assert fake_model.questions == []
+
+
 async def confirm_and_save(pipeline: Pipeline) -> Pipeline:
-    """Confirm the pipeline's sources, run the saving of its pages, and return where it stands."""
+    """Confirm the pipeline's sources, run the reading of its pages, and return where it stands."""
     background_tasks = FakeTaskRunner()
     await builder.confirm_sources(pipeline.pipeline_id, background_tasks)
     await background_tasks.run_tasks()

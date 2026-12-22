@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessageFor, reviewErrorMessage, saveErrorMessage } from "@/lib/errorMessages";
+import {
+  errorMessageFor,
+  extractErrorMessage,
+  reviewErrorMessage,
+  saveErrorMessage,
+} from "@/lib/errorMessages";
 
 const KNOWN_CODES = [
   "request_rejected",
@@ -45,6 +50,19 @@ describe("errorMessageFor", () => {
 
   it("words any other review failure as it reads anywhere else", () => {
     expect(reviewErrorMessage("network_error")).toEqual(errorMessageFor("network_error"));
+  });
+});
+
+describe("extractErrorMessage", () => {
+  it("tells the admin their pages are saved, so confirming again only lists the requirements", () => {
+    const message = extractErrorMessage("ai_unavailable");
+
+    expect(message.title).toBe("The requirements weren't listed");
+    expect(message.action).toMatch(/Your pages are saved: confirm the sources again/);
+  });
+
+  it("words a code it doesn't know as it reads anywhere else", () => {
+    expect(extractErrorMessage("not_found")).toEqual(errorMessageFor("not_found"));
   });
 });
 

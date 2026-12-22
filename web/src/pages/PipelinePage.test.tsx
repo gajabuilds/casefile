@@ -5,7 +5,7 @@ import { POLL_INTERVAL_MS } from "@/hooks/usePipeline";
 import { PipelinePage } from "@/pages/PipelinePage";
 import {
   BLOCKED_PIPELINE,
-  pagesSavedOnceConfirmed,
+  pagesReadOnceConfirmed,
   PIPELINE_ID,
   pipelineAnswers,
   pipelineFailed,
@@ -17,6 +17,7 @@ import {
   researchFailedUntilTriedAgain,
   reviewRecords,
   SPECIMEN_PIPELINE,
+  SPECIMEN_REQUIREMENT,
   SPECIMEN_RESEARCH,
   TRACE_ID,
 } from "@/test/handlers";
@@ -226,24 +227,26 @@ describe("PipelinePage", () => {
     ]);
   });
 
-  it("confirms the sources, follows the saving, and shows the pages saved", async () => {
+  it("confirms the sources, follows the reading, and shows what each area requires", async () => {
     // Only the polling interval is faked, so the next ask comes without waiting two seconds.
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    server.use(...pagesSavedOnceConfirmed());
+    server.use(...pagesReadOnceConfirmed());
     const { user } = renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Confirm sources" }));
     expect(await screen.findByRole("heading", { name: "Saving the pages" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
 
-    expect(await screen.findByRole("heading", { name: "Pages saved" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Requirements ready" })).toBeInTheDocument();
     expect(screen.getByText("Saved")).toBeInTheDocument();
+    const requirements = screen.getByRole("list", { name: "Requirements for Source of funds" });
+    expect(within(requirements).getByText(SPECIMEN_REQUIREMENT.description)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
   });
 
   it("hands back a page that couldn't be saved, saying why, to confirm again", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    server.use(...pagesSavedOnceConfirmed(BLOCKED_PIPELINE));
+    server.use(...pagesReadOnceConfirmed(BLOCKED_PIPELINE));
     const { user } = renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Confirm sources" }));

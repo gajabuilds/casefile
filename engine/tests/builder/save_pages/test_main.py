@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from casefile.builder.save_pages.main import page_copy_path, save_pages
+from casefile.builder.save_pages.main import save_pages
 from casefile.config import settings
 from casefile.errors import SearchError
 from casefile.pipeline import PageProblem, Research, ResearchArea, Source, SourceStatus
+from casefile.store.file_store import page_copy_path
 from tests.factories import INTENT, make_page_text
 from tests.fakes.page_reader import FakePageReader
 

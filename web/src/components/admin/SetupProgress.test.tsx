@@ -232,12 +232,37 @@ describe("SetupProgress", () => {
     expect(screen.queryByRole("button", { name: "Confirm sources" })).not.toBeInTheDocument();
   });
 
-  it("shows the pages saved, with nothing left to review", () => {
-    renderProgress({ phase: "saved", pipelineId: PIPELINE_ID, review: makeReview() });
+  it("shows the requirements being found in the background, with the pages saved", () => {
+    renderProgress({ phase: "extracting", pipelineId: PIPELINE_ID, review: makeReview() });
 
-    expect(screen.getByRole("heading", { name: "Pages saved" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Finding the requirements" })).toBeInTheDocument();
     expect(stateOfStep("Save pages").getByText("Done")).toBeInTheDocument();
+    expect(stateOfStep("Find requirements").getByText("Running")).toBeInTheDocument();
+  });
+
+  it("shows the requirements ready, with nothing left to review", () => {
+    renderProgress({ phase: "extracted", pipelineId: PIPELINE_ID, review: makeReview() });
+
+    expect(screen.getByRole("heading", { name: "Requirements ready" })).toBeInTheDocument();
+    expect(stateOfStep("Find requirements").getByText("Done")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
+  });
+
+  it("says why the requirements weren't listed, and hands the review back to the admin", () => {
+    const failure = failureWith("ai_unavailable");
+    renderProgress({
+      phase: "extract_failed",
+      pipelineId: PIPELINE_ID,
+      review: makeReview(),
+      failure,
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Requirements not listed yet" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("The requirements weren't listed")).toBeInTheDocument();
+    expect(stateOfStep("Find requirements").getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm sources" })).toBeEnabled();
   });
 
   it("says why the pages weren't saved, and hands the review back to the admin", () => {

@@ -34,7 +34,7 @@ export function SetupProgressView(props: SetupProgressViewProps) {
   // saved, the pipeline is in the list, so the way back is there for every other phase.
   const canLeave = progress.phase !== "checking";
   const emptyAreas = research === null ? [] : areasWithoutPage(research.areas);
-  const researchCard = researchCardFor(research, progress.review);
+  const researchCard = researchCardFor(research, progress.review, progress.phase === "extracted");
 
   return (
     <div className="flex flex-col gap-8">
@@ -57,8 +57,15 @@ export function SetupProgressView(props: SetupProgressViewProps) {
   );
 }
 
-/** What research found: open to edit while the admin edits it, and to read otherwise. */
-function researchCardFor(research: Research | null, review: SourceReview | null) {
+/**
+ * What research found: open to edit while the admin edits it, and to read otherwise, with each
+ * area's requirements once step 5 has listed them.
+ */
+function researchCardFor(
+  research: Research | null,
+  review: SourceReview | null,
+  showsRequirements: boolean,
+) {
   if (research === null) {
     return null;
   }
@@ -67,5 +74,5 @@ function researchCardFor(research: Research | null, review: SourceReview | null)
     return <ResearchEditor research={research} review={review} />;
   }
 
-  return <ResearchFindings research={research} />;
+  return <ResearchFindings research={research} showsRequirements={showsRequirements} />;
 }

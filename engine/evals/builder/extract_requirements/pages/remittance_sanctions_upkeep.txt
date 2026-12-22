@@ -1,0 +1,23 @@
+SPECIMEN – SYNTHETIC TEST DATA. Not a real regulation.
+
+Specimen Rulebook for Money Transfer Services
+
+Chapter 7. Customer information and sanctions lists
+
+7.1 A money transfer provider shall collect the following information from each sender before the first transfer:
+• Full name;
+• Address;
+• Mobile number;
+• Occupation; and
+• The name and country of the person receiving the money.
+
+7.2 A provider shall verify the sender's identity against a valid passport or national identity card before each transfer.
+
+7.3 Sanctions lists management
+7.3.1 A provider shall update its internal sanctions lists within 24 hours of each announcement by the authorities.
+7.3.2 A provider shall monitor the official websites of the sanctions committees daily for new listings.
+7.3.3 A provider shall keep a log recording the time each list update was received and applied in its systems.
+7.3.4 A provider shall consolidate all sanctions lists into one approved internal list, which shall be reviewed every quarter.
+7.3.5 A provider shall set the matching threshold of its screening system lower for sanctions lists than for other lists.
+
+7.4 Each transaction receipt shall show the provider's licence number and the exchange rate applied.

@@ -1,0 +1,13 @@
+SPECIMEN – SYNTHETIC TEST DATA. Not a real regulation.
+
+Specimen Information Paper: Remote Onboarding of Digital Wallet Customers
+
+The Authority reviewed how wallet providers onboard customers remotely during 2026. This paper shares what it observed.
+
+Providers have been integrating the national digital identity service into their onboarding checks, including for verifying the identity of citizens and permanent residents.
+To verify passport details not held by the service, providers have supplemented this approach with sighting of original documents over video.
+Several providers reported using liveness checks to detect a pre-recorded video feed.
+A number of providers reported the use of facial recognition to match the face in the identity document against a selfie.
+Some providers have started using third-party tools that detect tampered identity documents.
+
+Providers should put in place controls during video calls to verify the identity of the customer and the authenticity of the identity documents shown.

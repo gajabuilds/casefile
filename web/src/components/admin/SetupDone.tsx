@@ -3,17 +3,16 @@ import { Plus } from "lucide-react";
 import { Callout, type CalloutTone } from "@/components/admin/Callout";
 import { ReviewButtons } from "@/components/admin/ReviewButtons";
 import { Button } from "@/components/ui/button";
-import { reviewErrorMessage, saveErrorMessage } from "@/lib/errorMessages";
+import { type ErrorMessage, reviewErrorMessage } from "@/lib/errorMessages";
 import { formatAreaName } from "@/lib/formatResearch";
-import type { SetupFailure } from "@/lib/setupSteps";
 import type { SourceReview } from "@/lib/sourceReview";
 
 type SetupDoneProps = {
   pipelineId: string;
-  /** Whether every page has its saved copy, so nothing is left to review. */
-  isSaved: boolean;
-  /** Why saving the pages handed the sources back to the admin; null when it didn't. */
-  saveFailure: SetupFailure | null;
+  /** Whether each area's requirements are listed, so nothing is left to review. */
+  isExtracted: boolean;
+  /** Why reading the pages handed the sources back to the admin; null when it didn't. */
+  handBack: ErrorMessage | null;
   /** The admin's review of the sources; null where they can't be reviewed. */
   review: SourceReview | null;
   /** The areas with no page, which must get one, or go, before the sources are confirmed. */
@@ -22,7 +21,7 @@ type SetupDoneProps = {
   onBackToPipelines: () => void;
 };
 
-type NextStepInput = Pick<SetupDoneProps, "isSaved" | "saveFailure" | "emptyAreas"> & {
+type NextStepInput = Pick<SetupDoneProps, "isExtracted" | "handBack" | "emptyAreas"> & {
   isEditing: boolean;
 };
 
@@ -34,10 +33,11 @@ type NextStep = {
 
 /** Research that worked: the pipeline's id, the admin's review of the sources, and what's next. */
 export function SetupDone(props: SetupDoneProps) {
-  const { pipelineId, isSaved, saveFailure, emptyAreas, onSetUpAnother, onBackToPipelines } = props;
-  const review = isSaved ? null : props.review;
+  const { pipelineId, isExtracted, handBack, emptyAreas, onSetUpAnother, onBackToPipelines } =
+    props;
+  const review = isExtracted ? null : props.review;
   const isEditing = review?.isEditing === true;
-  const next = nextStep({ isSaved, isEditing, saveFailure, emptyAreas });
+  const next = nextStep({ isExtracted, isEditing, handBack, emptyAreas });
   const canConfirm = emptyAreas.length === 0 && review?.isConfirming !== true;
   const failure = review?.confirmFailure ?? null;
   const failureMessage = failure === null ? null : reviewErrorMessage(failure.code);
@@ -75,12 +75,12 @@ export function SetupDone(props: SetupDoneProps) {
   );
 }
 
-function nextStep({ isSaved, isEditing, saveFailure, emptyAreas }: NextStepInput): NextStep {
-  if (isSaved) {
+function nextStep({ isExtracted, isEditing, handBack, emptyAreas }: NextStepInput): NextStep {
+  if (isExtracted) {
     return {
       tone: "pass",
-      title: "Pages saved",
-      text: "Every page you confirmed has a saved copy, so each quote can be checked against it. Drafting the checks is the next step. It isn't built yet, so the pipeline waits at step 5.",
+      title: "Requirements ready",
+      text: "Each area below lists what its pages require, with the words of the saved page that say so. Drafting the checks from them is the next step. It isn't built yet, so the pipeline waits at step 6.",
     };
   }
 
@@ -92,9 +92,8 @@ function nextStep({ isSaved, isEditing, saveFailure, emptyAreas }: NextStepInput
     };
   }
 
-  if (saveFailure !== null) {
-    const message = saveErrorMessage(saveFailure.code);
-    return { tone: "fail", title: message.title, text: message.action };
+  if (handBack !== null) {
+    return { tone: "fail", title: handBack.title, text: handBack.action };
   }
 
   if (emptyAreas.length > 0) {

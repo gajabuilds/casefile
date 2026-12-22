@@ -38,6 +38,9 @@ export type ResearchArea = components["schemas"]["ResearchArea"];
 /** One official page for an area: one research found, or one the admin added by its link. */
 export type Source = components["schemas"]["Source"];
 
+/** One thing an area's pages require, with the words of the saved page that say so. */
+export type Requirement = components["schemas"]["Requirement"];
+
 /** The admin's edits: the description, and the areas they keep with each page's link. */
 export type UpdateSourcesRequest = components["schemas"]["UpdateSourcesRequest"];
 

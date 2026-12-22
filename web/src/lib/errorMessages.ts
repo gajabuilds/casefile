@@ -1,7 +1,8 @@
 /**
  * Plain words for every error code the app can meet. Each message says what to do next.
  * The codes are the ApiError codes from api/client.ts, and the engine's ErrorCode values for
- * research, or the saving of pages, that failed in the background.
+ * research, the saving of pages, or the listing of their requirements, that failed in the
+ * background.
  */
 
 /** What the user reads about a failure: what happened, then what to do. */
@@ -115,4 +116,29 @@ const SAVE_MESSAGES: Record<string, ErrorMessage> = {
 /** What the admin reads when saving the pages hands the sources back to them. */
 export function saveErrorMessage(code: string): ErrorMessage {
   return SAVE_MESSAGES[code] ?? errorMessageFor(code);
+}
+
+// Listing the requirements hands the sources back for these reasons. The pages stay saved, so
+// confirming the sources again only lists the requirements again.
+const EXTRACT_MESSAGES: Record<string, ErrorMessage> = {
+  ai_unavailable: {
+    title: "The requirements weren't listed",
+    action:
+      "The AI didn't give a usable answer. Your pages are saved: confirm the sources again to try once more.",
+  },
+  interrupted: {
+    title: "Listing the requirements was cut short",
+    action:
+      "The engine restarted before it finished. Your pages are saved: confirm the sources again.",
+  },
+  engine_error: {
+    title: "Listing the requirements hit a problem",
+    action:
+      "Confirm the sources again. If it keeps failing, ask a developer to look at the engine's logs.",
+  },
+};
+
+/** What the admin reads when listing the requirements hands the sources back to them. */
+export function extractErrorMessage(code: string): ErrorMessage {
+  return EXTRACT_MESSAGES[code] ?? errorMessageFor(code);
 }

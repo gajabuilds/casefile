@@ -331,7 +331,7 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `GET /pipelines/{pipeline_id}` | one pipeline, with its current version's rules and sources |
 | builder | `POST /pipelines/{pipeline_id}/research` | admin researches a pipeline again: Try again with the same words, or Edit request with new words, checked at step 1 first (`202`) |
 | builder | `PATCH /pipelines/{pipeline_id}/sources` | admin edits the sources research found: keeps or removes areas and pages, adds pages by link, rewrites the description |
-| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page. A copy of each page is saved in the background (`202`) |
+| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page. A copy of each page is saved, then each area's requirements are listed from it, in the background (`202`) |
 | builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules; this creates a new draft version if the current one is approved |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline |
 | checker | `POST /cases` | start a customer case on an approved pipeline |

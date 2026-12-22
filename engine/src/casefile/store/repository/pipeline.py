@@ -7,15 +7,17 @@ from uuid import uuid4
 from sqlalchemy import ColumnElement, insert, select, update
 
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
-from casefile.pipeline import NewPipeline, Pipeline, PipelineStatus, Research
+from casefile.pipeline import RUNNING_STATUSES, NewPipeline, Pipeline, PipelineStatus, Research
 from casefile.store.database import connection
 from casefile.store.database.tables.pipelines import pipelines
 
 RESEARCHING: PipelineStatus = "researching"
 SOURCES_READY: PipelineStatus = "sources_ready"
 SAVING_PAGES: PipelineStatus = "saving_pages"
-PAGES_SAVED: PipelineStatus = "pages_saved"
+EXTRACTING: PipelineStatus = "extracting"
+REQUIREMENTS_READY: PipelineStatus = "requirements_ready"
 FAILED: PipelineStatus = "failed"
+
 
 # Every column a Pipeline is read from, under the names its fields have.
 PIPELINE_COLUMNS = (
@@ -84,17 +86,17 @@ async def get_pipelines() -> list[Pipeline]:
 async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipeline:
     """Save the pipeline's request, clear its old research, and mark it researching again.
 
-    Raises ConflictError while its research or the saving of its pages still runs: one piece of
-    work at a time, even when the admin clicks twice.
+    Raises ConflictError while its research, or the saving or reading of its pages, still runs:
+    one piece of work at a time, even when the admin clicks twice.
     """
-    is_idle = pipelines.c.status.not_in([RESEARCHING, SAVING_PAGES])
+    is_idle = pipelines.c.status.not_in(RUNNING_STATUSES)
     values = {
         **new_pipeline.model_dump(),
         "status": RESEARCHING,
         "error_code": None,
         "research": None,
     }
-    message = f"pipeline {pipeline_id}: its research or the saving of its pages is still running"
+    message = f"pipeline {pipeline_id}: its research or its pages' reading still runs"
     return await _update_pipeline_if(pipeline_id, is_idle, values, message)
 
 
@@ -120,9 +122,15 @@ async def mark_saving_pages(pipeline_id: str) -> Pipeline:
     return await _update_pipeline_if(pipeline_id, is_waiting_for_review, values, message)
 
 
-async def save_saved_pages(pipeline_id: str, research: Research) -> None:
-    """Save the research with every page's copy saved, and mark the pipeline's pages saved."""
-    values = {"status": PAGES_SAVED, "research": research.model_dump(mode="json")}
+async def mark_extracting(pipeline_id: str, research: Research) -> None:
+    """Save the research with every page's copy saved, and mark its requirements being listed."""
+    values = {"status": EXTRACTING, "research": research.model_dump(mode="json")}
+    await _update_pipeline(pipeline_id, values)
+
+
+async def save_requirements(pipeline_id: str, research: Research) -> None:
+    """Save the research with each area's requirements, and mark them ready for the admin."""
+    values = {"status": REQUIREMENTS_READY, "research": research.model_dump(mode="json")}
     await _update_pipeline(pipeline_id, values)
 
 
@@ -132,8 +140,11 @@ async def return_blocked_pages(pipeline_id: str, research: Research) -> None:
     await _update_pipeline(pipeline_id, values)
 
 
-async def save_pages_failure(pipeline_id: str, error_code: ErrorCode) -> None:
-    """Hand the sources back for the admin's review, as they were, with why saving didn't finish."""
+async def return_pages_failure(pipeline_id: str, error_code: ErrorCode) -> None:
+    """Hand the sources back for the admin's review, with why their pages' reading didn't finish.
+
+    Pages already saved keep their copies, so confirming again only does what is left.
+    """
     await _update_pipeline(pipeline_id, {"status": SOURCES_READY, "error_code": error_code})
 
 
@@ -151,8 +162,8 @@ async def save_research_failure(pipeline_id: str, error_code: ErrorCode) -> None
 async def stop_unfinished_work() -> None:
     """Mark work a restart cut short as interrupted, so no admin waits on it forever.
 
-    Research fails. Saving pages hands the sources back for review, with the admin's edits kept,
-    so the admin confirms them again.
+    Research fails. Saving pages or listing their requirements hands the sources back for review,
+    with the admin's edits kept, so the admin confirms them again.
     """
     stop_research = (
         update(pipelines)
@@ -161,7 +172,7 @@ async def stop_unfinished_work() -> None:
     )
     stop_saving = (
         update(pipelines)
-        .where(pipelines.c.status == SAVING_PAGES)
+        .where(pipelines.c.status.in_([SAVING_PAGES, EXTRACTING]))
         .values(status=SOURCES_READY, error_code=ErrorCode.INTERRUPTED)
     )
 

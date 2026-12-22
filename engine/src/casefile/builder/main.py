@@ -5,7 +5,8 @@ once whether the request is accepted, and a rejected request is never saved. Res
 minute or two, so it runs after the request is saved, in the background, and saves where it stands
 on the pipeline. The admin then reviews what research found: plain rules apply their edits. Once
 they confirm, step 3 saves a copy of each page, in the background too. A page it can't save goes
-back to the admin, who removes it or swaps in another link, and confirms again.
+back to the admin, who removes it or swaps in another link, and confirms again. Once every page is
+saved, step 4 lists what each area's pages require, still in the background.
 """
 
 from collections.abc import Awaitable, Callable
@@ -13,23 +14,25 @@ from typing import Protocol
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.api.routes.builder.update_sources.models import UpdateSourcesRequest
+from casefile.builder.extract_requirements.main import extract_requirements
 from casefile.builder.receive.main import receive_request
 from casefile.builder.research.main import research_sources
 from casefile.builder.review.main import apply_review, ensure_ready_to_confirm
 from casefile.builder.save_pages.main import save_pages
 from casefile.errors import AIError, ConflictError, ErrorCode, SearchError
-from casefile.pipeline import NewPipeline, Pipeline, Research
+from casefile.pipeline import RUNNING_STATUSES, NewPipeline, Pipeline, Research
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
+    mark_extracting,
     mark_saving_pages,
     restart_research,
     return_blocked_pages,
-    save_pages_failure,
+    return_pages_failure,
+    save_requirements,
     save_research,
     save_research_failure,
     save_reviewed_research,
-    save_saved_pages,
 )
 
 
@@ -122,30 +125,51 @@ async def confirm_sources(pipeline_id: str, background_tasks: TaskRunner) -> Pip
     ensure_ready_to_confirm(research)
     saving = await mark_saving_pages(pipeline_id)
 
-    # 3. Save pages, in the background: reading every page takes a few seconds.
+    # 3. Save pages, then 4. Extract requirements, in the background: reading every page takes a
+    # few seconds, and listing a long page's requirements a minute or more.
     background_tasks.add_task(save_pipeline_pages, pipeline_id, research)
     return saving
 
 
 async def save_pipeline_pages(pipeline_id: str, research: Research) -> None:
-    """Save a copy of each page, then mark the pages saved, or hand them back to the admin."""
+    """Save a copy of each page, then list its requirements, or hand the pages back to the admin."""
     try:
         saved = await save_pages(pipeline_id, research)
     except SearchError:
-        await save_pages_failure(pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
+        await return_pages_failure(pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
         return
     except Exception:
         # As in research_pipeline: hand the sources back, so the admin isn't left waiting, then
         # raise again so the server logs the bug.
-        await save_pages_failure(pipeline_id, ErrorCode.ENGINE_ERROR)
+        await return_pages_failure(pipeline_id, ErrorCode.ENGINE_ERROR)
         raise
 
     if is_every_page_saved(saved):
-        await save_saved_pages(pipeline_id, saved)
+        await mark_extracting(pipeline_id, saved)
+        await extract_pipeline_requirements(pipeline_id, saved)
         return
 
     # A page couldn't be saved: the admin removes it or swaps in another link, then confirms again.
     await return_blocked_pages(pipeline_id, saved)
+
+
+async def extract_pipeline_requirements(pipeline_id: str, research: Research) -> None:
+    """List what each area's saved pages require, then save them, or hand the pages back.
+
+    On a failure the pages stay saved, so when the admin confirms again only this step runs.
+    """
+    # 4. Extract requirements: one model call per saved page, all at once.
+    try:
+        extracted = await extract_requirements(pipeline_id, research)
+    except AIError:
+        await return_pages_failure(pipeline_id, ErrorCode.AI_UNAVAILABLE)
+        return
+    except Exception:
+        # As in research_pipeline: hand the sources back, then raise again so the bug is logged.
+        await return_pages_failure(pipeline_id, ErrorCode.ENGINE_ERROR)
+        raise
+
+    await save_requirements(pipeline_id, extracted)
 
 
 def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
@@ -159,10 +183,10 @@ def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
 
 
 def ensure_nothing_running(pipeline: Pipeline) -> None:
-    """Raise ConflictError while the pipeline's research or page saving runs: one at a time."""
-    is_running = pipeline.status in ("researching", "saving_pages")
+    """Raise ConflictError while the pipeline's research, page saving or extraction runs."""
+    is_running = pipeline.status in RUNNING_STATUSES
     if is_running:
-        message = f"pipeline {pipeline.pipeline_id}: its research or page saving is still running"
+        message = f"pipeline {pipeline.pipeline_id}: its research or its pages' reading still runs"
         raise ConflictError(message)
 
 

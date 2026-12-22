@@ -35,6 +35,7 @@ from casefile.builder.research.schema import (
 from casefile.config import settings
 from casefile.errors import AIError, SearchError
 from casefile.pipeline import Research, ResearchArea, Source
+from casefile.quote import is_quoted
 from casefile.tracing import log
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -43,10 +44,6 @@ PICK_PROMPT = load_prompt("research.pick", PROMPTS / "pick.md")
 
 # A domain on its own, such as sama.gov.sa: no scheme, no path. The search takes only these.
 BARE_DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
-
-# Anything that isn't a letter, a digit or a space: quote marks, dashes and markdown. A quote is
-# compared word by word, because the search's text and the model write these differently.
-NOT_A_WORD = re.compile(r"[^\w\s]")
 
 
 async def research_sources(request: PipelineRequest) -> Research:
@@ -239,29 +236,6 @@ def keep_found_picks(
             kept.append(pick)
 
     return kept
-
-
-def is_quoted(quote: str, content: str) -> bool:
-    """Whether the quote has enough words to prove something, and those words are in the content.
-
-    Case, spacing and punctuation don't count, so a model that writes a curly quote mark as a
-    straight one, or drops a page's markdown, still quotes the page.
-    """
-    quote_words = words_of(quote)
-    has_enough_words = len(quote_words) >= settings.quote_min_words
-
-    # Spaces around both, so the quote matches whole words only: "ank must" is not in "bank must".
-    padded_quote = f" {' '.join(quote_words)} "
-    padded_content = f" {' '.join(words_of(content))} "
-    is_in_content = padded_quote in padded_content
-
-    return has_enough_words and is_in_content
-
-
-def words_of(text: str) -> list[str]:
-    """The text's words, in lower case, without punctuation."""
-    plain = NOT_A_WORD.sub(" ", text)
-    return plain.lower().split()
 
 
 def find_empty_areas(plan: SearchPlan, picks: list[SourcePick]) -> list[PlannedArea]:

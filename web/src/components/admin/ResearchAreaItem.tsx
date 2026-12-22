@@ -3,11 +3,14 @@ import { ArrowUpRight } from "lucide-react";
 import type { ResearchArea } from "@/api/builder";
 import { Callout } from "@/components/admin/Callout";
 import { PageStatus } from "@/components/admin/PageStatus";
+import { RequirementList } from "@/components/admin/RequirementList";
 import { Badge } from "@/components/ui/badge";
 import { formatAreaName, formatHost } from "@/lib/formatResearch";
 
 type ResearchAreaItemProps = {
   area: ResearchArea;
+  /** Whether step 5 has listed the area's requirements, so they're shown under its pages. */
+  showsRequirements: boolean;
 };
 
 /**
@@ -17,8 +20,9 @@ type ResearchAreaItemProps = {
  * the admin added says so, with no quote or reason: nothing has read it yet. Once step 4 has
  * read a page, it says whether its copy was saved, and if not, why.
  * An area research found no page for says so, so the admin sees the gap, not an empty list.
+ * Once step 5 has read the pages, the area lists what they require.
  */
-export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
+export function ResearchAreaItem({ area, showsRequirements }: ResearchAreaItemProps) {
   const name = formatAreaName(area.area);
   const hasPages = area.sources.length > 0;
 
@@ -75,6 +79,10 @@ export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
           </li>
         ))}
       </ul>
+
+      {showsRequirements && (
+        <RequirementList areaName={name} requirements={area.requirements ?? []} />
+      )}
     </li>
   );
 }

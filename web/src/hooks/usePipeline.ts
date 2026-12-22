@@ -17,7 +17,7 @@ export function usePipeline(pipelineId: string | null) {
 }
 
 /**
- * Keep asking while the engine works on the pipeline: researching, or saving its pages. A pipeline
+ * Keep asking while the engine works on the pipeline: researching, or reading its pages. A pipeline
  * that couldn't be read at all, such as one that doesn't exist, waits for the admin's Retry.
  */
 export function pollIntervalFor(
@@ -26,8 +26,8 @@ export function pollIntervalFor(
 ): number | false {
   const isWaitingForFirstAnswer = pipeline === undefined && error === null;
   const isResearching = pipeline?.status === "researching";
-  const isSavingPages = pipeline?.status === "saving_pages";
-  const shouldPoll = isWaitingForFirstAnswer || isResearching || isSavingPages;
+  const isReadingPages = pipeline?.status === "saving_pages" || pipeline?.status === "extracting";
+  const shouldPoll = isWaitingForFirstAnswer || isResearching || isReadingPages;
 
   return shouldPoll ? POLL_INTERVAL_MS : false;
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Research } from "@/api/builder";
 import { ResearchFindings } from "@/components/admin/ResearchFindings";
-import { SPECIMEN_RESEARCH } from "@/test/handlers";
+import { EXTRACTED_PIPELINE, SPECIMEN_REQUIREMENT, SPECIMEN_RESEARCH } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 
 const PAGE = {
@@ -30,13 +30,13 @@ function researchWith(changes: Partial<Research["intent"]>, extraArea = false): 
 
 describe("ResearchFindings", () => {
   it("shows what the admin asked for, in research's own words", () => {
-    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+    renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
 
     expect(screen.getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
   });
 
   it("names each KYC area in plain words, with why the request needs it", () => {
-    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+    renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
 
     expect(screen.getByRole("heading", { name: "Source of funds" })).toBeInTheDocument();
     expect(
@@ -45,7 +45,7 @@ describe("ResearchFindings", () => {
   });
 
   it("links each official page, opening in a new tab, with the site it is on", () => {
-    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+    renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
 
     const pages = screen.getByRole("list", { name: "Official pages for Source of funds" });
     const link = within(pages).getByRole("link", { name: /Source of funds \| SAMA Rulebook/ });
@@ -58,7 +58,7 @@ describe("ResearchFindings", () => {
   });
 
   it("quotes each page's own words, as the evidence it fits its area", () => {
-    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+    renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
 
     const pages = screen.getByRole("list", { name: "Official pages for Source of funds" });
     const quote = within(pages).getByText(
@@ -78,7 +78,7 @@ describe("ResearchFindings", () => {
     };
     const research = { intent: SPECIMEN_RESEARCH.intent, areas: [identity] };
 
-    renderWithProviders(<ResearchFindings research={research} />);
+    renderWithProviders(<ResearchFindings research={research} showsRequirements={false} />);
 
     const pages = screen.getByRole("list", { name: "Official pages for Identity" });
     expect(within(pages).getByText(PAGE.reason)).toBeInTheDocument();
@@ -86,18 +86,25 @@ describe("ResearchFindings", () => {
   });
 
   it("counts the areas and the pages", () => {
-    renderWithProviders(<ResearchFindings research={researchWith({}, true)} />);
+    renderWithProviders(
+      <ResearchFindings research={researchWith({}, true)} showsRequirements={false} />,
+    );
 
     expect(screen.getByText("2 KYC areas · 2 official pages")).toBeInTheDocument();
   });
 
   it("lists the documents the admin named, only when there are some", () => {
-    const { unmount } = renderWithProviders(<ResearchFindings research={researchWith({})} />);
+    const { unmount } = renderWithProviders(
+      <ResearchFindings research={researchWith({})} showsRequirements={false} />,
+    );
     expect(screen.queryByText("Documents you named")).not.toBeInTheDocument();
     unmount();
 
     renderWithProviders(
-      <ResearchFindings research={researchWith({ documents: ["passport", "utility bill"] })} />,
+      <ResearchFindings
+        research={researchWith({ documents: ["passport", "utility bill"] })}
+        showsRequirements={false}
+      />,
     );
 
     expect(screen.getByText("passport, utility bill")).toBeInTheDocument();
@@ -111,7 +118,7 @@ describe("ResearchFindings", () => {
     };
     const research = { ...SPECIMEN_RESEARCH, areas: [...SPECIMEN_RESEARCH.areas, sanctions] };
 
-    renderWithProviders(<ResearchFindings research={research} />);
+    renderWithProviders(<ResearchFindings research={research} showsRequirements={false} />);
 
     expect(screen.getByRole("heading", { name: "Sanctions screening" })).toBeInTheDocument();
     expect(screen.getByText("No official page found")).toBeInTheDocument();
@@ -132,7 +139,7 @@ describe("ResearchFindings", () => {
     const address = { area: "address", reason: "Where investors live.", sources: [added] };
     const research = { intent: SPECIMEN_RESEARCH.intent, areas: [address] };
 
-    renderWithProviders(<ResearchFindings research={research} />);
+    renderWithProviders(<ResearchFindings research={research} showsRequirements={false} />);
 
     const pages = screen.getByRole("list", { name: "Official pages for Address" });
     expect(within(pages).getByText("Added by you")).toBeInTheDocument();
@@ -150,10 +157,28 @@ describe("ResearchFindings", () => {
     const research = researchWith({});
     const area = { area: "identity", reason: "Who they are.", sources: [saved, blocked] };
 
-    renderWithProviders(<ResearchFindings research={{ ...research, areas: [area] }} />);
+    renderWithProviders(
+      <ResearchFindings research={{ ...research, areas: [area] }} showsRequirements={false} />,
+    );
 
     expect(screen.getByText("Saved")).toBeInTheDocument();
     expect(screen.getByText("Couldn't save")).toBeInTheDocument();
     expect(screen.getByText(/couldn't be opened/)).toBeInTheDocument();
+  });
+
+  it("shows and counts each area's requirements once step 5 has listed them", () => {
+    const research = EXTRACTED_PIPELINE.research ?? SPECIMEN_RESEARCH;
+    renderWithProviders(<ResearchFindings research={research} showsRequirements />);
+
+    const requirements = screen.getByRole("list", { name: "Requirements for Source of funds" });
+    expect(within(requirements).getByText(SPECIMEN_REQUIREMENT.description)).toBeInTheDocument();
+    expect(screen.getByText(/· 1 requirement$/)).toBeInTheDocument();
+  });
+
+  it("leaves the requirements out before step 5 has listed them", () => {
+    renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
+
+    expect(screen.queryByText("What the pages require")).not.toBeInTheDocument();
+    expect(screen.queryByText("No requirement found")).not.toBeInTheDocument();
   });
 });

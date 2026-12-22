@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     # page met so far, SAMA's Account Opening Rules, has 48,000 words; the cap is about twice that.
     page_min_words: int = 100
     page_max_words: int = 100_000
+    # The most requirements step 4 keeps from one page for one area. A page of rules can list
+    # dozens of small duties; the admin reads every requirement, and each becomes a check to
+    # draft, so the model keeps the ones that matter most for this customer and product.
+    requirements_per_area: int = 8
     # Where the engine keeps files, such as the saved copy of each page. A relative path is inside
     # the folder the engine runs in.
     file_store_path: Path = Path("files")

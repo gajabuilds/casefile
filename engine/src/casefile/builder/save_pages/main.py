@@ -7,12 +7,12 @@ page in full. A page that fails either, or that the reader couldn't open, is blo
 
 import asyncio
 from collections.abc import Awaitable
-from hashlib import sha256
 
 from casefile.ai.tools.web import page_reader
 from casefile.config import settings
 from casefile.pipeline import PageProblem, Research, ResearchArea, Source, SourceStatus
 from casefile.store import file_store
+from casefile.store.file_store import page_copy_path
 from casefile.tracing import log
 
 
@@ -85,15 +85,6 @@ def find_problem(text: str | None) -> PageProblem | None:
         return "too_long"
 
     return None
-
-
-def page_copy_path(pipeline_id: str, url: str) -> str:
-    """Where a page's copy is saved: in the pipeline's folder, named by its link's hash.
-
-    The hash makes a safe file name from any link, and the same link always gets the same file.
-    """
-    link_hash = sha256(url.encode()).hexdigest()
-    return f"pages/{pipeline_id}/{link_hash}.txt"
 
 
 def with_page_results(research: Research, problems: dict[str, PageProblem | None]) -> Research:

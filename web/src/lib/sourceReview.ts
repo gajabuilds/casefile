@@ -118,6 +118,12 @@ export function areasWithoutPage(areas: ListedArea[]): string[] {
   return emptyAreas.map((area) => area.area);
 }
 
+/** Whether every page of every area has its saved copy, so nothing is left for step 4 to read. */
+export function isEveryPageSaved(areas: SavedArea[]): boolean {
+  const pages = areas.flatMap((area) => area.sources);
+  return pages.every((page) => page.status === "saved");
+}
+
 /** Whether step 4 couldn't save a page, so the admin must remove or replace it. */
 export function hasBlockedPage(areas: SavedArea[]): boolean {
   for (const area of areas) {

@@ -4,8 +4,14 @@ import { SetupDone } from "@/components/admin/SetupDone";
 import { SetupFailed } from "@/components/admin/SetupFailed";
 import { SetupHeader } from "@/components/admin/SetupHeader";
 import { SetupSteps } from "@/components/admin/SetupSteps";
-import { errorMessageFor } from "@/lib/errorMessages";
+import {
+  type ErrorMessage,
+  errorMessageFor,
+  extractErrorMessage,
+  saveErrorMessage,
+} from "@/lib/errorMessages";
 import { type SetupFailure, type SetupPhase, setupSteps } from "@/lib/setupSteps";
+import { runningNoteFor } from "@/lib/setupText";
 import type { SourceReview } from "@/lib/sourceReview";
 
 type SetupProgressProps = {
@@ -25,6 +31,9 @@ type SetupProgressProps = {
 };
 
 type OutcomeProps = Omit<SetupProgressProps, "elapsedSeconds" | "traceId">;
+
+// The phases that show the pipeline's sources, with the admin's review where there is one.
+const SOURCE_PHASES: SetupPhase[] = ["done", "save_failed", "extracted", "extract_failed"];
 
 /** The setup path while the engine works, and how it ended: the new id, or why it stopped. */
 export function SetupProgress(props: SetupProgressProps) {
@@ -53,34 +62,13 @@ export function SetupProgress(props: SetupProgressProps) {
 function Outcome(props: OutcomeProps) {
   const { phase, pipelineId, failure, onRetry, onEditRequest, onSetUpAnother, onBackToPipelines } =
     props;
-  const isChecking = phase === "ready" || phase === "checking";
-  const hasSources = phase === "done" || phase === "saved" || phase === "save_failed";
+  const runningNote = runningNoteFor(phase);
+  const hasSources = SOURCE_PHASES.includes(phase);
 
-  if (isChecking) {
+  if (runningNote !== null) {
     return (
-      <Callout tone="info" title="Research starts once the request is accepted">
-        <p>A request that isn&apos;t about KYC is turned down here, and nothing is saved.</p>
-      </Callout>
-    );
-  }
-
-  if (phase === "researching") {
-    return (
-      <Callout tone="info" title="Research runs in the background">
-        <p>
-          The request is saved. This page asks the engine every few seconds how research is going.
-        </p>
-      </Callout>
-    );
-  }
-
-  if (phase === "saving") {
-    return (
-      <Callout tone="info" title="Saving runs in the background">
-        <p>
-          Casefile reads each page you confirmed and keeps a copy. This page asks the engine every
-          few seconds how it&apos;s going.
-        </p>
+      <Callout tone="info" title={runningNote.title}>
+        <p>{runningNote.text}</p>
       </Callout>
     );
   }
@@ -89,8 +77,8 @@ function Outcome(props: OutcomeProps) {
     return (
       <SetupDone
         pipelineId={pipelineId}
-        isSaved={phase === "saved"}
-        saveFailure={phase === "save_failed" ? failure : null}
+        isExtracted={phase === "extracted"}
+        handBack={handBackMessage(phase, failure)}
         review={props.review}
         emptyAreas={props.emptyAreas}
         onSetUpAnother={onSetUpAnother}
@@ -112,4 +100,21 @@ function Outcome(props: OutcomeProps) {
       onEditRequest={onEditRequest}
     />
   );
+}
+
+/** Why reading the pages handed the sources back to the admin; null when it didn't. */
+function handBackMessage(phase: SetupPhase, failure: SetupFailure | null): ErrorMessage | null {
+  if (failure === null) {
+    return null;
+  }
+
+  if (phase === "save_failed") {
+    return saveErrorMessage(failure.code);
+  }
+
+  if (phase === "extract_failed") {
+    return extractErrorMessage(failure.code);
+  }
+
+  return null;
 }

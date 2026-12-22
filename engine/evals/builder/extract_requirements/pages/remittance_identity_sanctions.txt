@@ -1,0 +1,19 @@
+SPECIMEN – SYNTHETIC TEST DATA. Not a real regulation.
+
+Specimen Rules for Money Transfer Providers
+
+Section 1. Customer identification
+1.1 A provider shall identify every sender before carrying out a transfer, using a valid national identity card or passport.
+1.2 For a transfer above 3,500 in local currency, a provider shall also record the purpose of the transfer and the sender's occupation.
+1.3 A provider shall record the full name and country of the person receiving the transfer.
+
+Section 2. Sanctions
+2.1 A provider shall screen the sender and the receiver against the national and United Nations sanctions lists before each transfer.
+2.2 A provider shall not carry out a transfer for a person whose name matches a sanctions list until the match is cleared.
+
+Section 3. Reporting
+3.1 A provider shall report suspicious transfers to the Financial Intelligence Unit within thirty days.
+
+Section 4. Systems and records
+4.1 A provider shall test its transfer systems for outages twice a year.
+4.2 A provider shall keep transfer records for five years.

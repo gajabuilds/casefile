@@ -3,16 +3,26 @@ import { ResearchAreaItem } from "@/components/admin/ResearchAreaItem";
 
 type ResearchFindingsProps = {
   research: Research;
+  /** Whether step 5 has listed each area's requirements, so they're shown and counted. */
+  showsRequirements: boolean;
 };
 
-/** What research found, for the admin to read: the request in a sentence, its areas and pages. */
-export function ResearchFindings({ research }: ResearchFindingsProps) {
+/**
+ * What research found, for the admin to read: the request in a sentence, its areas and pages,
+ * and once step 5 has read the pages, what each area's pages require.
+ */
+export function ResearchFindings({ research, showsRequirements }: ResearchFindingsProps) {
   const { intent, areas } = research;
   const pageCount = areas.reduce((count, area) => count + area.sources.length, 0);
+  const requirementCount = areas.reduce(
+    (count, area) => count + (area.requirements ?? []).length,
+    0,
+  );
   const emptyAreaCount = areas.filter((area) => area.sources.length === 0).length;
   const pageCounts = `${plural(areas.length, "KYC area")} · ${plural(pageCount, "official page")}`;
   const emptyAreaNote = emptyAreaCount > 0 ? ` · ${emptyAreaCount} with no page` : "";
-  const counts = `${pageCounts}${emptyAreaNote}`;
+  const requirementNote = showsRequirements ? ` · ${plural(requirementCount, "requirement")}` : "";
+  const counts = `${pageCounts}${emptyAreaNote}${requirementNote}`;
   const hasDocuments = intent.documents.length > 0;
 
   return (
@@ -43,7 +53,7 @@ export function ResearchFindings({ research }: ResearchFindingsProps) {
 
       <ol aria-label="KYC areas" className="flex flex-col gap-4">
         {areas.map((area) => (
-          <ResearchAreaItem key={area.area} area={area} />
+          <ResearchAreaItem key={area.area} area={area} showsRequirements={showsRequirements} />
         ))}
       </ol>
     </section>

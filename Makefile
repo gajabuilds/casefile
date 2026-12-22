@@ -42,6 +42,7 @@ check: ## Run every check: lint, format, types and tests
 eval: ## Run the AI evals on the real model; costs a few cents
 	$(COMPOSE) exec engine python -m evals.builder.receive.run
 	$(COMPOSE) exec engine python -m evals.builder.research.run
+	$(COMPOSE) exec engine python -m evals.builder.extract_requirements.run
 
 reset: ## Delete the database and its data, then start everything fresh
 	$(COMPOSE) down --volumes

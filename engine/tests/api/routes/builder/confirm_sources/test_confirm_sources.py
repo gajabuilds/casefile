@@ -13,7 +13,13 @@ from casefile.store.repository.pipeline import (
     mark_saving_pages,
     save_research,
 )
-from tests.factories import make_page_text, make_research, make_research_with_an_empty_area
+from tests.factories import (
+    make_found_requirements,
+    make_research,
+    make_research_with_an_empty_area,
+    make_rule_page_text,
+)
+from tests.fakes.model_client import FakeModelClient
 from tests.fakes.page_reader import FakePageReader
 
 pytestmark = pytest.mark.usefixtures("test_database")
@@ -42,15 +48,18 @@ async def test_returns_202_with_the_pages_saving() -> None:
     assert response.json()["status"] == "saving_pages"
 
 
-async def test_saves_every_page_in_the_background(fake_reader: FakePageReader) -> None:
+async def test_saves_every_page_and_lists_its_requirements_in_the_background(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
+) -> None:
     research = make_research()
-    fake_reader.texts[research.areas[0].sources[0].url] = make_page_text()
+    fake_reader.texts[research.areas[0].sources[0].url] = make_rule_page_text()
+    fake_model.answers.append(make_found_requirements())
     ready = await make_ready_pipeline(research)
 
     await post_sources(ready.pipeline_id)
 
-    saved = await get_pipeline(ready.pipeline_id)
-    assert saved.status == "pages_saved"
+    extracted = await get_pipeline(ready.pipeline_id)
+    assert extracted.status == "requirements_ready"
 
 
 async def test_returns_422_with_the_rule_while_an_area_has_no_page() -> None:

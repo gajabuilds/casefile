@@ -2,7 +2,13 @@
 
 import { delay, http, HttpResponse, type JsonBodyType } from "msw";
 
-import type { FetchPipelineResponse, PipelineItem, Research, Source } from "@/api/builder";
+import type {
+  FetchPipelineResponse,
+  PipelineItem,
+  Requirement,
+  Research,
+  Source,
+} from "@/api/builder";
 
 export const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 export const PIPELINE_ID = "pip_01JFSYNTHETICSPECIMEN0000";
@@ -91,10 +97,24 @@ const ACCEPTED = { pipelineId: PIPELINE_ID, status: "researching" };
 const RESEARCHING = { ...SPECIMEN_PIPELINE, status: "researching", research: null };
 const SAVING = { ...SPECIMEN_PIPELINE, status: "saving_pages" };
 
-/** The test pipeline once step 4 saved a copy of its page. */
-export const SAVED_PIPELINE: FetchPipelineResponse = {
+/** What step 5 lists for the specimen page: one source of funds requirement, quoting it. */
+export const SPECIMEN_REQUIREMENT: Requirement = {
+  description: "Establish where each investor's money comes from before opening the account.",
+  quote: "Banks shall establish the source of funds of each investor.",
+  url: "https://rulebook.sama.gov.sa/en/specimen-source-of-funds",
+};
+
+/** The test pipeline once step 4 saved its page and step 5 listed what it requires. */
+export const EXTRACTED_PIPELINE: FetchPipelineResponse = {
   ...SPECIMEN_PIPELINE,
-  status: "pages_saved",
+  status: "requirements_ready",
+  research: withRequirement(researchWithPage("saved", null)),
+};
+
+/** The test pipeline handed back for review: its page is saved, but listing stopped. */
+export const EXTRACT_FAILED_PIPELINE: FetchPipelineResponse = {
+  ...SPECIMEN_PIPELINE,
+  errorCode: "ai_unavailable",
   research: researchWithPage("saved", null),
 };
 
@@ -115,6 +135,13 @@ function researchWithPage(
   }));
 
   return { ...SPECIMEN_RESEARCH, areas };
+}
+
+/** The research, with SPECIMEN_REQUIREMENT for its area. */
+function withRequirement(research: Research): Research {
+  const areas = research.areas.map((area) => ({ ...area, requirements: [SPECIMEN_REQUIREMENT] }));
+
+  return { ...research, areas };
 }
 
 /**
@@ -314,14 +341,14 @@ export function confirmAnswers(status: number, body: JsonBodyType) {
 
 /**
  * The pipeline's sources wait for review until the app confirms them. The confirm route answers
- * saving_pages, and from then on the pipeline is `saved`: its pages saved, or handed back.
+ * saving_pages, and from then on the pipeline is `read`: its requirements listed, or handed back.
  */
-export function pagesSavedOnceConfirmed(saved: FetchPipelineResponse = SAVED_PIPELINE) {
+export function pagesReadOnceConfirmed(read: FetchPipelineResponse = EXTRACTED_PIPELINE) {
   let isConfirmed = false;
 
   return [
     http.get(PIPELINE_PATH, () => {
-      return HttpResponse.json(isConfirmed ? saved : SPECIMEN_PIPELINE, { headers: TRACE_HEADERS });
+      return HttpResponse.json(isConfirmed ? read : SPECIMEN_PIPELINE, { headers: TRACE_HEADERS });
     }),
     http.post(SOURCES_PATH, () => {
       isConfirmed = true;

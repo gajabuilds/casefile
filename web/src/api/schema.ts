@@ -99,7 +99,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a pipeline's sources
-         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes pages_saved. Otherwise the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when the saving itself didn't finish. Pages already saved aren't read again.
+         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes extracting, and each area's requirements are listed from its saved pages, each with the page's own words as its quote; then it becomes requirements_ready. Otherwise the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when saving or listing didn't finish. Pages already saved aren't read again.
          */
         post: operations["confirm_sources_api_v1_pipelines__pipeline_id__sources_post"];
         delete?: never;
@@ -140,7 +140,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
         };
@@ -174,7 +174,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
         };
@@ -262,8 +262,23 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
+        };
+        /**
+         * Requirement
+         * @description One thing an area's rules require, in plain words, with the words of the page that say so.
+         *
+         *     Its quote is the model's, but code kept it only because those words are on the saved copy of
+         *     the page at url.
+         */
+        Requirement: {
+            /** Description */
+            description: string;
+            /** Quote */
+            quote: string;
+            /** Url */
+            url: string;
         };
         /**
          * Research
@@ -276,7 +291,7 @@ export interface components {
         };
         /**
          * ResearchArea
-         * @description A KYC area the request needs, why it needs it, and the official pages found for it.
+         * @description A KYC area the request needs, why, its official pages, and what those pages require.
          */
         ResearchArea: {
             /** Area */
@@ -285,6 +300,8 @@ export interface components {
             reason: string;
             /** Sources */
             sources: components["schemas"]["Source"][];
+            /** Requirements */
+            requirements?: components["schemas"]["Requirement"][];
         };
         /**
          * ReviewedArea
@@ -326,7 +343,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
         };
         /**
          * Source
@@ -392,7 +409,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
         };
         /**
          * UpdateSourcesRequest

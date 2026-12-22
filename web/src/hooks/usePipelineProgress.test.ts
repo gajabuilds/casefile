@@ -11,6 +11,7 @@ import {
 } from "@/hooks/usePipelineProgress";
 import {
   BLOCKED_PIPELINE,
+  EXTRACT_FAILED_PIPELINE,
   PIPELINE_ID,
   pipelineAnswers,
   pipelineFailed,
@@ -43,9 +44,17 @@ describe("pipelinePhaseOf", () => {
     expect(pipelinePhaseOf(pipelineWith("sources_ready"))).toBe("done");
   });
 
-  it("follows the saving of the pages, until every page is saved", () => {
+  it("follows the saving of the pages, then the listing of their requirements", () => {
     expect(pipelinePhaseOf(pipelineWith("saving_pages"))).toBe("saving");
-    expect(pipelinePhaseOf(pipelineWith("pages_saved"))).toBe("saved");
+    expect(pipelinePhaseOf(pipelineWith("extracting"))).toBe("extracting");
+    expect(pipelinePhaseOf(pipelineWith("requirements_ready"))).toBe("extracted");
+  });
+
+  it("fails the listing, with the engine's code, when the sources come back with every page saved", () => {
+    const state = { pipeline: EXTRACT_FAILED_PIPELINE, pipelineError: null };
+
+    expect(pipelinePhaseOf(state)).toBe("extract_failed");
+    expect(pipelineFailureOf(state)).toEqual({ code: "ai_unavailable", reason: null });
   });
 
   it("fails the saving when the sources come back with a page that couldn't be saved", () => {
