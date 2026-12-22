@@ -17,9 +17,12 @@ class PlannedArea(BaseModel):
 
 
 class SearchPlan(BaseModel):
-    """The model's first answer: what the admin wants, and what to search for each area."""
+    """The model's first answer: what the admin wants, where to search, and what for each area."""
 
     intent: Intent
+    official_sites: list[str] = Field(
+        description="The domains of the country's official sources, such as sama.gov.sa."
+    )
     areas: list[PlannedArea]
 
 
@@ -30,6 +33,9 @@ class SourcePick(BaseModel):
     url: str = Field(description="The page's url, copied exactly from the search results.")
     reason: str = Field(
         description="One sentence the admin reads: what the page is, and why it is official."
+    )
+    quote: str = Field(
+        description="Words copied exactly from the page's content, showing it covers the area."
     )
 
 

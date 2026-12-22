@@ -28,6 +28,7 @@ export const SPECIMEN_RESEARCH = {
           url: "https://rulebook.sama.gov.sa/en/specimen-source-of-funds",
           title: "Source of funds | SAMA Rulebook (specimen)",
           reason: "SAMA's official rule on source of funds checks.",
+          quote: "Banks shall establish the source of funds of each investor.",
         },
       ],
     },

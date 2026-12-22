@@ -9,12 +9,13 @@ import asyncio
 from pathlib import Path
 
 from casefile.ai import client
+from casefile.ai.client import load_prompt
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.receive.schema import ScopeVerdict
 from casefile.config import settings
 from casefile.errors import AIError, RequestRejectedError
 
-INSTRUCTIONS = (Path(__file__).parent / "prompt.md").read_text()
+PROMPT = load_prompt("receive", Path(__file__).parent / "prompt.md")
 
 
 async def receive_request(request: PipelineRequest) -> None:
@@ -30,7 +31,7 @@ async def receive_request(request: PipelineRequest) -> None:
         async with asyncio.timeout(settings.receive_timeout_seconds):
             verdict = await client.model_client.ask(
                 model=settings.model_small,
-                instructions=INSTRUCTIONS,
+                prompt=PROMPT,
                 content=content,
                 output_type=ScopeVerdict,
                 effort="low",

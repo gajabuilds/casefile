@@ -27,11 +27,16 @@ class Intent(BaseModel):
 
 
 class Source(BaseModel):
-    """An official page for one area. Its url and title come from the search, never the model."""
+    """An official page for one area. Its url and title come from the search, never the model.
+
+    Its quote is the model's, but code kept it only because those words are in the page's text.
+    """
 
     url: str
     title: str
     reason: str
+    # None only on pages saved before research quoted them, so those pipelines still load.
+    quote: str | None = None
 
 
 class ResearchArea(BaseModel):

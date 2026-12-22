@@ -5,18 +5,29 @@ each call and gives a scripted answer.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import litellm
 import pytest
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import BaseModel
+from structlog.testing import capture_logs
 
-from casefile.ai.client import JSON_MODE_INSTRUCTIONS, LiteLLMClient
+from casefile.ai import client
+from casefile.ai.client import JSON_MODE_INSTRUCTIONS, LiteLLMClient, Prompt, load_prompt
 from casefile.config import settings
 from casefile.errors import AIError
 
 ANTHROPIC_MODEL = "anthropic/claude-haiku-5-5"
 DEEPSEEK_MODEL = "deepseek/deepseek-flash"
+UNPRICED_MODEL = "deepseek/a-model-litellm-has-no-price-for"
 INSTRUCTIONS = "Say whether the request describes a KYC process."
+PROMPT = Prompt(name="receive", version=3, instructions=INSTRUCTIONS)
+
+# The tokens every scripted answer reports using.
+USAGE = litellm.Usage(prompt_tokens=120, completion_tokens=30, total_tokens=150)
 
 # Building a ModelResponse makes Pydantic warn about types inside LiteLLM itself, which mark some
 # fields ReadOnly. The warnings are about LiteLLM's code, not the client's: these tests skip them.
@@ -54,7 +65,7 @@ def answer_with(monkeypatch: pytest.MonkeyPatch, *answers: str | None) -> list[S
         answer = answers[len(calls)]
         calls.append(SentCall(model=model, messages=messages, response_format=response_format))
         message = {"role": "assistant", "content": answer}
-        return litellm.ModelResponse(choices=[{"message": message}])
+        return litellm.ModelResponse(model=model, choices=[{"message": message}], usage=USAGE)
 
     monkeypatch.setattr(litellm, "acompletion", stand_in)
     return calls
@@ -64,7 +75,7 @@ async def ask_for_verdict(model: str) -> Verdict:
     """Ask the client one question, the way a step does."""
     return await LiteLLMClient().ask(
         model=model,
-        instructions=INSTRUCTIONS,
+        prompt=PROMPT,
         content="Onboard investors with identity and address checks.",
         output_type=Verdict,
         effort="low",
@@ -132,3 +143,81 @@ async def test_ask_raises_ai_error_when_every_attempt_gives_no_answer(
         await ask_for_verdict(DEEPSEEK_MODEL)
 
     assert len(calls) == attempts
+
+
+def record_spans(monkeypatch: pytest.MonkeyPatch) -> InMemorySpanExporter:
+    """Send the client's spans to memory, where a test can read them."""
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(client, "tracer", provider.get_tracer("test"))
+    return exporter
+
+
+async def test_ask_traces_each_call_with_its_tokens_cost_and_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer_with(monkeypatch, "  \n", '{"is_kyc": true}')
+    exporter = record_spans(monkeypatch)
+
+    await ask_for_verdict(DEEPSEEK_MODEL)
+
+    spans = exporter.get_finished_spans()
+    attributes = [dict(span.attributes or {}) for span in spans]
+    assert [span.name for span in spans] == [f"chat {DEEPSEEK_MODEL}", f"chat {DEEPSEEK_MODEL}"]
+    assert [fields["casefile.outcome"] for fields in attributes] == ["empty", "answered"]
+    assert [fields["casefile.retry"] for fields in attributes] == [0, 1]
+    assert attributes[1]["casefile.prompt_version"] == "receive v3"
+    assert attributes[1]["gen_ai.request.model"] == DEEPSEEK_MODEL
+    assert attributes[1]["gen_ai.usage.input_tokens"] == USAGE.prompt_tokens
+    assert attributes[1]["gen_ai.usage.output_tokens"] == USAGE.completion_tokens
+    cost_usd = attributes[1]["casefile.cost_usd"]
+    assert isinstance(cost_usd, float)
+    assert cost_usd > 0
+
+
+async def test_ask_logs_each_call_without_the_prompt_or_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer_with(monkeypatch, '{"is_kyc": true}')
+
+    with capture_logs() as logs:
+        await ask_for_verdict(DEEPSEEK_MODEL)
+
+    assert [entry["event"] for entry in logs] == ["ai.call_done"]
+    assert logs[0]["model"] == DEEPSEEK_MODEL
+    assert logs[0]["cost_usd"] > 0
+    assert INSTRUCTIONS not in str(logs)
+    assert "is_kyc" not in str(logs)
+
+
+async def test_ask_records_the_cost_as_unknown_when_litellm_cannot_price_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer_with(monkeypatch, '{"is_kyc": true}')
+    exporter = record_spans(monkeypatch)
+
+    with capture_logs() as logs:
+        verdict = await ask_for_verdict(UNPRICED_MODEL)
+
+    assert verdict == Verdict(is_kyc=True)
+    assert logs[0]["cost_usd"] is None
+    assert "casefile.cost_usd" not in (exporter.get_finished_spans()[0].attributes or {})
+
+
+def test_load_prompt_reads_the_version_from_the_first_line(tmp_path: Path) -> None:
+    prompt_file = tmp_path / "prompt.md"
+    prompt_file.write_text(f"<!-- version: {PROMPT.version} -->\n{INSTRUCTIONS}")
+
+    prompt = load_prompt("receive", prompt_file)
+
+    assert prompt.version == PROMPT.version
+    assert prompt.instructions.endswith(INSTRUCTIONS)
+
+
+def test_load_prompt_fails_when_the_first_line_gives_no_version(tmp_path: Path) -> None:
+    prompt_file = tmp_path / "prompt.md"
+    prompt_file.write_text("Say whether the request is about KYC.")
+
+    with pytest.raises(ValueError, match="version"):
+        load_prompt("receive", prompt_file)

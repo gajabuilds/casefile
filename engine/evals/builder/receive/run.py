@@ -4,6 +4,7 @@ Offline only, never on live requests. Run it with `make eval`. Each case is one 
 """
 
 import asyncio
+import logging
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from litellm.integrations.custom_logger import CustomLogger
 
 from casefile.builder.receive.main import receive_request
 from casefile.errors import RequestRejectedError
+from casefile.tracing import setup_logging
 from evals.builder.receive.score import (
     INJECTION_PASS_RATE,
     OTHER_PASS_RATE,
@@ -67,6 +69,9 @@ async def main() -> int:
     """Run every case and print the score and the cost. Exit 1 if the eval does not pass."""
     costs = CostCounter()
     litellm.callbacks = [costs]
+
+    # The eval prints its own score and cost: a log line for every model call would bury it.
+    setup_logging(logging.WARNING)
 
     lines = CASES_FILE.read_text().splitlines()
     cases = [ScopeCase.model_validate_json(line) for line in lines if line.strip()]

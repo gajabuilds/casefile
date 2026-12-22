@@ -6,6 +6,7 @@ searches and the pick (mid model). The large model then judges that research.
 """
 
 import asyncio
+import logging
 import sys
 import time
 from datetime import datetime
@@ -21,6 +22,7 @@ from casefile.builder.research.main import plan_searches, research_sources
 from casefile.builder.research.schema import SearchPlan
 from casefile.errors import AIError, SearchError
 from casefile.pipeline import Research
+from casefile.tracing import setup_logging
 from evals.builder.research.score import (
     CHECKS,
     PASS_RATE,
@@ -65,10 +67,10 @@ class SearchCounter:
         self.client = client
         self.total = 0
 
-    async def search(self, queries: list[str]) -> list[SearchResult]:
-        """Count the searches, then run them."""
+    async def search(self, queries: list[str], *, sites: list[str]) -> list[SearchResult]:
+        """Count the searches, then run them on the same sites."""
         self.total += len(queries)
-        return await self.client.search(queries)
+        return await self.client.search(queries, sites=sites)
 
 
 async def run_case(case: ResearchCase, limit: asyncio.Semaphore) -> CaseResult:
@@ -152,6 +154,9 @@ async def main() -> int:
     """Run every case and print the score, the cost and the time. Exit 1 if the eval fails."""
     costs = CostCounter()
     litellm.callbacks = [costs]
+
+    # The eval prints its own score and cost: a log line for every model call would bury it.
+    setup_logging(logging.WARNING)
     searches = SearchCounter(web_search.search_client)
     web_search.search_client = searches
 

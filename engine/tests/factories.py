@@ -24,6 +24,23 @@ ADDRESS_PAGE = SearchResult(
     content="Banks must record the customer's national address.",
 )
 
+# An address page only a search of the whole web finds: the official sites don't have it.
+WEB_ADDRESS_PAGE = SearchResult(
+    url="https://www.sama.gov.sa/en/national-address",
+    title="Obtaining the national address | SAMA",
+    content="Every bank must record the customer's national address on opening.",
+)
+
+# The official sites make_search_plan() names.
+OFFICIAL_SITES = ["sama.gov.sa"]
+
+# A quote from each found page, as the model copies it: word for word from the page's content.
+PAGE_QUOTES = {
+    IDENTITY_PAGE.url: "verify the national ID of every customer",
+    ADDRESS_PAGE.url: "must record the customer's national address",
+    WEB_ADDRESS_PAGE.url: "must record the customer's national address",
+}
+
 
 def make_search_plan(*, empty_areas: tuple[str, ...] = ()) -> SearchPlan:
     """A plan with an identity area and an address area, each with one search.
@@ -36,7 +53,7 @@ def make_search_plan(*, empty_areas: tuple[str, ...] = ()) -> SearchPlan:
     for area in empty_areas:
         areas.append(make_planned_area(area, queries=[]))
 
-    return SearchPlan(intent=INTENT, areas=areas)
+    return SearchPlan(intent=INTENT, official_sites=OFFICIAL_SITES, areas=areas)
 
 
 def make_planned_area(area: str, *, queries: list[str]) -> PlannedArea:
@@ -56,14 +73,36 @@ def make_picks() -> SourcePicks:
     return SourcePicks(picks=[identity, address])
 
 
-def make_pick(area: str, *, url: str) -> SourcePick:
-    """One pick, with a reason."""
-    return SourcePick(area=area, url=url, reason=f"SAMA's official rules on {area}.")
+def make_pick(area: str, *, url: str, quote: str | None = None) -> SourcePick:
+    """One pick, with a reason. Its quote is the page's own words, unless the test gives one."""
+    page_quote = PAGE_QUOTES.get(url, "words from a page the searches never found")
+    pick_quote = page_quote if quote is None else quote
+    return SourcePick(
+        area=area,
+        url=url,
+        reason=f"SAMA's official rules on {area}.",
+        quote=pick_quote,
+    )
+
+
+def make_source(area: str, page: SearchResult) -> Source:
+    """The source research returns for make_pick(area, url=page.url)."""
+    return Source(
+        url=page.url,
+        title=page.title,
+        reason=f"SAMA's official rules on {area}.",
+        quote=PAGE_QUOTES[page.url],
+    )
 
 
 def make_research() -> Research:
     """What research returns for make_search_plan(): the identity area, with its page."""
-    page = Source(url=IDENTITY_PAGE.url, title=IDENTITY_PAGE.title, reason="SAMA's rules.")
+    page = Source(
+        url=IDENTITY_PAGE.url,
+        title=IDENTITY_PAGE.title,
+        reason="SAMA's rules.",
+        quote=PAGE_QUOTES[IDENTITY_PAGE.url],
+    )
     area = ResearchArea(
         area="identity", reason="Saudi rules require identity checks.", sources=[page]
     )

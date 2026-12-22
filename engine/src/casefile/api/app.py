@@ -1,5 +1,6 @@
 """Creates the FastAPI app, registers every router and turns on tracing."""
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -15,7 +16,13 @@ from casefile.api.routes.builder.setup_pipeline import route as setup_pipeline
 from casefile.store.database import connection
 from casefile.store.database.connection import engine
 from casefile.store.repository.pipeline import fail_unfinished_research
-from casefile.tracing import current_trace_id, default_exporter, setup_tracing, trace_database
+from casefile.tracing import (
+    current_trace_id,
+    default_exporter,
+    setup_logging,
+    setup_tracing,
+    trace_database,
+)
 
 TRACE_ID_HEADER = "X-Trace-Id"
 
@@ -61,6 +68,7 @@ async def add_trace_id_header(request: Request, call_next: RequestResponseEndpoi
     return response
 
 
+setup_logging(logging.INFO)
 setup_tracing(default_exporter())
 trace_database(engine)
 app = create_app()

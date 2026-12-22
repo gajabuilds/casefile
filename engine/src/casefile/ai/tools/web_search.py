@@ -39,20 +39,27 @@ class SearchAnswer(BaseModel):
 class WebSearchClient(Protocol):
     """Runs web searches and returns the pages they found."""
 
-    async def search(self, queries: list[str]) -> list[SearchResult]:
-        """Run every search at once; return the pages they found, in the order of the searches."""
+    async def search(self, queries: list[str], *, sites: list[str]) -> list[SearchResult]:
+        """Run every search at once, only on these sites, or on the whole web when there are none.
+
+        Returns the pages they found, in the order of the searches.
+        """
         ...
 
 
 class TavilyMcpClient:
     """The WebSearchClient used in the running engine: Tavily's search tool, over MCP."""
 
-    async def search(self, queries: list[str]) -> list[SearchResult]:
-        """Run every search at once; return the pages they found, in the order of the searches."""
+    async def search(self, queries: list[str], *, sites: list[str]) -> list[SearchResult]:
+        """Run every search at once, only on these sites, or on the whole web when there are none.
+
+        Returns the pages they found, in the order of the searches.
+        """
         auth = TavilyKeyAuth(read_api_key())
+        arguments = [search_arguments(query, sites=sites) for query in queries]
 
         async with Client(settings.tavily_mcp_url, auth=auth) as client:
-            calls = [client.call_tool(SEARCH_TOOL, search_arguments(query)) for query in queries]
+            calls = [client.call_tool(SEARCH_TOOL, argument) for argument in arguments]
             tool_results = await asyncio.gather(*calls)
 
         pages: list[SearchResult] = []
@@ -86,13 +93,18 @@ def read_api_key() -> str:
     return settings.tavily_api_key.get_secret_value()
 
 
-def search_arguments(query: str) -> dict[str, object]:
-    """The search tool's arguments for one search."""
-    return {
+def search_arguments(query: str, *, sites: list[str]) -> dict[str, object]:
+    """The search tool's arguments for one search, kept to the sites when there are any."""
+    arguments: dict[str, object] = {
         "query": query,
         "max_results": settings.results_per_search,
         "search_depth": SEARCH_DEPTH,
     }
+
+    if sites:
+        arguments["include_domains"] = sites
+
+    return arguments
 
 
 def read_results(tool_result: CallToolResult) -> list[SearchResult]:

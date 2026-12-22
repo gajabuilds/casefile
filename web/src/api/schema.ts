@@ -197,6 +197,8 @@ export interface components {
         /**
          * Source
          * @description An official page for one area. Its url and title come from the search, never the model.
+         *
+         *     Its quote is the model's, but code kept it only because those words are in the page's text.
          */
         Source: {
             /** Url */
@@ -205,6 +207,8 @@ export interface components {
             title: string;
             /** Reason */
             reason: string;
+            /** Quote */
+            quote?: string | null;
         };
         /** ValidationError */
         ValidationError: {

@@ -5,7 +5,8 @@
 - Faithful (AI judge): the intent says what the admin asked for, with nothing added.
 - Areas (AI judge): the model picked the KYC areas this request needs, no fewer and no more.
   There is no fixed list of areas, so this is where a wrong pick shows up before release.
-- Authority (AI judge): every page found is an official source for its area, in that country.
+- Authority (AI judge): every page found is an official source for its area, in that country,
+  judged by its domain, its title and the quote code checked is on it.
 
 The model is not perfectly repeatable, so each check passes when at least 85% of the cases pass
 it: 7 of the 8.
@@ -16,6 +17,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from casefile.ai import client
+from casefile.ai.client import Prompt
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.research.schema import SearchPlan
 from casefile.config import settings
@@ -59,12 +61,18 @@ Areas: the research covers the KYC areas this request needs, no fewer and no mor
 Authority: every page listed under an area is an official source for that area.
 - Official means published by the country's regulator, central bank, financial intelligence
   unit or government: its laws, rules, regulations or official guidance. Judge by the url's
-  domain and the title.
-- Each page is about the request's country, and its title fits the area it is listed under.
+  domain, the title and the quote. Code checked that each quote is word for word on its page.
+- Each page is about the request's country, and its title or its quote shows it fits the area
+  it is listed under. A general title, such as "Entire Section" or a PDF's address, is fine when
+  the quote shows the fit.
 Fail it if any one page is a blog, news, social media, law firm or vendor page, is about another
-country, or does not fit its area.
+country, is written for another product than the request's, or neither its title nor its quote
+fits its area.
 
 For each, give a one-sentence reason first, then the verdict."""
+
+# The rubric is written here, in the scorer, so its version is too.
+JUDGE_PROMPT = Prompt(name="eval.research.judge", version=1, instructions=JUDGE_RUBRIC)
 
 
 class ResearchCase(PipelineRequest):
@@ -114,7 +122,7 @@ async def judge(case: ResearchCase, research: Research) -> Judgement:
 
     return await client.model_client.ask(
         model=settings.model_large,
-        instructions=JUDGE_RUBRIC,
+        prompt=JUDGE_PROMPT,
         content=content,
         output_type=Judgement,
         effort="medium",

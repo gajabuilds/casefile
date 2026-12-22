@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     searches_per_area: int = 2
     results_per_search: int = 5
 
+    # The fewest words a picked page's quote may have. A shorter one proves nothing: a word such as
+    # "identity" is on almost every KYC page.
+    quote_min_words: int = 4
+
     # Where traces are sent, such as http://localhost:4318. Unset means tracing is off.
     otel_exporter_otlp_endpoint: str | None = None
 

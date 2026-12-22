@@ -1,9 +1,12 @@
 """Tests for the pipeline repository: saving pipelines, and where their research stands."""
 
 import pytest
+from sqlalchemy import update
 
 from casefile.errors import ErrorCode, NotFoundError
 from casefile.pipeline import NewPipeline
+from casefile.store.database import connection
+from casefile.store.database.tables.pipelines import pipelines
 from casefile.store.repository.pipeline import (
     create_pipeline,
     fail_unfinished_research,
@@ -14,6 +17,9 @@ from casefile.store.repository.pipeline import (
 from tests.factories import make_research
 
 pytestmark = pytest.mark.usefixtures("test_database")
+
+# Leaves out the quote of every page in every area, when a research record is dumped.
+EVERY_QUOTE = {"areas": {"__all__": {"sources": {"__all__": {"quote"}}}}}
 
 NEW_PIPELINE = NewPipeline(
     country="SA",
@@ -63,6 +69,25 @@ async def test_get_pipeline_returns_what_research_found_once_it_is_saved() -> No
 
     fetched = await get_pipeline(created.pipeline_id)
     assert fetched.research == research
+
+
+async def test_get_pipeline_reads_research_saved_before_pages_had_quotes() -> None:
+    created = await create_pipeline(NEW_PIPELINE)
+    saved_without_quotes = make_research().model_dump(mode="json", exclude=EVERY_QUOTE)
+
+    # Written straight to the table, as research was saved before pages had a quote.
+    statement = (
+        update(pipelines)
+        .where(pipelines.c.id == created.pipeline_id)
+        .values(status="sources_ready", research=saved_without_quotes)
+    )
+    async with connection.engine.begin() as database:
+        await database.execute(statement)
+
+    fetched = await get_pipeline(created.pipeline_id)
+
+    assert fetched.research is not None
+    assert fetched.research.areas[0].sources[0].quote is None
 
 
 async def test_save_research_failure_marks_the_pipeline_failed_with_the_code() -> None:

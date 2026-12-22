@@ -56,10 +56,22 @@ def test_read_results_fails_when_the_answer_has_no_results() -> None:
 
 
 def test_search_arguments_keep_the_configured_number_of_pages() -> None:
-    arguments = search_arguments("SAMA KYC customer identification")
+    arguments = search_arguments("SAMA KYC customer identification", sites=[])
 
     assert arguments["query"] == "SAMA KYC customer identification"
     assert arguments["max_results"] == web_search.settings.results_per_search
+
+
+def test_search_arguments_keep_the_search_to_the_sites_given() -> None:
+    arguments = search_arguments("SAMA KYC", sites=["sama.gov.sa", "cma.org.sa"])
+
+    assert arguments["include_domains"] == ["sama.gov.sa", "cma.org.sa"]
+
+
+def test_search_arguments_search_the_whole_web_when_no_site_is_given() -> None:
+    arguments = search_arguments("SAMA KYC", sites=[])
+
+    assert "include_domains" not in arguments
 
 
 async def test_search_fails_before_connecting_when_the_key_is_not_set(
@@ -68,7 +80,7 @@ async def test_search_fails_before_connecting_when_the_key_is_not_set(
     monkeypatch.setattr(web_search, "settings", Settings(tavily_api_key=None))
 
     with pytest.raises(SearchError, match="TAVILY_API_KEY is not set"):
-        await TavilyMcpClient().search(["SAMA KYC"])
+        await TavilyMcpClient().search(["SAMA KYC"], sites=[])
 
 
 async def test_search_fails_before_connecting_when_the_key_is_empty(
@@ -79,4 +91,4 @@ async def test_search_fails_before_connecting_when_the_key_is_empty(
     monkeypatch.setattr(web_search, "settings", Settings())
 
     with pytest.raises(SearchError, match="TAVILY_API_KEY is not set"):
-        await TavilyMcpClient().search(["SAMA KYC"])
+        await TavilyMcpClient().search(["SAMA KYC"], sites=[])

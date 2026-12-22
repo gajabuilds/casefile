@@ -7,7 +7,11 @@ type ResearchAreaItemProps = {
   area: ResearchArea;
 };
 
-/** One KYC area research picked: why the request needs it, and the official pages for it. */
+/**
+ * One KYC area research picked: why the request needs it, and the official pages for it.
+ * Each page shows its own words, which the engine checked, before the AI's reason for it.
+ * A page saved before research quoted its pages has no quote, so it shows only the reason.
+ */
 export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
   const name = formatAreaName(area.area);
 
@@ -37,6 +41,14 @@ export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
             <span className="font-mono text-caption font-normal break-all text-faint">
               {formatHost(source.url)}
             </span>
+            {source.quote ? (
+              <blockquote
+                cite={source.url}
+                className="border-l-2 border-primary pl-3 text-small text-foreground"
+              >
+                {source.quote}
+              </blockquote>
+            ) : null}
             <p className="text-small text-muted">{source.reason}</p>
           </li>
         ))}

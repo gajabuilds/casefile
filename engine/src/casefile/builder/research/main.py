@@ -1,21 +1,27 @@
 """Step 2, Research: work out which KYC areas a request needs, and find official pages for each.
 
 Code runs it in a fixed order; the model only reads and picks:
-1. Plan (model): what the admin wants, the KYC areas it needs, and searches for each area.
-2. Search (code): runs those searches through web_search, an MCP client of Tavily.
-3. Pick (model): for each area, the official pages among the search results.
+1. Plan (model): what the admin wants, the country's official sites, the KYC areas it needs, and
+   searches for each area.
+2. Search (code): runs each area's searches on the official sites through web_search, an MCP client
+   of Tavily, and on the whole web for an area the sites found nothing for.
+3. Pick (model): for each area, the official pages among the search results, each with a quote.
 
-The model picks the areas; there is no fixed list, and the admin judges them with the pages.
-Guardrails, in plain code: the coverage check sends back a plan with no area, or with an area that
-has no search. A pick is kept only when its page came back from the searches and its area is in the
-plan, so no page comes from the model's memory. An area left with no page is sent back too. Each
-goes back to the model, told the gap, up to the retry limit.
+The model picks the areas and the sites; there is no fixed list, and the admin judges the areas
+with the pages. Guardrails, in plain code: the coverage check sends back a plan with no area, an
+area with no search, or no official site. A pick is kept only when its page came back from the
+searches, its area is in the plan, and its quote is word for word in the page's text, so no page
+or quote comes from the model's memory. An area left with no page is sent back too. Each goes back
+to the model, told the gap, up to the retry limit.
 """
 
+import asyncio
 import json
+import re
 from pathlib import Path
 
 from casefile.ai import client
+from casefile.ai.client import load_prompt
 from casefile.ai.tools import web_search
 from casefile.ai.tools.web_search import SearchResult
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
@@ -30,16 +36,23 @@ from casefile.errors import AIError, SearchError
 from casefile.pipeline import Research, ResearchArea, Source
 
 PROMPTS = Path(__file__).parent / "prompts"
-PLAN_INSTRUCTIONS = (PROMPTS / "plan.md").read_text()
-PICK_INSTRUCTIONS = (PROMPTS / "pick.md").read_text()
+PLAN_PROMPT = load_prompt("research.plan", PROMPTS / "plan.md")
+PICK_PROMPT = load_prompt("research.pick", PROMPTS / "pick.md")
+
+# A domain on its own, such as sama.gov.sa: no scheme, no path. The search takes only these.
+BARE_DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
+
+# Anything that isn't a letter, a digit or a space: quote marks, dashes and markdown. A quote is
+# compared word by word, because the search's text and the model write these differently.
+NOT_A_WORD = re.compile(r"[^\w\s]")
 
 
 async def research_sources(request: PipelineRequest) -> Research:
     """Return what the admin wants, the KYC areas it needs, and official pages for each area."""
     plan = await plan_searches(request)
     pages = await search_pages(plan)
-    picks = await pick_sources(plan, pages)
-    return build_research(plan, picks, pages)
+    picks, picked_from = await pick_sources(plan, pages)
+    return build_research(plan, picks, picked_from)
 
 
 async def plan_searches(request: PipelineRequest) -> SearchPlan:
@@ -71,7 +84,7 @@ async def ask_for_plan(request: PipelineRequest, gaps: list[str]) -> SearchPlan:
 
     return await client.model_client.ask(
         model=settings.model_mid,
-        instructions=PLAN_INSTRUCTIONS,
+        prompt=PLAN_PROMPT,
         content=content,
         output_type=SearchPlan,
         effort="low",
@@ -79,26 +92,59 @@ async def ask_for_plan(request: PipelineRequest, gaps: list[str]) -> SearchPlan:
 
 
 def find_plan_gaps(plan: SearchPlan) -> list[str]:
-    """What the plan is missing: any area at all, or a search for one of its areas."""
+    """What the plan is missing: any area, a search for one of its areas, or its official sites."""
     if not plan.areas:
         return ["it has no areas"]
 
-    return [f"{entry.area} has no searches" for entry in plan.areas if not entry.queries]
+    gaps = [f"{entry.area} has no searches" for entry in plan.areas if not entry.queries]
+
+    if not plan.official_sites:
+        gaps.append("it names no official sites")
+
+    for site in plan.official_sites:
+        is_bare_domain = BARE_DOMAIN.fullmatch(site) is not None
+        if not is_bare_domain:
+            gaps.append(f"{site} is not a bare domain, such as sama.gov.sa")
+
+    return gaps
 
 
 async def search_pages(plan: SearchPlan) -> list[SearchResult]:
-    """Run each area's searches, up to the limit per area; return every page found, once each."""
-    queries: list[str] = []
-    for entry in plan.areas:
-        queries.extend(entry.queries[: settings.searches_per_area])
+    """Run every area's searches at once; return every page found, once each."""
+    searches = [search_area(entry, plan.official_sites) for entry in plan.areas]
+    pages_per_area = await asyncio.gather(*searches)
 
-    pages = await web_search.search_client.search(queries)
+    pages: list[SearchResult] = []
+    for area_pages in pages_per_area:
+        pages.extend(area_pages)
 
     if not pages:
         message = "the web search found no pages for any area"
         raise SearchError(message)
 
     return drop_repeated_pages(pages)
+
+
+async def search_area(entry: PlannedArea, sites: list[str]) -> list[SearchResult]:
+    """Run one area's searches, up to the limit, on the official sites first.
+
+    The open web is mostly blogs and vendors, so the sites come first. When they have nothing on
+    the area, or the model named one wrong, the same searches run on the whole web, and the pick
+    step keeps only official pages from those.
+    """
+    queries = entry.queries[: settings.searches_per_area]
+    pages = await web_search.search_client.search(queries, sites=sites)
+
+    if pages:
+        return pages
+
+    return await search_whole_web(entry)
+
+
+async def search_whole_web(entry: PlannedArea) -> list[SearchResult]:
+    """Run one area's searches, up to the limit, on the whole web."""
+    queries = entry.queries[: settings.searches_per_area]
+    return await web_search.search_client.search(queries, sites=[])
 
 
 def drop_repeated_pages(pages: list[SearchResult]) -> list[SearchResult]:
@@ -111,18 +157,31 @@ def drop_repeated_pages(pages: list[SearchResult]) -> list[SearchResult]:
     return list(unique.values())
 
 
-async def pick_sources(plan: SearchPlan, pages: list[SearchResult]) -> list[SourcePick]:
-    """Ask the model to pick official pages for each area, until every area has one."""
+async def pick_sources(
+    plan: SearchPlan, pages: list[SearchResult]
+) -> tuple[list[SourcePick], list[SearchResult]]:
+    """Ask the model to pick official pages for each area, until every area has one.
+
+    Returns the picks, and the pages they were picked from: a retry adds pages from the whole web.
+    """
     attempts = 1 + settings.research_retries
     gaps: list[str] = []
 
-    for _ in range(attempts):
+    for attempt in range(1, attempts + 1):
         answer = await ask_for_picks(plan, pages, gaps)
         picks = keep_found_picks(answer.picks, plan, pages)
-        gaps = find_pick_gaps(plan, picks)
+        empty_areas = find_empty_areas(plan, picks)
 
-        if not gaps:
-            return picks
+        if not empty_areas:
+            return picks, pages
+
+        gaps = [f"{entry.area} has no page" for entry in empty_areas]
+
+        # The official sites had nothing that fits these areas: look on the whole web before
+        # asking again. The pick step still keeps only official pages from what it finds.
+        is_retry_left = attempt < attempts
+        if is_retry_left:
+            pages = await add_web_pages(empty_areas, pages)
 
     message = f"the research is still incomplete: {'; '.join(gaps)}"
     raise AIError(message)
@@ -148,7 +207,7 @@ async def ask_for_picks(
 
     return await client.model_client.ask(
         model=settings.model_mid,
-        instructions=PICK_INSTRUCTIONS,
+        prompt=PICK_PROMPT,
         content=content,
         output_type=SourcePicks,
         effort="low",
@@ -158,25 +217,61 @@ async def ask_for_picks(
 def keep_found_picks(
     picks: list[SourcePick], plan: SearchPlan, pages: list[SearchResult]
 ) -> list[SourcePick]:
-    """Keep a pick only when the searches found its page and its area is one the plan has."""
-    found_urls = {page.url for page in pages}
+    """Keep a pick only when its page was found, its area is planned and its quote is on it."""
+    contents = {page.url: page.content for page in pages}
     planned_areas = {entry.area for entry in plan.areas}
     kept: list[SourcePick] = []
 
     for pick in picks:
-        is_found = pick.url in found_urls
+        is_found = pick.url in contents
         is_planned = pick.area in planned_areas
+        is_on_page = is_quoted(pick.quote, contents.get(pick.url, ""))
+        is_kept = is_found and is_planned and is_on_page
 
-        if is_found and is_planned:
+        if is_kept:
             kept.append(pick)
 
     return kept
 
 
-def find_pick_gaps(plan: SearchPlan, picks: list[SourcePick]) -> list[str]:
+def is_quoted(quote: str, content: str) -> bool:
+    """Whether the quote has enough words to prove something, and those words are in the content.
+
+    Case, spacing and punctuation don't count, so a model that writes a curly quote mark as a
+    straight one, or drops a page's markdown, still quotes the page.
+    """
+    quote_words = words_of(quote)
+    has_enough_words = len(quote_words) >= settings.quote_min_words
+
+    # Spaces around both, so the quote matches whole words only: "ank must" is not in "bank must".
+    padded_quote = f" {' '.join(quote_words)} "
+    padded_content = f" {' '.join(words_of(content))} "
+    is_in_content = padded_quote in padded_content
+
+    return has_enough_words and is_in_content
+
+
+def words_of(text: str) -> list[str]:
+    """The text's words, in lower case, without punctuation."""
+    plain = NOT_A_WORD.sub(" ", text)
+    return plain.lower().split()
+
+
+def find_empty_areas(plan: SearchPlan, picks: list[SourcePick]) -> list[PlannedArea]:
     """The plan's areas that no kept pick covers."""
     picked_areas = {pick.area for pick in picks}
-    return [f"{entry.area} has no page" for entry in plan.areas if entry.area not in picked_areas]
+    return [entry for entry in plan.areas if entry.area not in picked_areas]
+
+
+async def add_web_pages(areas: list[PlannedArea], pages: list[SearchResult]) -> list[SearchResult]:
+    """Search the whole web for these areas; return the pages found before, with these added."""
+    pages_per_area = await asyncio.gather(*(search_whole_web(entry) for entry in areas))
+    all_pages = list(pages)
+
+    for area_pages in pages_per_area:
+        all_pages.extend(area_pages)
+
+    return drop_repeated_pages(all_pages)
 
 
 def build_research(
@@ -194,6 +289,12 @@ def build_area(entry: PlannedArea, picks: list[SourcePick], titles: dict[str, st
 
     for pick in picks:
         if pick.area == entry.area:
-            sources.append(Source(url=pick.url, title=titles[pick.url], reason=pick.reason))
+            source = Source(
+                url=pick.url,
+                title=titles[pick.url],
+                reason=pick.reason,
+                quote=pick.quote,
+            )
+            sources.append(source)
 
     return ResearchArea(area=entry.area, reason=entry.reason, sources=sources)

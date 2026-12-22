@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
-from casefile.ai.client import Effort
+from casefile.ai.client import Effort, Prompt
 
 
 @dataclass
@@ -13,7 +13,7 @@ class Question:
     """One question the code asked the model."""
 
     model: str
-    instructions: str
+    prompt: Prompt
     content: str
     effort: Effort
 
@@ -31,13 +31,13 @@ class FakeModelClient:
         self,
         *,
         model: str,
-        instructions: str,
+        prompt: Prompt,
         content: str,
         output_type: type[Output],
         effort: Effort,
     ) -> Output:
         """Record the question and return the next answer as output_type."""
-        self.questions.append(Question(model, instructions, content, effort))
+        self.questions.append(Question(model, prompt, content, effort))
 
         if self.is_hanging:
             await asyncio.Event().wait()

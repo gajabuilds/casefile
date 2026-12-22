@@ -10,6 +10,7 @@ const PAGE = {
   url: "https://www.sama.gov.sa/en-US/specimen-identity",
   title: "Customer identification (specimen)",
   reason: "SAMA's rule on identity checks.",
+  quote: "Banks shall verify the identity of every customer.",
 };
 
 function researchWith(changes: Partial<Research["intent"]>, extraArea = false): Research {
@@ -51,6 +52,34 @@ describe("ResearchFindings", () => {
     );
     expect(link).toHaveAttribute("target", "_blank");
     expect(within(pages).getByText("rulebook.sama.gov.sa")).toBeInTheDocument();
+  });
+
+  it("quotes each page's own words, as the evidence it fits its area", () => {
+    renderWithProviders(<ResearchFindings research={researchWith({})} />);
+
+    const pages = screen.getByRole("list", { name: "Official pages for Source of funds" });
+    const quote = within(pages).getByText(
+      "Banks shall establish the source of funds of each investor.",
+    );
+    expect(quote.closest("blockquote")).toHaveAttribute(
+      "cite",
+      "https://rulebook.sama.gov.sa/en/specimen-source-of-funds",
+    );
+  });
+
+  it("shows no quote for a page saved before research quoted its pages", () => {
+    const identity = {
+      area: "identity",
+      reason: "Every investor proves who they are.",
+      sources: [{ ...PAGE, quote: null }],
+    };
+    const research = { intent: SPECIMEN_RESEARCH.intent, areas: [identity] };
+
+    renderWithProviders(<ResearchFindings research={research} />);
+
+    const pages = screen.getByRole("list", { name: "Official pages for Identity" });
+    expect(within(pages).getByText(PAGE.reason)).toBeInTheDocument();
+    expect(within(pages).queryByRole("blockquote")).not.toBeInTheDocument();
   });
 
   it("counts the areas and the pages", () => {
