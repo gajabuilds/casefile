@@ -24,7 +24,7 @@ engine/
 │       ├── tracing.py         # logging and OpenTelemetry tracing
 │       ├── errors.py          # CasefileError and the shared error codes
 │       ├── pipeline.py        # what a pipeline is: its statuses, research and requirements; shared by every layer
-│       ├── quote.py           # the Quote exists guardrail: are the model's quoted words in a text? Every step uses it
+│       ├── quote.py           # the quote guardrails: are the model's quoted words in a text, and does a quote stop before its list?
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
 │       │   └── tools/         # tools a step's code calls, grouped by kind
@@ -38,7 +38,8 @@ engine/
 │       │   ├── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
 │       │   ├── review/        # the admin's review of step 2's sources: main.py, plain rules; no AI
 │       │   ├── save_pages/    # step 3: main.py, saves a copy of each confirmed page; no AI
-│       │   └── extract_requirements/  # step 4: main.py, prompt.md, schema.py; lists each area's requirements
+│       │   ├── extract_requirements/  # step 4: main.py, prompt.md, schema.py; lists each area's requirements
+│       │   └── reflect/       # step 5: main.py, prompt.md, schema.py, fixes.py; fixes step 4's mistakes, asks the admin the rest
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step

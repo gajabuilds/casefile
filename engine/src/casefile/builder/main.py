@@ -6,7 +6,8 @@ minute or two, so it runs after the request is saved, in the background, and sav
 on the pipeline. The admin then reviews what research found: plain rules apply their edits. Once
 they confirm, step 3 saves a copy of each page, in the background too. A page it can't save goes
 back to the admin, who removes it or swaps in another link, and confirms again. Once every page is
-saved, step 4 lists what each area's pages require, still in the background.
+saved, step 4 lists what each area's pages require, and step 5 checks those requirements as a
+whole, leaving notes for the admin: still in the background.
 """
 
 from collections.abc import Awaitable, Callable
@@ -16,6 +17,7 @@ from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.api.routes.builder.update_sources.models import UpdateSourcesRequest
 from casefile.builder.extract_requirements.main import extract_requirements
 from casefile.builder.receive.main import receive_request
+from casefile.builder.reflect.main import reflect
 from casefile.builder.research.main import research_sources
 from casefile.builder.review.main import apply_review, ensure_ready_to_confirm
 from casefile.builder.save_pages.main import save_pages
@@ -154,13 +156,15 @@ async def save_pipeline_pages(pipeline_id: str, research: Research) -> None:
 
 
 async def extract_pipeline_requirements(pipeline_id: str, research: Research) -> None:
-    """List what each area's saved pages require, then save them, or hand the pages back.
+    """List what each area's saved pages require and check them, then save them, or hand back.
 
-    On a failure the pages stay saved, so when the admin confirms again only this step runs.
+    On a failure the pages stay saved, so when the admin confirms again only steps 4 and 5 run.
     """
-    # 4. Extract requirements: one model call per saved page, all at once.
     try:
+        # 4. Extract requirements: one model call per saved page, all at once.
         extracted = await extract_requirements(pipeline_id, research)
+        # 5. Reflect: one model call over every requirement, for notes the admin settles.
+        reflected = await reflect(extracted)
     except AIError:
         await return_pages_failure(pipeline_id, ErrorCode.AI_UNAVAILABLE)
         return
@@ -169,7 +173,7 @@ async def extract_pipeline_requirements(pipeline_id: str, research: Research) ->
         await return_pages_failure(pipeline_id, ErrorCode.ENGINE_ERROR)
         raise
 
-    await save_requirements(pipeline_id, extracted)
+    await save_requirements(pipeline_id, reflected)
 
 
 def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAreaName, formatHost, formatPageProblem } from "@/lib/formatResearch";
+import {
+  formatAreaName,
+  formatHost,
+  formatPageProblem,
+  formatPageTitle,
+  plural,
+} from "@/lib/formatResearch";
 
 describe("formatAreaName", () => {
   it("turns a snake_case area into words, starting with a capital", () => {
@@ -36,5 +42,34 @@ describe("formatPageProblem", () => {
   it("gives a general reason for a problem it doesn't know, or none", () => {
     expect(formatPageProblem("paywalled")).toBe("The page couldn't be saved.");
     expect(formatPageProblem(null)).toBe("The page couldn't be saved.");
+  });
+});
+
+describe("formatPageTitle", () => {
+  it("keeps a page's own title", () => {
+    const title = formatPageTitle("Customer identification | SAMA", "https://sama.gov.sa/en/id");
+
+    expect(title).toBe("Customer identification | SAMA");
+  });
+
+  it("turns a title that is only a PDF's link into its file name in words", () => {
+    const link = "https://www.mas.gov.sg/media/strengthening-fi-cft-controls.pdf";
+
+    const title = formatPageTitle(link, link);
+
+    expect(title).toBe("Strengthening fi cft controls (PDF)");
+  });
+
+  it("shows the site for a title that is only a link with no file name", () => {
+    const title = formatPageTitle("https://www.mas.gov.sg/", "https://www.mas.gov.sg/");
+
+    expect(title).toBe("www.mas.gov.sg");
+  });
+});
+
+describe("plural", () => {
+  it("names one thing in the singular and others in the plural", () => {
+    expect(plural(1, "requirement")).toBe("1 requirement");
+    expect(plural(3, "requirement")).toBe("3 requirements");
   });
 });

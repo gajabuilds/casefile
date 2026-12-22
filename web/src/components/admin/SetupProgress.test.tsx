@@ -202,7 +202,7 @@ describe("SetupProgress", () => {
     const review = makeReview();
     renderProgress({ phase: "done", pipelineId: PIPELINE_ID, review, emptyAreas: ["address"] });
 
-    expect(screen.getByText(/No official page was found for Address/)).toBeInTheDocument();
+    expect(screen.getByText(/No official page found for Address/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm sources" })).toBeDisabled();
   });
 

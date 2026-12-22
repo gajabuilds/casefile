@@ -1,5 +1,8 @@
 import type { Research } from "@/api/builder";
+import { FixedNotes } from "@/components/admin/FixedNotes";
 import { ResearchAreaItem } from "@/components/admin/ResearchAreaItem";
+import { ReviewNotes } from "@/components/admin/ReviewNotes";
+import { plural } from "@/lib/formatResearch";
 
 type ResearchFindingsProps = {
   research: Research;
@@ -8,11 +11,13 @@ type ResearchFindingsProps = {
 };
 
 /**
- * What research found, for the admin to read: the request in a sentence, its areas and pages,
- * and once step 5 has read the pages, what each area's pages require.
+ * What research found, for the admin to read: a card for each area, with its pages and, once
+ * step 5 has read them, what they require. The mistakes Casefile fixed in its own reading come
+ * first, folded, then questions about the whole request, such as something asked for that no area
+ * covers. How research read the request is in the request's own fold, at the top of the page.
  */
 export function ResearchFindings({ research, showsRequirements }: ResearchFindingsProps) {
-  const { intent, areas } = research;
+  const { areas } = research;
   const pageCount = areas.reduce((count, area) => count + area.sources.length, 0);
   const requirementCount = areas.reduce(
     (count, area) => count + (area.requirements ?? []).length,
@@ -23,33 +28,20 @@ export function ResearchFindings({ research, showsRequirements }: ResearchFindin
   const emptyAreaNote = emptyAreaCount > 0 ? ` · ${emptyAreaCount} with no page` : "";
   const requirementNote = showsRequirements ? ` · ${plural(requirementCount, "requirement")}` : "";
   const counts = `${pageCounts}${emptyAreaNote}${requirementNote}`;
-  const hasDocuments = intent.documents.length > 0;
 
   return (
-    <section
-      aria-labelledby="research-findings"
-      className="flex flex-col gap-6 rounded-lg border border-border bg-surface p-6 shadow-card sm:px-8"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id="research-findings" className="text-heading">
+    <section aria-labelledby="research-findings" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="research-findings" className="text-title">
           What research found
         </h2>
-        <p className="text-caption text-faint">{counts}</p>
+        <p className="text-small text-muted">{counts}</p>
       </div>
 
-      <dl className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <dt className="text-caption text-faint">What you asked for</dt>
-          <dd className="text-body">{intent.summary}</dd>
-        </div>
-
-        {hasDocuments && (
-          <div className="flex flex-col gap-1">
-            <dt className="text-caption text-faint">Documents you named</dt>
-            <dd className="text-control">{intent.documents.join(", ")}</dd>
-          </div>
-        )}
-      </dl>
+      {showsRequirements && <FixedNotes notes={research.notes ?? []} />}
+      {showsRequirements && (
+        <ReviewNotes label="Notes for the whole request" notes={research.notes ?? []} />
+      )}
 
       <ol aria-label="KYC areas" className="flex flex-col gap-4">
         {areas.map((area) => (
@@ -58,9 +50,4 @@ export function ResearchFindings({ research, showsRequirements }: ResearchFindin
       </ol>
     </section>
   );
-}
-
-function plural(count: number, noun: string): string {
-  const word = count === 1 ? noun : `${noun}s`;
-  return `${count} ${word}`;
 }

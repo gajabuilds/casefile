@@ -103,9 +103,9 @@ describe("PipelinePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(PIPELINE_ID)).toBeInTheDocument();
     const summary = screen.getByRole("region", { name: "Your request" });
-    expect(within(summary).getByText(SPECIMEN_PIPELINE.instruction)).toBeInTheDocument();
-    const findings = screen.getByRole("region", { name: "What research found" });
-    expect(within(findings).getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
+    expect(within(summary).getAllByText(SPECIMEN_PIPELINE.instruction)).not.toHaveLength(0);
+    expect(within(summary).getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "What research found" })).toBeInTheDocument();
   });
 
   it("shows the reference only when the pipeline was just created in this tab", async () => {

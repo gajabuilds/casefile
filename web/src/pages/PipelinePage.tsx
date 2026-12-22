@@ -89,7 +89,8 @@ function OpenedPipeline(props: OpenedPipelineProps) {
 
   return (
     <SetupProgressView
-      title="KYC pipeline"
+      title={`${pipeline.country} · ${pipeline.product}`}
+      description={`Customer: ${pipeline.customer}`}
       phase={phase}
       request={pipeline}
       sources={null}

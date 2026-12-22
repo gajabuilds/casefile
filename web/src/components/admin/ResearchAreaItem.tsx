@@ -1,11 +1,11 @@
-import { ArrowUpRight } from "lucide-react";
-
 import type { ResearchArea } from "@/api/builder";
 import { Callout } from "@/components/admin/Callout";
-import { PageStatus } from "@/components/admin/PageStatus";
 import { RequirementList } from "@/components/admin/RequirementList";
-import { Badge } from "@/components/ui/badge";
-import { formatAreaName, formatHost } from "@/lib/formatResearch";
+import { ReviewNotes } from "@/components/admin/ReviewNotes";
+import { ShortText } from "@/components/admin/ShortText";
+import { SourceList } from "@/components/admin/SourceList";
+import { formatAreaName, plural } from "@/lib/formatResearch";
+import { countNotesToSettle } from "@/lib/reviewNotes";
 
 type ResearchAreaItemProps = {
   area: ResearchArea;
@@ -14,75 +14,53 @@ type ResearchAreaItemProps = {
 };
 
 /**
- * One KYC area research picked: why the request needs it, and the official pages for it.
- * Each page shows its own words, which the engine checked, before the AI's reason for it.
- * A page saved before research quoted its pages has no quote, so it shows only the reason. A page
- * the admin added says so, with no quote or reason: nothing has read it yet. Once step 4 has
- * read a page, it says whether its copy was saved, and if not, why.
+ * One KYC area research picked, as a card: why the request needs it and its official pages.
  * An area research found no page for says so, so the admin sees the gap, not an empty list.
- * Once step 5 has read the pages, the area lists what they require.
+ * Once step 5 has read the pages, the card counts what they require and the notes to settle,
+ * shows any note about the area as a whole, then lists each requirement with its own notes.
  */
 export function ResearchAreaItem({ area, showsRequirements }: ResearchAreaItemProps) {
   const name = formatAreaName(area.area);
   const hasPages = area.sources.length > 0;
+  const requirements = area.requirements ?? [];
+  const notes = area.notes ?? [];
 
   return (
-    <li className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
+    <li className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
       <div className="flex flex-col gap-1">
-        <h3 className="text-control font-semibold">{name}</h3>
-        <p className="text-small text-muted">{area.reason}</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-heading">{name}</h3>
+          {showsRequirements && (
+            <p className="text-small text-muted">{countsFor(requirements.length, notes)}</p>
+          )}
+        </div>
+        <ShortText text={area.reason} className="text-control text-muted" />
       </div>
 
       {!hasPages && (
         <Callout tone="review" title="No official page found">
-          <p>
-            Research searched the official sites, then the whole web, and found no official page it
-            could quote for this area. Add one with Edit sources, or remove the area.
-          </p>
+          <p>Add one in Edit sources, or remove the area.</p>
         </Callout>
       )}
 
-      <ul aria-label={`Official pages for ${name}`} className="flex flex-col gap-2">
-        {area.sources.map((source) => (
-          <li
-            key={source.url}
-            className="flex flex-col gap-1 rounded-md border border-border bg-subtle p-3"
-          >
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-start gap-1 text-control font-medium text-primary hover:underline"
-            >
-              <span className="min-w-0 break-words">{source.title}</span>
-              <ArrowUpRight size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-            <span className="font-mono text-caption font-normal break-all text-faint">
-              {formatHost(source.url)}
-            </span>
-            {source.quote ? (
-              <blockquote
-                cite={source.url}
-                className="border-l-2 border-primary pl-3 text-small text-foreground"
-              >
-                {source.quote}
-              </blockquote>
-            ) : null}
-            {source.reason !== null && <p className="text-small text-muted">{source.reason}</p>}
-            {source.origin === "admin" && (
-              <Badge variant="outline" className="border-review/20 bg-review-soft text-review">
-                Added by you
-              </Badge>
-            )}
-            <PageStatus page={source} />
-          </li>
-        ))}
-      </ul>
+      <SourceList areaName={name} sources={area.sources} showsEvidence={!showsRequirements} />
 
+      {showsRequirements && <ReviewNotes label={`Notes for ${name}`} notes={notes} />}
       {showsRequirements && (
-        <RequirementList areaName={name} requirements={area.requirements ?? []} />
+        <RequirementList areaName={name} requirements={requirements} notes={notes} />
       )}
     </li>
   );
+}
+
+/** "3 requirements · 2 to settle", or only the requirements when nothing is left to settle. */
+function countsFor(requirementCount: number, notes: ResearchArea["notes"]): string {
+  const requirements = plural(requirementCount, "requirement");
+  const toSettle = countNotesToSettle(notes ?? []);
+
+  if (toSettle === 0) {
+    return requirements;
+  }
+
+  return `${requirements} · ${String(toSettle)} to settle`;
 }

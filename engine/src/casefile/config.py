@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # dozens of small duties; the admin reads every requirement, and each becomes a check to
     # draft, so the model keeps the ones that matter most for this customer and product.
     requirements_per_area: int = 8
+    # How many times step 4 asks the model again when a quote stops at a colon, before the list it
+    # opens: "persons who are" proves nothing until the list says who. Each retry is a model call
+    # on the whole page, so one keeps the cost bounded. A quote still cut is kept; step 5 notes it.
+    extract_retries: int = 1
     # Where the engine keeps files, such as the saved copy of each page. A relative path is inside
     # the folder the engine runs in.
     file_store_path: Path = Path("files")

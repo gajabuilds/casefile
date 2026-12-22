@@ -41,6 +41,12 @@ export type Source = components["schemas"]["Source"];
 /** One thing an area's pages require, with the words of the saved page that say so. */
 export type Requirement = components["schemas"]["Requirement"];
 
+/**
+ * Something step 5 found about an area's requirements, for the admin to settle: a gap, a conflict
+ * between requirements, or one that isn't a check on the customer. It copies the ones it is about.
+ */
+export type ReviewNote = components["schemas"]["ReviewNote"];
+
 /** The admin's edits: the description, and the areas they keep with each page's link. */
 export type UpdateSourcesRequest = components["schemas"]["UpdateSourcesRequest"];
 

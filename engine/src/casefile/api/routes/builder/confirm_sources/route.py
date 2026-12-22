@@ -21,9 +21,12 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
         "saved in the background: fetch the pipeline until its status changes. Each page's "
         "status becomes saved, or blocked with its problem. When every page is saved, the "
         "status becomes extracting, and each area's requirements are listed from its saved "
-        "pages, each with the page's own words as its quote; then it becomes "
-        "requirements_ready. Otherwise the sources go back to sources_ready, for the admin to "
-        "remove or replace the blocked pages and confirm again; errorCode is set when saving or "
+        "pages, each with the page's own words as its quote, then checked as a whole: each "
+        "area gets notes for the admin to settle, such as a gap, a conflict or a requirement "
+        "that isn't for this request, and research gets notes for anything asked for that no "
+        "area covers. Then it becomes requirements_ready. Otherwise the sources go "
+        "back to sources_ready, for the admin to remove or replace the blocked pages and confirm "
+        "again; errorCode is set when saving or "
         "listing didn't finish. Pages already saved aren't read again."
     ),
     responses={

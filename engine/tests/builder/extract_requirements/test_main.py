@@ -25,6 +25,11 @@ PIPELINE_ID = "pip_test"
 # A rule the address page states, which the model lists for the address area.
 ADDRESS_RULE = "Banks shall record the national address of every customer on opening."
 
+# A rule that opens a list with a colon: its opening words alone prove nothing.
+LIST_OPENING = "Banks must not deal with persons who are"
+LIST_RULE = f"{LIST_OPENING}: • designated by the United Nations • listed by the authority."
+WHOLE_LIST_QUOTE = f"{LIST_OPENING}: designated by the United Nations"
+
 
 async def test_extract_requirements_lists_each_areas_requirements_with_their_page(
     fake_model: FakeModelClient,
@@ -143,6 +148,50 @@ async def test_extract_requirements_raises_when_the_model_fails(
 
     with pytest.raises(AIError):
         await extract_requirements(PIPELINE_ID, make_research())
+
+
+async def test_extract_requirements_asks_again_when_a_quote_stops_before_its_list(
+    fake_model: FakeModelClient,
+) -> None:
+    await save_copy(IDENTITY_PAGE.url, f"{LIST_RULE} {make_rule_page_text()}")
+    fake_model.answers.append(make_found_requirements(make_found_requirement(quote=LIST_OPENING)))
+    fake_model.answers.append(
+        make_found_requirements(make_found_requirement(quote=WHOLE_LIST_QUOTE))
+    )
+
+    extracted = await extract_requirements(PIPELINE_ID, make_research())
+
+    retry = fake_model.questions[1].content
+    assert f'stop at a colon, before the list they open: "{LIST_OPENING}"' in retry
+    assert [requirement.quote for requirement in extracted.areas[0].requirements] == [
+        WHOLE_LIST_QUOTE
+    ]
+
+
+async def test_extract_requirements_asks_once_when_every_quote_holds_its_list(
+    fake_model: FakeModelClient,
+) -> None:
+    await save_copy(IDENTITY_PAGE.url, f"{LIST_RULE} {make_rule_page_text()}")
+    fake_model.answers.append(
+        make_found_requirements(make_found_requirement(quote=WHOLE_LIST_QUOTE))
+    )
+
+    await extract_requirements(PIPELINE_ID, make_research())
+
+    assert len(fake_model.questions) == 1
+
+
+async def test_extract_requirements_keeps_a_quote_still_cut_after_its_retries(
+    fake_model: FakeModelClient,
+) -> None:
+    await save_copy(IDENTITY_PAGE.url, f"{LIST_RULE} {make_rule_page_text()}")
+    cut_answer = make_found_requirements(make_found_requirement(quote=LIST_OPENING))
+    fake_model.answers.extend([cut_answer, cut_answer])
+
+    extracted = await extract_requirements(PIPELINE_ID, make_research())
+
+    assert len(fake_model.questions) == 1 + settings.extract_retries
+    assert [requirement.quote for requirement in extracted.areas[0].requirements] == [LIST_OPENING]
 
 
 async def save_copy(url: str, text: str) -> None:

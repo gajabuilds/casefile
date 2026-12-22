@@ -76,6 +76,7 @@ export function AdminPage(props: AdminPageProps) {
   return (
     <SetupProgressView
       title={isEditing ? "Edit request" : "New KYC pipeline"}
+      description={`${setup.variables.product} · ${setup.variables.customer} · ${setup.variables.country}`}
       phase={setup.phase}
       request={setup.variables}
       sources={setup.variables.sources}

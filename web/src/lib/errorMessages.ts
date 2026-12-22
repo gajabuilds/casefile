@@ -38,7 +38,7 @@ const MESSAGES: Record<string, ErrorMessage> = {
   },
   engine_error: {
     title: "The engine hit a problem",
-    action: "Try again. If it keeps failing, ask a developer to look at the engine's logs.",
+    action: "Try again. If it keeps failing, ask a developer to check the logs.",
   },
   network_error: {
     title: "Can't reach the engine",
@@ -59,7 +59,7 @@ const MESSAGES: Record<string, ErrorMessage> = {
 // For a code this file doesn't know yet: still tells the user what to do.
 const UNKNOWN_ERROR: ErrorMessage = {
   title: "Something went wrong",
-  action: "Try again. If it keeps failing, ask a developer to look at the engine's logs.",
+  action: "Try again. If it keeps failing, ask a developer to check the logs.",
 };
 
 /** The message for an error code, or a general one for a code not listed here. */
@@ -94,8 +94,7 @@ const SAVE_MESSAGES: Record<string, ErrorMessage> = {
   // Not an engine code: the app's name for a pipeline with a page step 4 couldn't save.
   pages_blocked: {
     title: "Some pages couldn't be saved",
-    action:
-      "Each one says why below. Remove it, or swap in a working link with Edit sources, then confirm the sources again.",
+    action: "Each says why below. Remove it or fix its link in Edit sources, then confirm again.",
   },
   search_unavailable: {
     title: "The pages weren't saved",
@@ -103,13 +102,11 @@ const SAVE_MESSAGES: Record<string, ErrorMessage> = {
   },
   interrupted: {
     title: "Saving the pages was cut short",
-    action:
-      "The engine restarted before it finished. Your sources are as you left them: confirm them again.",
+    action: "The engine restarted before it finished. Confirm your sources again.",
   },
   engine_error: {
     title: "Saving the pages hit a problem",
-    action:
-      "Confirm the sources again. If it keeps failing, ask a developer to look at the engine's logs.",
+    action: "Confirm the sources again. If it keeps failing, ask a developer to check the logs.",
   },
 };
 
@@ -123,8 +120,7 @@ export function saveErrorMessage(code: string): ErrorMessage {
 const EXTRACT_MESSAGES: Record<string, ErrorMessage> = {
   ai_unavailable: {
     title: "The requirements weren't listed",
-    action:
-      "The AI didn't give a usable answer. Your pages are saved: confirm the sources again to try once more.",
+    action: "The AI gave no usable answer. Your pages are saved: confirm the sources again.",
   },
   interrupted: {
     title: "Listing the requirements was cut short",
@@ -133,8 +129,7 @@ const EXTRACT_MESSAGES: Record<string, ErrorMessage> = {
   },
   engine_error: {
     title: "Listing the requirements hit a problem",
-    action:
-      "Confirm the sources again. If it keeps failing, ask a developer to look at the engine's logs.",
+    action: "Confirm the sources again. If it keeps failing, ask a developer to check the logs.",
   },
 };
 

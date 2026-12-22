@@ -12,7 +12,8 @@ class FoundRequirement(BaseModel):
 
     area: str = Field(description="The area it is for, named exactly as in the list of areas.")
     description: str = Field(
-        description="One sentence the admin reads: what must be collected, verified or checked."
+        description="At most 25 words the admin reads: what must be collected, verified or "
+        "checked. Only what the quote says."
     )
     quote: str = Field(
         description="Words copied exactly from the page, at least 6 in a row, that state it."

@@ -30,7 +30,7 @@ export function PipelinesLanding(props: PipelinesLandingProps) {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="KYC pipelines"
-        description="Each pipeline turns one KYC process into checks that cite the regulation behind them. Nothing runs on a customer until you approve it."
+        description="Each pipeline turns a KYC process into checks that cite their regulation. Nothing runs until you approve it."
       />
 
       <LandingContent {...props} />

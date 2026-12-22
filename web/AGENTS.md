@@ -356,6 +356,13 @@ Status colours, one per finding result. Each has a text colour and a soft backgr
 - shadcn/ui components in `components/ui/` stay as generated, so upgrades stay easy. They read the same tokens. Customise by wrapping them.
 - Every screen is checked in both themes before it's done.
 
+## Text on screen
+
+- The admin reads at most two lines before deciding to read more. A status line, a note, a hint or an error message fits in two lines. Cut a long one rather than wrap it.
+- Text the AI writes, such as why research picked an area, can still run long. Show it with `ShortText`, which cuts it to two lines with Show more. The length it cuts at lives in `lib/shortText.ts`.
+- The why behind a note goes under a Details fold, so the note itself stays one short line.
+- What Casefile fixed by itself is folded into one line, "Casefile fixed 3 mistakes in what it read", which opens to list each fix.
+
 ## Accessibility
 
 - Use semantic elements: `button` for actions, `a` for navigation, `main`, `nav`, `section`, `article`.

@@ -7,6 +7,7 @@ import type {
   PipelineItem,
   Requirement,
   Research,
+  ReviewNote,
   Source,
 } from "@/api/builder";
 
@@ -102,6 +103,31 @@ export const SPECIMEN_REQUIREMENT: Requirement = {
   description: "Establish where each investor's money comes from before opening the account.",
   quote: "Banks shall establish the source of funds of each investor.",
   url: "https://rulebook.sama.gov.sa/en/specimen-source-of-funds",
+};
+
+/** A requirement that disagrees with SPECIMEN_REQUIREMENT about the amount, from another page. */
+export const SPECIMEN_OTHER_REQUIREMENT: Requirement = {
+  description: "Establish where the money comes from for deposits over 50,000.",
+  quote: "Banks shall establish the source of funds for deposits of more than 50,000.",
+  url: "https://rulebook.sama.gov.sa/en/specimen-deposits",
+};
+
+/** What step 5 notes when two requirements disagree. */
+export const SPECIMEN_CONFLICT_NOTE: ReviewNote = {
+  kind: "conflict",
+  note: "Two amounts for source of funds evidence.",
+  detail: "One page asks every investor, the other only for deposits over 50,000.",
+  isFixed: false,
+  requirements: [SPECIMEN_REQUIREMENT, SPECIMEN_OTHER_REQUIREMENT],
+};
+
+/** What step 5 records when it removes a requirement listed twice. */
+export const SPECIMEN_FIXED_NOTE: ReviewNote = {
+  kind: "duplicate",
+  note: "Source of funds was listed twice.",
+  detail: "Both requirements ask where the investor's money comes from.",
+  isFixed: true,
+  requirements: [SPECIMEN_REQUIREMENT, SPECIMEN_OTHER_REQUIREMENT],
 };
 
 /** The test pipeline once step 4 saved its page and step 5 listed what it requires. */

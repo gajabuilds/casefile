@@ -47,11 +47,11 @@ export function SetupProgress(props: SetupProgressProps) {
     >
       <SetupHeader phase={phase} elapsedSeconds={elapsedSeconds} />
 
-      <div className="p-6 sm:px-8">
+      <div className="px-4 py-5 sm:px-6">
         <SetupSteps steps={steps} />
       </div>
 
-      <div className="flex flex-col gap-4 border-t border-border p-6 sm:px-8">
+      <div className="flex flex-col gap-4 border-t border-border px-4 py-5 sm:px-6">
         <Outcome {...props} />
         <Reference traceId={traceId} />
       </div>

@@ -1,19 +1,22 @@
-import type { Requirement } from "@/api/builder";
+import type { Requirement, ReviewNote } from "@/api/builder";
 import { Callout } from "@/components/admin/Callout";
-import { formatHost } from "@/lib/formatResearch";
+import { RequirementItem } from "@/components/admin/RequirementItem";
+import { notesAbout } from "@/lib/reviewNotes";
 
 type RequirementListProps = {
   /** The area's name, as the admin reads it. */
   areaName: string;
   requirements: Requirement[];
+  /** Step 5's notes for the area; each requirement shows the ones about it. */
+  notes: ReviewNote[];
 };
 
 /**
- * What an area's saved pages require: each in plain words, with the page's own words under it
- * and a link to that page. The engine kept a requirement only when those words are on the saved
- * copy. An area whose pages gave no requirement says so, so the admin sees the gap.
+ * What an area's saved pages require, one row each, with step 5's notes about each requirement
+ * on its own row. An area whose pages gave no requirement says so, so the admin sees the gap:
+ * this is how the web app shows step 5's gap note.
  */
-export function RequirementList({ areaName, requirements }: RequirementListProps) {
+export function RequirementList({ areaName, requirements, notes }: RequirementListProps) {
   const isEmpty = requirements.length === 0;
 
   if (isEmpty) {
@@ -27,30 +30,14 @@ export function RequirementList({ areaName, requirements }: RequirementListProps
   return (
     <div className="flex flex-col gap-2">
       <h4 className="text-overline text-faint">What the pages require</h4>
-      <ol aria-label={`Requirements for ${areaName}`} className="flex flex-col gap-2">
+      <ol aria-label={`Requirements for ${areaName}`} className="flex flex-col">
         {requirements.map((requirement, index) => (
-          // A page can state the same words for two requirements, so the place keeps keys apart.
-          <li
+          <RequirementItem
+            // A page can state the same words for two requirements, so the place keeps keys apart.
             key={`${String(index)} ${requirement.url}`}
-            className="flex flex-col gap-2 rounded-md border border-border p-3"
-          >
-            <p className="text-control">{requirement.description}</p>
-            <blockquote
-              cite={requirement.url}
-              className="border-l-2 border-primary pl-3 text-small text-muted"
-            >
-              {requirement.quote}
-            </blockquote>
-            <a
-              href={requirement.url}
-              target="_blank"
-              rel="noreferrer"
-              className="w-fit font-mono text-caption break-all text-faint hover:underline"
-            >
-              {formatHost(requirement.url)}
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </li>
+            requirement={requirement}
+            notes={notesAbout(requirement, notes)}
+          />
         ))}
       </ol>
     </div>

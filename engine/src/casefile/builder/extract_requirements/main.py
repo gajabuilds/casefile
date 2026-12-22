@@ -4,10 +4,14 @@ One model call per saved page, all at once. A page confirmed for two areas is re
 both. The model gets the page's whole saved text and the areas it was confirmed for, and lists
 each requirement in plain words, with the page's own words as its quote.
 
-Guardrail, in plain code: Quote exists on the saved page. A requirement is kept only when its area
-is one the page was confirmed for and its quote is word for word on the saved copy, so no
-requirement comes from the model's memory. The others are dropped and counted: step 5, Reflect,
-looks at them once it is built. One page gives one area at most requirements_per_area.
+Guardrails, in plain code:
+- Quote holds its list: a quote that stops at a colon, just before the list it opens, proves
+  nothing, as in "persons who are" before the list of who. The model is asked again, told which
+  quotes, up to extract_retries times. A quote still cut is kept, and step 5, Reflect, notes it.
+- Quote exists on the saved page: a requirement is kept only when its area is one the page was
+  confirmed for and its quote is word for word on the saved copy, so no requirement comes from
+  the model's memory. The others are dropped and counted. One page gives one area at most
+  requirements_per_area.
 """
 
 import asyncio
@@ -20,7 +24,7 @@ from casefile.ai.client import load_prompt
 from casefile.builder.extract_requirements.schema import FoundRequirement, FoundRequirements
 from casefile.config import settings
 from casefile.pipeline import Intent, Requirement, Research, ResearchArea
-from casefile.quote import is_quoted
+from casefile.quote import is_quoted, stops_before_list
 from casefile.store import file_store
 from casefile.store.file_store import page_copy_path
 from casefile.tracing import log
@@ -94,7 +98,7 @@ def areas_by_page(research: Research) -> dict[str, list[ResearchArea]]:
 
 async def read_requirements(intent: Intent, page: SavedPage) -> PageReading:
     """Ask the model for one saved page's requirements, and keep those quoted on the page."""
-    answer = await ask_for_requirements(intent, page)
+    answer = await ask_until_lists_quoted(intent, page)
     quoted = keep_quoted(page, answer.requirements)
     kept = keep_first_per_area(page.url, quoted)
 
@@ -102,8 +106,43 @@ async def read_requirements(intent: Intent, page: SavedPage) -> PageReading:
     return PageReading(kept=kept, dropped=dropped)
 
 
-async def ask_for_requirements(intent: Intent, page: SavedPage) -> FoundRequirements:
-    """Ask the model what the page requires for each area it was confirmed for."""
+async def ask_until_lists_quoted(intent: Intent, page: SavedPage) -> FoundRequirements:
+    """Ask for the page's requirements, and again while a quote stops before its list.
+
+    Asks at most 1 + extract_retries times, and returns the last answer, cut quotes and all.
+    """
+    answer = await ask_for_requirements(intent, page, cut_quotes=[])
+
+    for _ in range(settings.extract_retries):
+        cut_quotes = find_cut_quotes(page, answer.requirements)
+        is_whole = len(cut_quotes) == 0
+        if is_whole:
+            return answer
+
+        log.warning("builder.quote_cut_before_list", url=page.url, quotes=len(cut_quotes))
+        answer = await ask_for_requirements(intent, page, cut_quotes=cut_quotes)
+
+    return answer
+
+
+def find_cut_quotes(page: SavedPage, found: list[FoundRequirement]) -> list[str]:
+    """The quotes that stop at a colon on the page, before the list they open."""
+    cut_quotes: list[str] = []
+
+    for requirement in found:
+        if stops_before_list(requirement.quote, page.text):
+            cut_quotes.append(requirement.quote)
+
+    return cut_quotes
+
+
+async def ask_for_requirements(
+    intent: Intent, page: SavedPage, *, cut_quotes: list[str]
+) -> FoundRequirements:
+    """Ask the model what the page requires for each area it was confirmed for.
+
+    On a retry, tell it which of its last quotes stopped at a colon, before their list.
+    """
     area_lines = "\n".join(f"- {area.area}: {area.reason}" for area in page.areas)
     limit = settings.requirements_per_area
 
@@ -115,6 +154,13 @@ async def ask_for_requirements(intent: Intent, page: SavedPage) -> FoundRequirem
         f"{area_lines}\n\n"
         f'<page url="{page.url}">\n{page.text}\n</page>'
     )
+
+    if cut_quotes:
+        listed = "; ".join(f'"{quote}"' for quote in cut_quotes)
+        content = (
+            f"{content}\n\nIn your last answer, these quotes stop at a colon, before the list "
+            f"they open: {listed}. Quote each together with its list."
+        )
 
     return await client.model_client.ask(
         model=settings.model_mid,

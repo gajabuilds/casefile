@@ -9,11 +9,12 @@ Code runs it in a fixed order; the model only reads and picks:
 
 The model picks the areas and the sites; there is no fixed list, and the admin judges the areas
 with the pages. Guardrails, in plain code: the coverage check sends back a plan with no area, an
-area with no search, or no official site. A pick is kept only when its page came back from the
-searches, its area is in the plan, and its quote is word for word in the page's text, so no page
-or quote comes from the model's memory. Each gap goes back to the model, told what is missing, up
-to the retry limit. An area still with no page after its retry is kept, empty: the admin sees
-which area research couldn't cover, and the pages it did find aren't lost.
+area with no search, a check the admin asked for that no area covers, or no official site. A pick
+is kept only when its page came back from the searches, its area is in the plan, and its quote is
+word for word in the page's text, so no page or quote comes from the model's memory. Each gap
+goes back to the model, told what is missing, up to the retry limit. An area still with no page
+after its retry is kept, empty: the admin sees which area research couldn't cover, and the pages
+it did find aren't lost.
 """
 
 import asyncio
@@ -91,11 +92,12 @@ async def ask_for_plan(request: PipelineRequest, gaps: list[str]) -> SearchPlan:
 
 
 def find_plan_gaps(plan: SearchPlan) -> list[str]:
-    """What the plan is missing: any area, a search for one of its areas, or its official sites."""
+    """What the plan is missing: areas, searches, an area per asked check, or official sites."""
     if not plan.areas:
         return ["it has no areas"]
 
     gaps = [f"{entry.area} has no searches" for entry in plan.areas if not entry.queries]
+    gaps.extend(find_uncovered_checks(plan))
 
     if not plan.official_sites:
         gaps.append("it names no official sites")
@@ -104,6 +106,19 @@ def find_plan_gaps(plan: SearchPlan) -> list[str]:
         is_bare_domain = BARE_DOMAIN.fullmatch(site) is not None
         if not is_bare_domain:
             gaps.append(f"{site} is not a bare domain, such as sama.gov.sa")
+
+    return gaps
+
+
+def find_uncovered_checks(plan: SearchPlan) -> list[str]:
+    """The checks the admin asked for whose area is not in the plan, such as identity left out."""
+    planned_areas = {entry.area for entry in plan.areas}
+    gaps: list[str] = []
+
+    for asked in plan.asked_checks:
+        is_covered = asked.area in planned_areas
+        if not is_covered:
+            gaps.append(f'the admin asked to "{asked.check}", but {asked.area} is not an area')
 
     return gaps
 

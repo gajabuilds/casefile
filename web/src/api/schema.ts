@@ -99,7 +99,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a pipeline's sources
-         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes extracting, and each area's requirements are listed from its saved pages, each with the page's own words as its quote; then it becomes requirements_ready. Otherwise the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when saving or listing didn't finish. Pages already saved aren't read again.
+         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes extracting, and each area's requirements are listed from its saved pages, each with the page's own words as its quote, then checked as a whole: each area gets notes for the admin to settle, such as a gap, a conflict or a requirement that isn't for this request, and research gets notes for anything asked for that no area covers. Then it becomes requirements_ready. Otherwise the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when saving or listing didn't finish. Pages already saved aren't read again.
          */
         post: operations["confirm_sources_api_v1_pipelines__pipeline_id__sources_post"];
         delete?: never;
@@ -288,6 +288,8 @@ export interface components {
             intent: components["schemas"]["Intent"];
             /** Areas */
             areas: components["schemas"]["ResearchArea"][];
+            /** Notes */
+            notes?: components["schemas"]["ReviewNote"][];
         };
         /**
          * ResearchArea
@@ -302,6 +304,34 @@ export interface components {
             sources: components["schemas"]["Source"][];
             /** Requirements */
             requirements?: components["schemas"]["Requirement"][];
+            /** Notes */
+            notes?: components["schemas"]["ReviewNote"][];
+        };
+        /**
+         * ReviewNote
+         * @description Something step 5 found about the requirements: a question for the admin, or a fix it made.
+         *
+         *     Its requirements are copies of the ones it is about, with their quotes; a gap or a missing note
+         *     has none. A fix keeps them as they were before the fix, so the admin sees what changed. Code
+         *     kept the note only because those requirements exist, so it never points at something made up.
+         */
+        ReviewNote: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gap" | "missing" | "conflict" | "unclear" | "not_for_this_request" | "not_a_customer_check" | "out_of_date" | "not_what_the_page_says" | "duplicate";
+            /** Note */
+            note: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Isfixed
+             * @default false
+             */
+            isFixed: boolean;
+            /** Requirements */
+            requirements: components["schemas"]["Requirement"][];
         };
         /**
          * ReviewedArea
@@ -432,6 +462,8 @@ export interface components {
             intent: components["schemas"]["Intent"];
             /** Areas */
             areas: components["schemas"]["ResearchArea"][];
+            /** Notes */
+            notes?: components["schemas"]["ReviewNote"][];
         };
         /** ValidationError */
         ValidationError: {

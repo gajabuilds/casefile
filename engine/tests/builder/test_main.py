@@ -10,7 +10,9 @@ from casefile.api.routes.builder.update_sources.models import (
     UpdateSourcesRequest,
 )
 from casefile.builder import main as builder
+from casefile.builder.extract_requirements.schema import FoundRequirements
 from casefile.builder.receive.schema import ScopeVerdict
+from casefile.builder.reflect.main import GAP_DETAIL, GAP_NOTE
 from casefile.errors import (
     AIError,
     ConflictError,
@@ -19,7 +21,7 @@ from casefile.errors import (
     RequestRejectedError,
     SearchError,
 )
-from casefile.pipeline import Pipeline, Research
+from casefile.pipeline import Pipeline, Research, ReviewNote
 from casefile.store.database.tables.pipelines import pipelines
 from casefile.store.repository.pipeline import (
     create_pipeline,
@@ -30,6 +32,7 @@ from casefile.store.repository.pipeline import (
 )
 from tests.factories import (
     IDENTITY_PAGE,
+    make_flags,
     make_found_pages,
     make_found_requirements,
     make_page_text,
@@ -309,7 +312,7 @@ async def test_saving_lists_the_requirements_once_every_page_is_saved(
     fake_reader: FakePageReader, fake_model: FakeModelClient
 ) -> None:
     fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
-    fake_model.answers.append(make_found_requirements())
+    fake_model.answers.extend([make_found_requirements(), make_flags()])
     ready = await make_ready_pipeline(make_research())
 
     extracted = await confirm_and_save(ready)
@@ -319,6 +322,22 @@ async def test_saving_lists_the_requirements_once_every_page_is_saved(
     assert extracted.research is not None
     assert extracted.research.areas[0].sources[0].status == "saved"
     assert extracted.research.areas[0].requirements == [make_requirement()]
+    assert extracted.research.areas[0].notes == []
+
+
+async def test_saving_notes_a_gap_when_an_areas_pages_list_no_requirement(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
+) -> None:
+    fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
+    fake_model.answers.append(FoundRequirements(requirements=[]))
+    ready = await make_ready_pipeline(make_research())
+
+    extracted = await confirm_and_save(ready)
+
+    gap = ReviewNote(kind="gap", note=GAP_NOTE, detail=GAP_DETAIL, requirements=[])
+    assert extracted.status == "requirements_ready"
+    assert extracted.research is not None
+    assert extracted.research.areas[0].notes == [gap]
 
 
 async def test_listing_requirements_hands_the_saved_pages_back_when_the_model_fails(
@@ -347,7 +366,7 @@ async def test_confirming_again_after_listing_failed_reads_no_page_and_lists_aga
 
     # The model answers again.
     fake_model.error = None
-    fake_model.answers.append(make_found_requirements())
+    fake_model.answers.extend([make_found_requirements(), make_flags()])
     extracted = await confirm_and_save(ready)
 
     assert fake_reader.reads == [[IDENTITY_PAGE.url]]
@@ -375,7 +394,7 @@ async def test_confirming_again_reads_only_the_pages_not_saved_yet(
     await confirm_and_save(ready)
 
     # The admin's added page couldn't be opened the first time. It can now. Each of the two
-    # pages then gets its requirements listed: none, here.
+    # pages then gets its requirements listed: none, here, so step 5 asks the model nothing.
     fake_reader.texts[ADDED_URL] = make_page_text()
     fake_model.answers.extend([make_found_requirements(), make_found_requirements()])
     extracted = await confirm_and_save(ready)

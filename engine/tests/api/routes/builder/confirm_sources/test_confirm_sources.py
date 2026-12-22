@@ -14,6 +14,7 @@ from casefile.store.repository.pipeline import (
     save_research,
 )
 from tests.factories import (
+    make_flags,
     make_found_requirements,
     make_research,
     make_research_with_an_empty_area,
@@ -53,7 +54,7 @@ async def test_saves_every_page_and_lists_its_requirements_in_the_background(
 ) -> None:
     research = make_research()
     fake_reader.texts[research.areas[0].sources[0].url] = make_rule_page_text()
-    fake_model.answers.append(make_found_requirements())
+    fake_model.answers.extend([make_found_requirements(), make_flags()])
     ready = await make_ready_pipeline(research)
 
     await post_sources(ready.pipeline_id)

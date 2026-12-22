@@ -4,7 +4,14 @@ import pytest
 from sqlalchemy import update
 
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
-from casefile.pipeline import NewPipeline, PageProblem, Requirement, Research, SourceStatus
+from casefile.pipeline import (
+    NewPipeline,
+    PageProblem,
+    Requirement,
+    Research,
+    ReviewNote,
+    SourceStatus,
+)
 from casefile.store.database import connection
 from casefile.store.database.tables.pipelines import pipelines
 from casefile.store.repository.pipeline import (
@@ -32,8 +39,8 @@ EVERY_QUOTE = {"areas": {"__all__": {"sources": {"__all__": {"quote"}}}}}
 # Leaves out whether each page is saved, and why not, when a research record is dumped.
 EVERY_PAGE_STATUS = {"areas": {"__all__": {"sources": {"__all__": {"status", "problem"}}}}}
 
-# Leaves out each area's requirements, when a research record is dumped.
-EVERY_REQUIREMENTS_LIST = {"areas": {"__all__": {"requirements"}}}
+# Leaves out the research's notes, and each area's requirements and notes, when it is dumped.
+EVERY_REQUIREMENTS_AND_NOTES = {"notes": True, "areas": {"__all__": {"requirements", "notes"}}}
 
 NEW_PIPELINE = NewPipeline(
     country="SA",
@@ -273,10 +280,10 @@ async def test_restart_research_raises_conflict_while_requirements_are_being_lis
         await restart_research(pipeline.pipeline_id, NEW_PIPELINE)
 
 
-async def test_save_requirements_saves_them_and_marks_them_ready() -> None:
+async def test_save_requirements_saves_them_with_their_notes_and_marks_them_ready() -> None:
     pipeline = await create_pipeline(NEW_PIPELINE)
     await mark_extracting(pipeline.pipeline_id, make_research_with_every_page("saved"))
-    research = make_research_with_a_requirement()
+    research = make_research_with_a_noted_requirement()
 
     await save_requirements(pipeline.pipeline_id, research)
 
@@ -333,10 +340,10 @@ async def test_get_pipeline_reads_research_saved_before_pages_had_a_status() -> 
 async def test_get_pipeline_reads_research_saved_before_areas_had_requirements() -> None:
     created = await create_pipeline(NEW_PIPELINE)
     saved_without_requirements = make_research().model_dump(
-        mode="json", exclude=EVERY_REQUIREMENTS_LIST
+        mode="json", exclude=EVERY_REQUIREMENTS_AND_NOTES
     )
 
-    # Written straight to the table, as research was saved before step 4 listed requirements.
+    # Written straight to the table, as research was saved before steps 4 and 5 were built.
     statement = (
         update(pipelines)
         .where(pipelines.c.id == created.pipeline_id)
@@ -349,6 +356,8 @@ async def test_get_pipeline_reads_research_saved_before_areas_had_requirements()
 
     assert fetched.research is not None
     assert fetched.research.areas[0].requirements == []
+    assert fetched.research.areas[0].notes == []
+    assert fetched.research.notes == []
 
 
 def make_research_with_a_requirement() -> Research:
@@ -370,3 +379,21 @@ def make_research_with_every_page(status: SourceStatus) -> Research:
     page = research.areas[0].sources[0].model_copy(update={"status": status, "problem": problem})
     area = research.areas[0].model_copy(update={"sources": [page]})
     return research.model_copy(update={"areas": [area]})
+
+
+def make_research_with_a_noted_requirement() -> Research:
+    """make_research_with_a_requirement(), with step 5's notes: on its requirement, and overall."""
+    research = make_research_with_a_requirement()
+    area = research.areas[0]
+    note = ReviewNote(
+        kind="not_a_customer_check",
+        note="This is about the bank's records, not the customer.",
+        requirements=area.requirements,
+    )
+    missing = ReviewNote(
+        kind="missing",
+        note="The admin asked for sanctions screening, and no area covers it.",
+        requirements=[],
+    )
+    noted_area = area.model_copy(update={"notes": [note]})
+    return research.model_copy(update={"areas": [noted_area], "notes": [missing]})

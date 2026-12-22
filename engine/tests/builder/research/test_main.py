@@ -5,7 +5,7 @@ from structlog.testing import capture_logs
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.research.main import research_sources
-from casefile.builder.research.schema import SearchPlan, SourcePicks
+from casefile.builder.research.schema import AskedCheck, SearchPlan, SourcePicks
 from casefile.config import settings
 from casefile.errors import AIError, SearchError
 from casefile.pipeline import Research, ResearchArea
@@ -73,6 +73,7 @@ async def test_returns_each_area_with_the_pages_picked_for_it(fake_model: FakeMo
 async def test_accepts_whichever_areas_the_model_picks(fake_model: FakeModelClient) -> None:
     only_identity = SearchPlan(
         intent=INTENT,
+        asked_checks=[],
         official_sites=OFFICIAL_SITES,
         areas=[make_planned_area("identity", queries=["SAMA KYC identity"])],
     )
@@ -94,12 +95,40 @@ async def test_asks_again_naming_the_areas_with_no_searches(fake_model: FakeMode
 
 
 async def test_asks_again_when_the_plan_has_no_areas(fake_model: FakeModelClient) -> None:
-    no_areas = SearchPlan(intent=INTENT, official_sites=OFFICIAL_SITES, areas=[])
+    no_areas = SearchPlan(intent=INTENT, asked_checks=[], official_sites=OFFICIAL_SITES, areas=[])
     fake_model.answers.extend([no_areas, make_search_plan(), make_picks()])
 
     await research_sources(REQUEST)
 
     assert "Your last plan was incomplete: it has no areas." in fake_model.questions[1].content
+
+
+async def test_asks_again_when_a_check_the_admin_asked_for_has_no_area(
+    fake_model: FakeModelClient,
+) -> None:
+    sanctions_check = AskedCheck(check="screen them against sanctions lists", area="sanctions")
+    plan = make_search_plan()
+    missing_sanctions = plan.model_copy(update={"asked_checks": [sanctions_check]})
+    fake_model.answers.extend([missing_sanctions, make_search_plan(), make_picks()])
+
+    await research_sources(REQUEST)
+
+    retry = fake_model.questions[1].content
+    expected = (
+        'the admin asked to "screen them against sanctions lists", but sanctions is not an area'
+    )
+    assert expected in retry
+
+
+async def test_asks_once_when_every_check_the_admin_asked_for_has_an_area(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.extend([make_search_plan(), make_picks()])
+
+    await research_sources(REQUEST)
+
+    asked_prompts = [question.prompt.name for question in fake_model.questions]
+    assert asked_prompts == ["research.plan", "research.pick"]
 
 
 async def test_fails_when_the_plan_is_still_incomplete_after_the_retry(
@@ -121,6 +150,7 @@ async def test_runs_each_areas_searches_up_to_the_limit(
     queries = [f"SAMA KYC identity {number}" for number in range(settings.searches_per_area + 1)]
     plan = SearchPlan(
         intent=INTENT,
+        asked_checks=[],
         official_sites=OFFICIAL_SITES,
         areas=[make_planned_area("identity", queries=queries)],
     )

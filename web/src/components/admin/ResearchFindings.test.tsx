@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import type { Research } from "@/api/builder";
 import { ResearchFindings } from "@/components/admin/ResearchFindings";
-import { EXTRACTED_PIPELINE, SPECIMEN_REQUIREMENT, SPECIMEN_RESEARCH } from "@/test/handlers";
+import {
+  EXTRACTED_PIPELINE,
+  SPECIMEN_CONFLICT_NOTE,
+  SPECIMEN_FIXED_NOTE,
+  SPECIMEN_REQUIREMENT,
+  SPECIMEN_RESEARCH,
+} from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 
 const PAGE = {
@@ -29,12 +35,6 @@ function researchWith(changes: Partial<Research["intent"]>, extraArea = false): 
 }
 
 describe("ResearchFindings", () => {
-  it("shows what the admin asked for, in research's own words", () => {
-    renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
-
-    expect(screen.getByText(SPECIMEN_RESEARCH.intent.summary)).toBeInTheDocument();
-  });
-
   it("names each KYC area in plain words, with why the request needs it", () => {
     renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
 
@@ -91,23 +91,6 @@ describe("ResearchFindings", () => {
     );
 
     expect(screen.getByText("2 KYC areas · 2 official pages")).toBeInTheDocument();
-  });
-
-  it("lists the documents the admin named, only when there are some", () => {
-    const { unmount } = renderWithProviders(
-      <ResearchFindings research={researchWith({})} showsRequirements={false} />,
-    );
-    expect(screen.queryByText("Documents you named")).not.toBeInTheDocument();
-    unmount();
-
-    renderWithProviders(
-      <ResearchFindings
-        research={researchWith({ documents: ["passport", "utility bill"] })}
-        showsRequirements={false}
-      />,
-    );
-
-    expect(screen.getByText("passport, utility bill")).toBeInTheDocument();
   });
 
   it("says when research found no official page for an area, and counts it", () => {
@@ -175,10 +158,46 @@ describe("ResearchFindings", () => {
     expect(screen.getByText(/· 1 requirement$/)).toBeInTheDocument();
   });
 
+  it("shows a note on the requirement it is about, and counts what is left to settle", () => {
+    const research = EXTRACTED_PIPELINE.research ?? SPECIMEN_RESEARCH;
+    const areas = research.areas.map((area) => ({ ...area, notes: [SPECIMEN_CONFLICT_NOTE] }));
+    renderWithProviders(<ResearchFindings research={{ ...research, areas }} showsRequirements />);
+
+    const requirements = screen.getByRole("list", { name: "Requirements for Source of funds" });
+    expect(within(requirements).getByText("Pages disagree")).toBeInTheDocument();
+    expect(within(requirements).getByText(SPECIMEN_CONFLICT_NOTE.note)).toBeInTheDocument();
+    expect(screen.getByText("1 requirement · 1 to settle")).toBeInTheDocument();
+  });
+
+  it("shows notes about the whole request above the areas", () => {
+    const research = EXTRACTED_PIPELINE.research ?? SPECIMEN_RESEARCH;
+    const missing = { ...SPECIMEN_CONFLICT_NOTE, kind: "missing" as const, requirements: [] };
+    renderWithProviders(
+      <ResearchFindings research={{ ...research, notes: [missing] }} showsRequirements />,
+    );
+
+    const notes = screen.getByRole("list", { name: "Notes for the whole request" });
+    expect(within(notes).getByText("Something you asked for is missing")).toBeInTheDocument();
+  });
+
+  it("folds the mistakes Casefile fixed into one line, apart from the questions", () => {
+    const research = EXTRACTED_PIPELINE.research ?? SPECIMEN_RESEARCH;
+    renderWithProviders(
+      <ResearchFindings
+        research={{ ...research, notes: [SPECIMEN_FIXED_NOTE] }}
+        showsRequirements
+      />,
+    );
+
+    expect(screen.getByText("Casefile fixed 1 mistake in what it read")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Notes for the whole request" })).toBeNull();
+  });
+
   it("leaves the requirements out before step 5 has listed them", () => {
     renderWithProviders(<ResearchFindings research={researchWith({})} showsRequirements={false} />);
 
     expect(screen.queryByText("What the pages require")).not.toBeInTheDocument();
     expect(screen.queryByText("No requirement found")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Notes for Source of funds" })).toBeNull();
   });
 });

@@ -1,6 +1,5 @@
 import { Check, LoaderCircle, Minus, X } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import type { SetupStep, StepState } from "@/lib/setupSteps";
 
@@ -35,51 +34,58 @@ const MARKER_CLASSES: Record<StepState, string> = {
   later: "border-dashed border-border-strong bg-surface text-faint",
 };
 
-const BADGE_CLASSES: Record<StepState, string> = {
-  waiting: "border-border bg-subtle text-muted",
-  running: "bg-primary-soft text-primary",
-  your_turn: "bg-review-soft text-review",
-  done: "bg-pass-soft text-pass",
-  failed: "bg-fail-soft text-fail",
-  skipped: "border-border bg-subtle text-faint",
-  stopped: "border-border bg-subtle text-faint",
-  later: "border-dashed border-border-strong bg-transparent text-faint",
+// The state's words take its colour, beside the marker's icon, so colour is never the only signal.
+const STATE_TEXT_CLASSES: Record<StepState, string> = {
+  waiting: "text-muted",
+  running: "text-primary",
+  your_turn: "text-review",
+  done: "text-pass",
+  failed: "text-fail",
+  skipped: "text-faint",
+  stopped: "text-faint",
+  later: "text-faint",
 };
 
-/** The setup path as a vertical stepper: each step's number or icon, its title and its state. */
+/**
+ * The setup path in one row from md up, and a column below it: each step's marker, its title and
+ * its state in words. Each step's description is there for screen readers; the row stays short.
+ */
 export function SetupSteps({ steps }: SetupStepsProps) {
   return (
-    <ol className="flex flex-col">
+    <ol className="grid gap-3 md:grid-cols-7 md:gap-2">
       {steps.map((step) => {
         const isLater = step.state === "later";
 
         return (
-          <li key={step.number} className="group relative flex gap-4 pb-6 last:pb-0">
+          <li
+            key={step.number}
+            className="group relative flex items-center gap-3 md:flex-col md:gap-2 md:text-center"
+          >
             <span
               aria-hidden
-              className="absolute top-8 bottom-0 left-4 w-px -translate-x-1/2 bg-border group-last:hidden"
+              className="absolute top-4 left-1/2 hidden h-px w-full bg-border group-last:hidden md:block"
             />
-            <span
-              aria-hidden
-              className={cn(
-                "relative flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-caption",
-                MARKER_CLASSES[step.state],
-              )}
-            >
-              <StepMarker step={step} />
+            {/* An opaque ring under the marker, so the line between steps doesn't show through. */}
+            <span aria-hidden className="relative rounded-full bg-surface">
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-caption",
+                  MARKER_CLASSES[step.state],
+                )}
+              >
+                <StepMarker step={step} />
+              </span>
             </span>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-                <span className={cn("font-semibold", isLater && "text-muted")}>
-                  <span className="sr-only">Step {step.number}: </span>
-                  {step.title}
-                </span>
-                <Badge variant="outline" className={BADGE_CLASSES[step.state]}>
-                  {STATE_LABELS[step.state]}
-                </Badge>
-              </div>
-              <p className="text-control text-muted">{step.description}</p>
+            <div className="flex min-w-0 flex-col md:items-center">
+              <span className={cn("text-small font-semibold", isLater && "text-muted")}>
+                <span className="sr-only">Step {step.number}: </span>
+                {step.title}
+              </span>
+              <span className={cn("text-caption", STATE_TEXT_CLASSES[step.state])}>
+                {STATE_LABELS[step.state]}
+              </span>
+              <span className="sr-only">{step.description}</span>
             </div>
           </li>
         );

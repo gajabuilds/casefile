@@ -129,7 +129,7 @@ async def mark_extracting(pipeline_id: str, research: Research) -> None:
 
 
 async def save_requirements(pipeline_id: str, research: Research) -> None:
-    """Save the research with each area's requirements, and mark them ready for the admin."""
+    """Save the research with each area's requirements and notes, and mark them ready to read."""
     values = {"status": REQUIREMENTS_READY, "research": research.model_dump(mode="json")}
     await _update_pipeline(pipeline_id, values)
 

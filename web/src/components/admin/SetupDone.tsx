@@ -44,12 +44,9 @@ export function SetupDone(props: SetupDoneProps) {
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <span className="text-caption text-faint">Pipeline id</span>
-        <code className="w-fit max-w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-quote break-all select-all">
-          {pipelineId}
-        </code>
-      </div>
+      <p className="text-caption font-normal text-faint">
+        Pipeline id <code className="font-mono break-all select-all">{pipelineId}</code>
+      </p>
 
       <Callout tone={next.tone} title={next.title}>
         <p>{next.text}</p>
@@ -80,7 +77,7 @@ function nextStep({ isExtracted, isEditing, handBack, emptyAreas }: NextStepInpu
     return {
       tone: "pass",
       title: "Requirements ready",
-      text: "Each area below lists what its pages require, with the words of the saved page that say so. Drafting the checks from them is the next step. It isn't built yet, so the pipeline waits at step 6.",
+      text: "Answer the questions below. Drafting the checks comes next, and isn't built yet.",
     };
   }
 
@@ -101,13 +98,13 @@ function nextStep({ isExtracted, isEditing, handBack, emptyAreas }: NextStepInpu
     return {
       tone: "review",
       title: "Next: review the sources",
-      text: `No official page was found for ${names}. Add one with Edit sources, or remove the area, before you confirm.`,
+      text: `No official page found for ${names}. Add one in Edit sources, or remove the area.`,
     };
   }
 
   return {
     tone: "review",
     title: "Next: review the sources",
-    text: "Check the KYC areas and pages below. Edit them if something is wrong, then confirm them: the checks will cite only the pages you confirm.",
+    text: "Check the areas and pages below, and edit them if needed. Checks cite only the pages you confirm.",
   };
 }

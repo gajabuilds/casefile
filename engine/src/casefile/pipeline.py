@@ -1,12 +1,13 @@
 """What a KYC pipeline is: its statuses, what its research found, and what its pages require.
 
-Shared by every layer.
+Also the notes step 5 leaves on each area's requirements, for the admin. Shared by every layer.
 """
 
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 from casefile.errors import ErrorCode
 
@@ -15,8 +16,10 @@ from casefile.errors import ErrorCode
 # sources_ready: research found the pages; the admin reviews them next, and may edit them. Also
 #   where saving the pages hands them back, when a page can't be saved or the saving stopped.
 # saving_pages: the admin confirmed the pages, and step 3 saves a copy of each; wait.
-# extracting: every page has its saved copy, and step 4 lists the requirements in each; wait.
-# requirements_ready: each area lists its requirements; the checks are drafted from them next.
+# extracting: every page has its saved copy; step 4 lists the requirements in each, and step 5
+#   checks them as a whole; wait.
+# requirements_ready: each area lists its requirements, with step 5's notes on them; the checks
+#   are drafted from them next.
 # failed: research stopped; error_code says why, and the admin tries again.
 # Drafting and approval add their statuses when they're built (Data Design, section 2).
 PipelineStatus = Literal[
@@ -42,6 +45,33 @@ SourceStatus = Literal["pending", "saved", "blocked"]
 # too_short: too few words to be a regulation, such as an error page. too_long: more words than
 # the steps that read a page in full can take.
 PageProblem = Literal["unreachable", "too_short", "too_long"]
+
+# What a note from step 5 says. Four kinds are mistakes in step 4's reading, which code fixes:
+# not_for_this_request, not_a_customer_check, not_what_the_page_says and duplicate. The others need
+# the admin: they settle them before checks are drafted.
+# gap: an area has no requirement, so its pages don't say what to check. Code finds it.
+# missing: the admin asked for a check or document no requirement covers at all, such as
+#   sanctions screening with no requirement about screening.
+# conflict: two or more requirements disagree, such as two amounts for the same check.
+# unclear: it doesn't say what to check or when, such as "where the risk is higher", unmeasured.
+# not_for_this_request: it is for another kind of customer, product or country, such as
+#   companies when the customers are people.
+# not_a_customer_check: it is about the firm's own systems or records, such as what a receipt shows.
+# out_of_date: its page's own words say it was replaced or repealed.
+# not_what_the_page_says: its plain words say more or less than its quote, such as "must" where
+#   the quote says "may".
+# duplicate: two or more ask for the same thing, so drafting would make the same check twice.
+ReviewNoteKind = Literal[
+    "gap",
+    "missing",
+    "conflict",
+    "unclear",
+    "not_for_this_request",
+    "not_a_customer_check",
+    "out_of_date",
+    "not_what_the_page_says",
+    "duplicate",
+]
 
 
 class Intent(BaseModel):
@@ -88,6 +118,28 @@ class Requirement(BaseModel):
     url: str
 
 
+class ReviewNote(BaseModel):
+    """Something step 5 found about the requirements: a question for the admin, or a fix it made.
+
+    Its requirements are copies of the ones it is about, with their quotes; a gap or a missing note
+    has none. A fix keeps them as they were before the fix, so the admin sees what changed. Code
+    kept the note only because those requirements exist, so it never points at something made up.
+    """
+
+    # The API sends notes inside a pipeline's research, and JSON fields are camelCase: isFixed.
+    # The database keeps Python's names, so a note reads back by either.
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    kind: ReviewNoteKind
+    # What the admin reads first: a short line, at most two on screen.
+    note: str
+    # Why, for the admin who opens it. None on a gap, and on notes saved before it existed.
+    detail: str | None = None
+    # Whether code already fixed it, such as a duplicate removed. If not, the admin settles it.
+    is_fixed: bool = False
+    requirements: list[Requirement]
+
+
 class ResearchArea(BaseModel):
     """A KYC area the request needs, why, its official pages, and what those pages require."""
 
@@ -96,6 +148,8 @@ class ResearchArea(BaseModel):
     sources: list[Source]
     # Empty until step 4 reads the saved pages, and on research saved before it could.
     requirements: list[Requirement] = Field(default_factory=list[Requirement])
+    # Empty until step 5 checks the requirements, and when it found nothing to settle.
+    notes: list[ReviewNote] = Field(default_factory=list[ReviewNote])
 
 
 class Research(BaseModel):
@@ -103,6 +157,9 @@ class Research(BaseModel):
 
     intent: Intent
     areas: list[ResearchArea]
+    # Step 5's notes about the whole request rather than one area: something the admin asked for
+    # that no area covers, and every fix code made. Empty until step 5 checks the requirements.
+    notes: list[ReviewNote] = Field(default_factory=list[ReviewNote])
 
 
 class NewPipeline(BaseModel):

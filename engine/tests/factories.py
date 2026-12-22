@@ -2,7 +2,14 @@
 
 from casefile.ai.tools.web.web_search import SearchResult
 from casefile.builder.extract_requirements.schema import FoundRequirement, FoundRequirements
-from casefile.builder.research.schema import PlannedArea, SearchPlan, SourcePick, SourcePicks
+from casefile.builder.reflect.schema import Flag, FlagKind, Flags
+from casefile.builder.research.schema import (
+    AskedCheck,
+    PlannedArea,
+    SearchPlan,
+    SourcePick,
+    SourcePicks,
+)
 from casefile.pipeline import Intent, Requirement, Research, ResearchArea, Source
 
 INTENT = Intent(
@@ -35,6 +42,9 @@ WEB_ADDRESS_PAGE = SearchResult(
 # The official sites make_search_plan() names.
 OFFICIAL_SITES = ["sama.gov.sa"]
 
+# The check the request in make_search_plan() asks for by name, and the area that covers it.
+ASKED_CHECKS = [AskedCheck(check="verify each customer's identity", area="identity")]
+
 # A quote from each found page, as the model copies it: word for word from the page's content.
 PAGE_QUOTES = {
     IDENTITY_PAGE.url: "verify the national ID of every customer",
@@ -57,7 +67,12 @@ def make_search_plan(*, empty_areas: tuple[str, ...] = ()) -> SearchPlan:
     for area in empty_areas:
         areas.append(make_planned_area(area, queries=[]))
 
-    return SearchPlan(intent=INTENT, official_sites=OFFICIAL_SITES, areas=areas)
+    return SearchPlan(
+        intent=INTENT,
+        asked_checks=ASKED_CHECKS,
+        official_sites=OFFICIAL_SITES,
+        areas=areas,
+    )
 
 
 def make_planned_area(area: str, *, queries: list[str]) -> PlannedArea:
@@ -156,3 +171,26 @@ def make_requirement(url: str = IDENTITY_PAGE.url) -> Requirement:
         quote=IDENTITY_RULE,
         url=url,
     )
+
+
+def make_flag(
+    kind: FlagKind,
+    requirements: list[str],
+    *,
+    area: str | None = None,
+    fixed_description: str | None = None,
+) -> Flag:
+    """One problem as step 5's model names it, with a short note and the detail behind it."""
+    return Flag(
+        kind=kind,
+        requirements=requirements,
+        area=area,
+        note=f"A {kind} problem.",
+        detail=f"Why this is a {kind} problem.",
+        fixed_description=fixed_description,
+    )
+
+
+def make_flags(*flags: Flag) -> Flags:
+    """What step 5's model answers: the flags given, or none, for requirements that are fine."""
+    return Flags(flags=list(flags))

@@ -73,7 +73,7 @@ const STEPS: StepText[] = [
   {
     number: 5,
     title: "Find requirements",
-    description: "Casefile reads each saved page and lists what it requires, in its own words.",
+    description: "Casefile lists what each saved page requires, then notes what to settle.",
   },
   {
     number: 6,

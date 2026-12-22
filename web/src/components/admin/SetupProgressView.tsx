@@ -10,6 +10,8 @@ import { areasWithoutPage, type SourceReview } from "@/lib/sourceReview";
 
 type SetupProgressViewProps = {
   title: string;
+  /** The line under the title, such as the request's product, customer and country. */
+  description: string;
   phase: SetupPhase;
   request: Omit<SetupPipelineRequest, "sources">;
   /** The pages the admin gave; null when they aren't known, as the engine doesn't keep them. */
@@ -27,9 +29,12 @@ type SetupProgressViewProps = {
   onBackToPipelines: () => void;
 };
 
-/** A setup on its way through the engine, beside the request it was given. */
+/**
+ * A setup on its way through the engine, in reading order on one column: what it is, the request
+ * folded to a line, where the setup stands, then what research found.
+ */
 export function SetupProgressView(props: SetupProgressViewProps) {
-  const { title, request, sources, research, ...progress } = props;
+  const { title, description, request, sources, research, ...progress } = props;
   // Nothing is saved until the check passes, so leaving during it would lose the request. Once
   // saved, the pipeline is in the list, so the way back is there for every other phase.
   const canLeave = progress.phase !== "checking";
@@ -37,22 +42,15 @@ export function SetupProgressView(props: SetupProgressViewProps) {
   const researchCard = researchCardFor(research, progress.review, progress.phase === "extracted");
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         {canLeave && <BackLink label="Pipelines" onSelect={progress.onBackToPipelines} />}
-        <PageHeader
-          title={title}
-          description={`${request.product} · ${request.customer} · ${request.country}`}
-        />
+        <PageHeader title={title} description={description} />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_var(--container-xs)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <SetupProgress {...progress} emptyAreas={emptyAreas} />
-          {researchCard}
-        </div>
-        <RequestSummary request={request} sources={sources} />
-      </div>
+      <RequestSummary request={request} sources={sources} intent={research?.intent ?? null} />
+      <SetupProgress {...progress} emptyAreas={emptyAreas} />
+      {researchCard}
     </div>
   );
 }

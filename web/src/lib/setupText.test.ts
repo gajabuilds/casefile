@@ -33,7 +33,7 @@ describe("setupHeaderFor", () => {
     expect(setupHeaderFor("extracted")).toEqual({
       tone: "done",
       title: "Requirements ready",
-      subtitle: "Each area lists what its pages require, quoted from the saved copies.",
+      subtitle: "Each area lists what its pages require, quoted, with anything to settle first.",
     });
   });
 

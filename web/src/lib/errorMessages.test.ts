@@ -71,7 +71,7 @@ describe("saveErrorMessage", () => {
     const message = saveErrorMessage("pages_blocked");
 
     expect(message.title).toBe("Some pages couldn't be saved");
-    expect(message.action).toMatch(/confirm the sources again/);
+    expect(message.action).toMatch(/then confirm again/);
   });
 
   it("tells the admin their sources are kept when the page reader didn't answer", () => {

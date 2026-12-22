@@ -58,7 +58,7 @@ const HEADERS: Record<SetupPhase, SetupHeaderText> = {
   extracted: {
     tone: "done",
     title: "Requirements ready",
-    subtitle: "Each area lists what its pages require, quoted from the saved copies.",
+    subtitle: "Each area lists what its pages require, quoted, with anything to settle first.",
   },
   extract_failed: {
     tone: "failed",
@@ -98,15 +98,15 @@ const RUNNING_NOTES: Partial<Record<SetupPhase, RunningNote>> = {
   checking: CHECKING_NOTE,
   researching: {
     title: "Research runs in the background",
-    text: "The request is saved. This page asks the engine every few seconds how research is going.",
+    text: "The request is saved. This page updates by itself as research goes.",
   },
   saving: {
     title: "Saving runs in the background",
-    text: "Casefile reads each page you confirmed and keeps a copy. This page asks the engine every few seconds how it's going.",
+    text: "Casefile reads and saves each page you confirmed. This page updates by itself.",
   },
   extracting: {
     title: "Finding the requirements runs in the background",
-    text: "Casefile reads each saved page and lists what it requires for its areas, quoting the page. This page asks the engine every few seconds how it's going.",
+    text: "Casefile lists what each saved page requires, then fixes its own mistakes. This page updates by itself.",
   },
 };
 

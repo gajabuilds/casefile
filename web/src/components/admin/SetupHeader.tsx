@@ -19,8 +19,9 @@ const ICON_CLASSES: Record<HeaderTone, string> = {
 };
 
 /**
- * The top of the setup card: an icon for the state, what is happening, and a real clock. The
- * clock is left out when the time isn't known, such as for a pipeline opened after it ended.
+ * The status line at the top of the setup card: an icon for the state, what is happening, and a
+ * real clock. The clock is left out when the time isn't known, such as for a pipeline opened
+ * after it ended.
  */
 export function SetupHeader({ phase, elapsedSeconds }: SetupHeaderProps) {
   const { tone, title, subtitle } = setupHeaderFor(phase);
@@ -29,19 +30,19 @@ export function SetupHeader({ phase, elapsedSeconds }: SetupHeaderProps) {
   const hasClock = elapsedSeconds !== null;
 
   return (
-    <div className="flex flex-wrap items-start gap-4 border-b border-border p-6 sm:px-8">
+    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-4 sm:px-6">
       <span
         className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-md",
+          "flex size-8 shrink-0 items-center justify-center rounded-md",
           ICON_CLASSES[tone],
         )}
       >
-        <Icon size={20} aria-hidden className={cn(isRunning && "animate-spin")} />
+        <Icon size={16} aria-hidden className={cn(isRunning && "animate-spin")} />
       </span>
 
-      <div aria-live="polite" className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="text-heading">{title}</h2>
-        <p className="text-control text-muted">{subtitle}</p>
+      <div aria-live="polite" className="flex min-w-0 flex-1 flex-col">
+        <h2 className="text-control font-semibold">{title}</h2>
+        <p className="text-small text-muted">{subtitle}</p>
       </div>
 
       {hasClock && <SetupClock isRunning={isRunning} elapsedSeconds={elapsedSeconds} />}

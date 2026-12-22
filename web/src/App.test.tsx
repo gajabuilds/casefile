@@ -136,7 +136,8 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: "Check and research again" }));
 
-    expect(await screen.findByRole("heading", { name: "KYC pipeline" })).toBeInTheDocument();
+    const title = "Saudi Arabia · Investment account";
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     expect(window.location.search).toBe(PIPELINE_SEARCH);
     expect(paths).toEqual([`/api/v1/pipelines/${PIPELINE_ID}/research`]);
   });
