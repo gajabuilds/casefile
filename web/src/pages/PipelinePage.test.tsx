@@ -11,6 +11,8 @@ import {
   pipelineNeverAnswers,
   pipelineResearching,
   pipelineResearchingOnce,
+  researchAnswers,
+  researchFailedUntilTriedAgain,
   SPECIMEN_PIPELINE,
   SPECIMEN_RESEARCH,
   TRACE_ID,
@@ -22,7 +24,12 @@ import { server } from "@/test/server";
 function renderPage(traceId: string | null = null) {
   const actions = { onBack: vi.fn(), onEditRequest: vi.fn(), onSetUpAnother: vi.fn() };
   const rendered = renderWithProviders(
-    <PipelinePage pipelineId={PIPELINE_ID} traceId={traceId} {...actions} />,
+    <PipelinePage
+      pipelineId={PIPELINE_ID}
+      traceId={traceId}
+      researchStartedAt={null}
+      {...actions}
+    />,
   );
 
   return { ...rendered, actions };
@@ -120,12 +127,12 @@ describe("PipelinePage", () => {
     expect(screen.getByRole("timer")).toHaveAccessibleName(/^Took: /);
   });
 
-  it("shows why research failed, with no retry, and sends the request back to edit", async () => {
+  it("shows why research failed, with Try again, and sends the request back to edit", async () => {
     server.use(pipelineFailed("search_unavailable"));
     const { user, actions } = renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Research didn't finish");
-    expect(screen.queryByRole("button", { name: /Retry|Try again/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Edit request" }));
 
@@ -136,6 +143,51 @@ describe("PipelinePage", () => {
       instruction: SPECIMEN_PIPELINE.instruction,
       sources: "",
     });
+  });
+
+  it("tries a failed research again with the saved request, and follows the new research", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      ...researchFailedUntilTriedAgain("search_unavailable", (body) => {
+        bodies.push(body);
+      }),
+    );
+    const { user } = renderPage();
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Researching official sources" }),
+    ).toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        country: SPECIMEN_PIPELINE.country,
+        customer: SPECIMEN_PIPELINE.customer,
+        product: SPECIMEN_PIPELINE.product,
+        instruction: SPECIMEN_PIPELINE.instruction,
+        sources: [],
+      },
+    ]);
+  });
+
+  it("says research is already running when the engine refuses to start it again", async () => {
+    server.use(pipelineFailed("interrupted"), researchAnswers(409, { detail: "still running" }));
+    const { user } = renderPage();
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Research is already running")).toBeInTheDocument();
+  });
+
+  it("sends a finished pipeline's request back to edit", async () => {
+    const { user, actions } = renderPage();
+    await screen.findByRole("heading", { name: "Pipeline set up" });
+
+    await user.click(screen.getByRole("button", { name: "Edit request" }));
+
+    expect(actions.onEditRequest).toHaveBeenCalledOnce();
   });
 
   it("sets up another pipeline, or goes back to the list, from a finished setup", async () => {

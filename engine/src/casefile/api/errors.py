@@ -5,13 +5,20 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from casefile.errors import AIError, NotFoundError, RequestRejectedError, SearchError
+from casefile.errors import (
+    AIError,
+    ConflictError,
+    NotFoundError,
+    RequestRejectedError,
+    SearchError,
+)
 
 
 def add_error_handlers(app: FastAPI) -> None:
     """Register a handler for each engine error."""
     app.add_exception_handler(RequestRejectedError, reject_request)
     app.add_exception_handler(NotFoundError, report_not_found)
+    app.add_exception_handler(ConflictError, report_conflict)
     app.add_exception_handler(AIError, report_ai_failure)
     app.add_exception_handler(SearchError, report_search_failure)
 
@@ -28,6 +35,13 @@ async def report_not_found(request: Request, error: Exception) -> JSONResponse:
     del request  # FastAPI passes it; the response doesn't need it.
     assert isinstance(error, NotFoundError)
     return JSONResponse({"detail": str(error)}, status_code=HTTPStatus.NOT_FOUND)
+
+
+async def report_conflict(request: Request, error: Exception) -> JSONResponse:
+    """The action doesn't fit where the record stands: 409, so the caller waits, then asks again."""
+    del request  # FastAPI passes it; the response doesn't need it.
+    assert isinstance(error, ConflictError)
+    return JSONResponse({"detail": str(error)}, status_code=HTTPStatus.CONFLICT)
 
 
 async def report_ai_failure(request: Request, error: Exception) -> JSONResponse:

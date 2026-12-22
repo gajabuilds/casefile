@@ -10,6 +10,7 @@ export const PIPELINE_ID = "pip_01JFSYNTHETICSPECIMEN0000";
 const HEALTH_PATH = "/api/v1/health";
 const PIPELINES_PATH = "/api/v1/pipelines";
 const PIPELINE_PATH = "/api/v1/pipelines/:pipelineId";
+const RESEARCH_PATH = "/api/v1/pipelines/:pipelineId/research";
 const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
 
 /** What research finds for every test pipeline: one area, with one official page. */
@@ -101,6 +102,9 @@ export const handlers = [
   }),
   http.get(PIPELINE_PATH, () => {
     return HttpResponse.json(SPECIMEN_PIPELINE, { headers: TRACE_HEADERS });
+  }),
+  http.post(RESEARCH_PATH, () => {
+    return HttpResponse.json(ACCEPTED, { status: 202, headers: TRACE_HEADERS });
   }),
 ];
 
@@ -204,4 +208,43 @@ export function pipelineFailed(errorCode: string) {
 /** No pipeline has the id the app asks for. */
 export function pipelineMissing() {
   return pipelineAnswers(404, { detail: `pipeline ${PIPELINE_ID}: not found` });
+}
+
+/** The research-again route answers with this status and body, as the engine would. */
+export function researchAnswers(status: number, body: JsonBodyType) {
+  return http.post(RESEARCH_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
+}
+
+/** The research-again route accepts, and hands each request's address and body to `onRequest`. */
+export function researchRecords(onRequest: (path: string, body: unknown) => void) {
+  return http.post(RESEARCH_PATH, async ({ request }) => {
+    const body: unknown = await request.json();
+    onRequest(new URL(request.url).pathname, body);
+    return HttpResponse.json(ACCEPTED, { status: 202, headers: TRACE_HEADERS });
+  });
+}
+
+/**
+ * The pipeline's research failed with this code, until the app asks to research it again: from
+ * then on it is researching. Each research request's body goes to `onRequest`.
+ */
+export function researchFailedUntilTriedAgain(
+  errorCode: string,
+  onRequest: (body: unknown) => void,
+) {
+  let isTriedAgain = false;
+
+  return [
+    http.get(PIPELINE_PATH, () => {
+      const failed = { ...RESEARCHING, status: "failed", errorCode };
+      return HttpResponse.json(isTriedAgain ? RESEARCHING : failed, { headers: TRACE_HEADERS });
+    }),
+    http.post(RESEARCH_PATH, async ({ request }) => {
+      onRequest(await request.json());
+      isTriedAgain = true;
+      return HttpResponse.json(ACCEPTED, { status: 202, headers: TRACE_HEADERS });
+    }),
+  ];
 }

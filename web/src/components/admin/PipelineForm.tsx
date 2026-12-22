@@ -20,11 +20,13 @@ type PipelineFormProps = {
   onChange: (values: PipelineFormValues) => void;
   onSubmit: (values: PipelineFormValues) => void;
   onCancel: () => void;
+  /** What sending does: set up a new pipeline, or research an edited one again. */
+  submitLabel: string;
 };
 
 /** The admin's request for a pipeline, checked in the browser the same way the engine checks it. */
 export function PipelineForm(props: PipelineFormProps) {
-  const { values, serverErrors, serverTraceId, onChange, onSubmit, onCancel } = props;
+  const { values, serverErrors, serverTraceId, onChange, onSubmit, onCancel, submitLabel } = props;
   const [hasTriedSubmit, setHasTriedSubmit] = useState(false);
 
   const browserErrors = hasTriedSubmit ? validatePipelineForm(values) : {};
@@ -73,7 +75,7 @@ export function PipelineForm(props: PipelineFormProps) {
           Cancel
         </Button>
         <Button type="submit">
-          Set up pipeline
+          {submitLabel}
           <ArrowRight />
         </Button>
       </div>

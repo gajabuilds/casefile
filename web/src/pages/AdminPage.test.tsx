@@ -2,26 +2,33 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PipelineFormValues } from "@/lib/pipelineForm";
+import { type PipelineFormValues, toPipelineFormValues } from "@/lib/pipelineForm";
 import { AdminPage } from "@/pages/AdminPage";
 import {
   listAnswers,
   listNeverAnswers,
   listSpecimens,
   PIPELINE_ID,
+  researchRecords,
   setupAnswers,
   setupNeverAnswers,
   setupRecords,
   setupUnreachable,
+  SPECIMEN_PIPELINE,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 import { server } from "@/test/server";
 
 /** The Pipelines page as App shows it, with each way out recorded. */
-function renderPage(draft: PipelineFormValues | null = null) {
+function renderPage(
+  draft: PipelineFormValues | null = null,
+  editingPipelineId: string | null = null,
+) {
   const actions = { onPipelineCreated: vi.fn(), onOpenPipeline: vi.fn() };
-  const rendered = renderWithProviders(<AdminPage draft={draft} {...actions} />);
+  const rendered = renderWithProviders(
+    <AdminPage draft={draft} editingPipelineId={editingPipelineId} {...actions} />,
+  );
 
   return { ...rendered, actions };
 }
@@ -255,5 +262,31 @@ describe("AdminPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Set up your first KYC process" }),
     ).toBeInTheDocument();
+  });
+
+  it("sends an edited request to research its own pipeline again", async () => {
+    const paths: string[] = [];
+    server.use(
+      researchRecords((path) => {
+        paths.push(path);
+      }),
+    );
+    const { user, actions } = renderPage(toPipelineFormValues(SPECIMEN_PIPELINE), PIPELINE_ID);
+    expect(screen.getByRole("heading", { name: "Edit request" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Check and research again" }));
+
+    await waitFor(() => {
+      expect(actions.onPipelineCreated).toHaveBeenCalledWith(PIPELINE_ID, TRACE_ID);
+    });
+    expect(paths).toEqual([`/api/v1/pipelines/${PIPELINE_ID}/research`]);
+  });
+
+  it("goes back to the pipeline it edits, not to the list", async () => {
+    const { user, actions } = renderPage(toPipelineFormValues(SPECIMEN_PIPELINE), PIPELINE_ID);
+
+    await user.click(screen.getByRole("button", { name: "KYC pipeline" }));
+
+    expect(actions.onOpenPipeline).toHaveBeenCalledWith(PIPELINE_ID);
   });
 });

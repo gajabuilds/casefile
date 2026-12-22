@@ -68,6 +68,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pipelines/{pipeline_id}/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Research a pipeline again
+         * @description Researches a pipeline whose research has finished or failed, under the same id. With the words it was saved with (Try again), research runs again. With changed words (Edit request), step 1 checks them first: rejected words change nothing. The old research is replaced: fetch the pipeline until its status is sources_ready or failed.
+         */
+        post: operations["start_research_api_v1_pipelines__pipeline_id__research_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -168,8 +188,9 @@ export interface components {
         };
         /**
          * PipelineItem
-         * @description One pipeline in the list: what was asked for, and where it stands. Its research is left
-         *     out; fetch the pipeline by its id for that.
+         * @description One pipeline in the list: what was asked for, and where it stands.
+         *
+         *     Its research is left out: fetch the pipeline by its id for that.
          */
         PipelineItem: {
             /** Pipelineid */
@@ -260,6 +281,40 @@ export interface components {
             reason: string;
             /** Quote */
             quote?: string | null;
+        };
+        /**
+         * StartResearchRequest
+         * @description The pipeline's request, as saved for Try again or changed for Edit request.
+         *
+         *     The same fields and rules as a new pipeline's request: camelCase, unknown fields rejected.
+         */
+        StartResearchRequest: {
+            /** Country */
+            country: string;
+            /** Customer */
+            customer: string;
+            /** Product */
+            product: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: string[];
+            /** Instruction */
+            instruction: string;
+        };
+        /**
+         * StartResearchResponse
+         * @description The pipeline, researching again under the same id.
+         */
+        StartResearchResponse: {
+            /** Pipelineid */
+            pipelineId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "researching" | "sources_ready" | "failed";
         };
         /** ValidationError */
         ValidationError: {
@@ -396,6 +451,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    start_research_api_v1_pipelines__pipeline_id__research_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartResearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartResearchResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline's research is still running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A field is missing or invalid, or the changed request is not about KYC */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The AI couldn't check the changed request, even after its retry */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,18 +1,26 @@
 import { useState } from "react";
 
 import type { FetchPipelineResponse } from "@/api/builder";
+import type { ApiError } from "@/api/client";
 import { PipelineUnavailable } from "@/components/admin/PipelineUnavailable";
 import { SetupProgressView } from "@/components/admin/SetupProgressView";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { usePipelineProgress } from "@/hooks/usePipelineProgress";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
-import { type PipelineFormValues, toPipelineFormValues } from "@/lib/pipelineForm";
+import { useStartResearch } from "@/hooks/useStartResearch";
+import {
+  type PipelineFormValues,
+  toPipelineFormValues,
+  toPipelineRequest,
+} from "@/lib/pipelineForm";
 import { isSetupRunning, type SetupFailure, type SetupPhase } from "@/lib/setupSteps";
 
 type PipelinePageProps = {
   pipelineId: string;
   /** The trace id of the call that created the pipeline: known only in the tab that sent it. */
   traceId: string | null;
+  /** When this tab started the pipeline's research, for its clock; null when it didn't. */
+  researchStartedAt: number | null;
   onBack: () => void;
   onEditRequest: (values: PipelineFormValues) => void;
   onSetUpAnother: () => void;
@@ -53,15 +61,29 @@ export function PipelinePage({ pipelineId, ...actions }: PipelinePageProps) {
 }
 
 function OpenedPipeline(props: OpenedPipelineProps) {
-  const { pipeline, phase, failure, traceId, onRetry, onBack, onEditRequest, onSetUpAnother } =
-    props;
+  const { pipeline, phase, failure, onRetry, onBack, onEditRequest, onSetUpAnother } = props;
+  const research = useStartResearch();
   const isRunning = isSetupRunning(phase);
-  // How long research took is known only if this page watched it run. A pipeline opened after
-  // its research ended has no clock: the time since it was created would be wrong.
-  const [hasWatchedResearch] = useState(isRunning);
-  const elapsedSeconds = useElapsedSeconds(Date.parse(pipeline.createdAt), isRunning);
-  // Researching the same pipeline again isn't built yet. A read that failed can be tried again.
+  // How long research takes is known only from when this tab saw it start. A pipeline opened
+  // mid-research counts from its creation; one opened after its research ended has no clock.
+  const [clockStartedAt, setClockStartedAt] = useState(() => {
+    const openedRunningAt = isRunning ? Date.parse(pipeline.createdAt) : null;
+    return props.researchStartedAt ?? openedRunningAt;
+  });
+  const elapsedSeconds = useElapsedSeconds(clockStartedAt ?? 0, isRunning);
+  // A failed research is tried again under the same id; a read that failed is read again.
   const hasResearchFailed = pipeline.status === "failed";
+  // When Try again itself fails, the page says why, in place of the research's reason.
+  const tryAgainError = research.error;
+  const shownFailure = tryAgainError === null ? failure : failureOf(tryAgainError);
+
+  function handleTryAgain() {
+    const request = toPipelineRequest(toPipelineFormValues(pipeline));
+    const onSuccess = () => {
+      setClockStartedAt(Date.now());
+    };
+    research.mutate({ pipelineId: pipeline.pipelineId, request }, { onSuccess });
+  }
 
   return (
     <SetupProgressView
@@ -69,12 +91,12 @@ function OpenedPipeline(props: OpenedPipelineProps) {
       phase={phase}
       request={pipeline}
       sources={null}
-      elapsedSeconds={hasWatchedResearch ? elapsedSeconds : null}
+      elapsedSeconds={clockStartedAt === null ? null : elapsedSeconds}
       pipelineId={pipeline.pipelineId}
       research={pipeline.research}
-      failure={failure}
-      traceId={traceId}
-      onRetry={hasResearchFailed ? null : onRetry}
+      failure={shownFailure}
+      traceId={research.data?.traceId ?? tryAgainError?.traceId ?? props.traceId}
+      onRetry={hasResearchFailed ? handleTryAgain : onRetry}
       onEditRequest={() => {
         onEditRequest(toPipelineFormValues(pipeline));
       }}
@@ -82,4 +104,9 @@ function OpenedPipeline(props: OpenedPipelineProps) {
       onBackToPipelines={onBack}
     />
   );
+}
+
+/** A failed call's code and reason, as the setup card shows a failure. */
+function failureOf(error: ApiError): SetupFailure {
+  return { code: error.code, reason: error.reason };
 }

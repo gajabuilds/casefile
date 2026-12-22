@@ -8,7 +8,7 @@ import {
   type SetupState,
   useSetupPipeline,
 } from "@/hooks/useSetupPipeline";
-import { PIPELINE_ID, setupAnswers, TRACE_ID } from "@/test/handlers";
+import { PIPELINE_ID, researchRecords, setupAnswers, TRACE_ID } from "@/test/handlers";
 import { renderHookWithProviders } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -82,7 +82,7 @@ describe("setupFailureOf", () => {
 describe("useSetupPipeline", () => {
   it("hands over the new pipeline's id and trace id once the request is accepted", async () => {
     const onAccepted = vi.fn();
-    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted));
+    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted, null));
 
     act(() => {
       result.current.mutate(REQUEST);
@@ -97,7 +97,7 @@ describe("useSetupPipeline", () => {
   it("is rejected, with the engine's reason, when the request isn't about KYC", async () => {
     server.use(setupAnswers(422, { detail: "Not KYC." }));
     const onAccepted = vi.fn();
-    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted));
+    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted, null));
 
     act(() => {
       result.current.mutate(REQUEST);
@@ -108,5 +108,25 @@ describe("useSetupPipeline", () => {
     });
     expect(result.current.failure).toEqual({ code: "request_rejected", reason: "Not KYC." });
     expect(onAccepted).not.toHaveBeenCalled();
+  });
+
+  it("sends an edited request to research its own pipeline again, not to a new one", async () => {
+    const paths: string[] = [];
+    server.use(
+      researchRecords((path) => {
+        paths.push(path);
+      }),
+    );
+    const onAccepted = vi.fn();
+    const { result } = renderHookWithProviders(() => useSetupPipeline(onAccepted, PIPELINE_ID));
+
+    act(() => {
+      result.current.mutate(REQUEST);
+    });
+
+    await waitFor(() => {
+      expect(onAccepted).toHaveBeenCalledWith(PIPELINE_ID, TRACE_ID);
+    });
+    expect(paths).toEqual([`/api/v1/pipelines/${PIPELINE_ID}/research`]);
   });
 });

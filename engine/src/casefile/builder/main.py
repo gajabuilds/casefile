@@ -12,10 +12,12 @@ from typing import Protocol
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.receive.main import receive_request
 from casefile.builder.research.main import research_sources
-from casefile.errors import AIError, ErrorCode, SearchError
+from casefile.errors import AIError, ConflictError, ErrorCode, SearchError
 from casefile.pipeline import NewPipeline, Pipeline
 from casefile.store.repository.pipeline import (
     create_pipeline,
+    get_pipeline,
+    restart_research,
     save_research,
     save_research_failure,
 )
@@ -40,17 +42,35 @@ async def setup_pipeline(request: PipelineRequest, background_tasks: TaskRunner)
     await receive_request(request)
 
     # Accepted: save it, researching, so the admin can follow its research.
-    new_pipeline = NewPipeline(
-        country=request.country,
-        customer=request.customer,
-        product=request.product,
-        instruction=request.instruction,
-    )
-    pipeline = await create_pipeline(new_pipeline)
+    pipeline = await create_pipeline(new_pipeline_from(request))
 
     # 2. Research, in the background: it takes a minute or two, and the admin polls the pipeline.
     background_tasks.add_task(research_pipeline, pipeline, request)
     return pipeline
+
+
+async def start_research(
+    pipeline_id: str, request: PipelineRequest, background_tasks: TaskRunner
+) -> Pipeline:
+    """Research a saved pipeline again: from step 1 when the admin changed its words, else step 2.
+
+    The engine compares the words itself, so no caller can skip step 1 with new words.
+    """
+    pipeline = await get_pipeline(pipeline_id)
+    ensure_research_finished(pipeline)
+
+    # 1. Receive request, for new words only: step 1 accepted the saved words already. Rejected
+    # words raise here, and the pipeline keeps its words and research.
+    is_request_changed = new_pipeline_from(request) != new_pipeline_from(pipeline)
+    if is_request_changed:
+        await receive_request(request)
+
+    # Accepted: save the words and clear the old research, which answered them.
+    restarted = await restart_research(pipeline_id, new_pipeline_from(request))
+
+    # 2. Research, in the background, as for a new pipeline.
+    background_tasks.add_task(research_pipeline, restarted, request)
+    return restarted
 
 
 async def research_pipeline(pipeline: Pipeline, request: PipelineRequest) -> None:
@@ -72,3 +92,21 @@ async def research_pipeline(pipeline: Pipeline, request: PipelineRequest) -> Non
         raise
 
     await save_research(pipeline.pipeline_id, research)
+
+
+def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
+    """The words step 1 checks and research works from. Research doesn't read the admin's pages."""
+    return NewPipeline(
+        country=request.country,
+        customer=request.customer,
+        product=request.product,
+        instruction=request.instruction,
+    )
+
+
+def ensure_research_finished(pipeline: Pipeline) -> None:
+    """Raise ConflictError while the pipeline's research still runs: one research at a time."""
+    is_researching = pipeline.status == "researching"
+    if is_researching:
+        message = f"pipeline {pipeline.pipeline_id}: its research is still running"
+        raise ConflictError(message)

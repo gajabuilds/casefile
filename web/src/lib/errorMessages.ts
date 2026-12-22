@@ -43,6 +43,11 @@ const MESSAGES: Record<string, ErrorMessage> = {
     title: "Can't reach the engine",
     action: "Check that Casefile is running with `make dev`, then try again.",
   },
+  // Researching a pipeline whose research still runs: one research at a time.
+  conflict: {
+    title: "Research is already running",
+    action: "Wait for it to finish. This page shows the result as soon as it's ready.",
+  },
   // Pipelines are the only thing the app opens by id so far.
   not_found: {
     title: "This pipeline doesn't exist",

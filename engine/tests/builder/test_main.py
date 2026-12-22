@@ -7,10 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder import main as builder
 from casefile.builder.receive.schema import ScopeVerdict
-from casefile.errors import ErrorCode, RequestRejectedError, SearchError
+from casefile.errors import ConflictError, ErrorCode, RequestRejectedError, SearchError
 from casefile.pipeline import Pipeline
 from casefile.store.database.tables.pipelines import pipelines
-from casefile.store.repository.pipeline import get_pipeline
+from casefile.store.repository.pipeline import (
+    create_pipeline,
+    get_pipeline,
+    save_research_failure,
+)
 from tests.factories import make_found_pages, make_picks, make_search_plan
 from tests.fakes.model_client import FakeModelClient
 from tests.fakes.task_runner import FakeTaskRunner
@@ -24,6 +28,9 @@ REQUEST = PipelineRequest(
     product="investment account",
     instruction="Onboard Saudi investors with identity checks.",
 )
+
+# The admin's Edit request: the same KYC process, for companies instead of individuals.
+CHANGED_REQUEST = REQUEST.model_copy(update={"customer": "company"})
 
 IN_SCOPE = ScopeVerdict(reason="KYC.", in_scope=True)
 OUT_OF_SCOPE = ScopeVerdict(reason="Not KYC.", in_scope=False)
@@ -138,6 +145,82 @@ async def test_research_saves_engine_error_and_raises_when_a_bug_stops_it(
     researched = await get_pipeline(pipeline.pipeline_id)
     assert researched.status == "failed"
     assert researched.error_code == ErrorCode.ENGINE_ERROR
+
+
+async def test_start_research_goes_straight_to_research_when_the_words_are_unchanged(
+    fake_model: FakeModelClient,
+) -> None:
+    failed = await make_failed_pipeline()
+    background_tasks = FakeTaskRunner()
+
+    restarted = await builder.start_research(failed.pipeline_id, REQUEST, background_tasks)
+
+    assert restarted.status == "researching"
+    assert restarted.error_code is None
+    assert fake_model.questions == []
+    assert len(background_tasks.tasks) == 1
+
+
+async def test_start_research_checks_changed_words_at_step_1_then_saves_them(
+    fake_model: FakeModelClient,
+) -> None:
+    failed = await make_failed_pipeline()
+    fake_model.answers.append(IN_SCOPE)
+
+    await builder.start_research(failed.pipeline_id, CHANGED_REQUEST, FakeTaskRunner())
+
+    saved = await get_pipeline(failed.pipeline_id)
+    assert [question.prompt.name for question in fake_model.questions] == ["receive"]
+    assert saved.customer == "company"
+    assert saved.status == "researching"
+
+
+async def test_start_research_changes_nothing_when_step_1_rejects_the_changed_words(
+    fake_model: FakeModelClient,
+) -> None:
+    failed = await make_failed_pipeline()
+    fake_model.answers.append(OUT_OF_SCOPE)
+    background_tasks = FakeTaskRunner()
+
+    with pytest.raises(RequestRejectedError):
+        await builder.start_research(failed.pipeline_id, CHANGED_REQUEST, background_tasks)
+
+    assert await get_pipeline(failed.pipeline_id) == failed
+    assert background_tasks.tasks == []
+
+
+async def test_start_research_raises_conflict_while_the_research_still_runs(
+    fake_model: FakeModelClient,
+) -> None:
+    researching = await create_pipeline(builder.new_pipeline_from(REQUEST))
+
+    with pytest.raises(ConflictError):
+        await builder.start_research(researching.pipeline_id, CHANGED_REQUEST, FakeTaskRunner())
+
+    assert fake_model.questions == []
+
+
+async def test_start_research_replaces_the_failure_with_what_research_finds(
+    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+) -> None:
+    failed = await make_failed_pipeline()
+    fake_search.pages.extend(make_found_pages())
+    fake_model.answers.extend([make_search_plan(), make_picks()])
+    background_tasks = FakeTaskRunner()
+
+    await builder.start_research(failed.pipeline_id, REQUEST, background_tasks)
+    await background_tasks.run_tasks()
+
+    researched = await get_pipeline(failed.pipeline_id)
+    assert researched.status == "sources_ready"
+    assert researched.error_code is None
+
+
+async def make_failed_pipeline() -> Pipeline:
+    """A saved pipeline for REQUEST whose research failed because the web search was down."""
+    pipeline = await create_pipeline(builder.new_pipeline_from(REQUEST))
+    await save_research_failure(pipeline.pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
+    return await get_pipeline(pipeline.pipeline_id)
 
 
 async def set_up_and_research() -> Pipeline:

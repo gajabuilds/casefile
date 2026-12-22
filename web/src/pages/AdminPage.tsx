@@ -1,10 +1,8 @@
-import { useState } from "react";
-
-import type { SetupPipelineRequest } from "@/api/builder";
 import { PipelineFormView } from "@/components/admin/PipelineFormView";
 import { PipelinesLanding } from "@/components/admin/PipelinesLanding";
 import { SetupProgressView } from "@/components/admin/SetupProgressView";
 import { usePipelines } from "@/hooks/usePipelines";
+import { useRequestForm } from "@/hooks/useRequestForm";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useSetupPipeline } from "@/hooks/useSetupPipeline";
 import {
@@ -17,88 +15,67 @@ import {
 type AdminPageProps = {
   /** A request to open the form with, such as one sent back to edit; null opens the list. */
   draft: PipelineFormValues | null;
+  /** The pipeline the draft came from, to research it again; null for a new pipeline. */
+  editingPipelineId: string | null;
   onPipelineCreated: (pipelineId: string, traceId: string | null) => void;
   onOpenPipeline: (pipelineId: string) => void;
 };
 
-/** The three views of the Pipelines page: the list, the form, and the check of a new request. */
-type AdminView = "landing" | "form" | "progress";
-
-/** The admin's Pipelines page: every pipeline so far, and the form and check for a new one. */
-export function AdminPage({ draft, onPipelineCreated, onOpenPipeline }: AdminPageProps) {
-  const [view, setView] = useState<AdminView>(draft === null ? "landing" : "form");
-  const [formValues, setFormValues] = useState<PipelineFormValues>(draft ?? EMPTY_PIPELINE_FORM);
+/** The admin's Pipelines page: every pipeline so far, and the form and check for a request. */
+export function AdminPage(props: AdminPageProps) {
+  const { draft, editingPipelineId, onPipelineCreated, onOpenPipeline } = props;
   const pipelines = usePipelines();
-  const setup = useSetupPipeline(onPipelineCreated);
-  useScrollToTop(view);
+  const setup = useSetupPipeline(onPipelineCreated, editingPipelineId);
+  const isEditing = editingPipelineId !== null;
+  const form = useRequestForm({
+    draft,
+    setup,
+    onLeaveEdit: isEditing
+      ? () => {
+          onOpenPipeline(editingPipelineId);
+        }
+      : null,
+  });
+  useScrollToTop(form.view);
 
   // Only an invalid_fields error lists fields: they show on the form, other failures on the check.
   const serverErrors = messagesForFields(setup.error?.invalidFields ?? []);
 
-  function handleStartForm(values: PipelineFormValues) {
-    setup.reset();
-    setFormValues(values);
-    setView("form");
-  }
-
-  function handleFormChange(values: PipelineFormValues) {
-    setFormValues(values);
-
-    if (setup.isError) {
-      setup.reset();
-    }
-  }
-
-  function startSetup(request: SetupPipelineRequest) {
-    setView("progress");
-    setup.mutate(request);
-  }
-
-  function handleRetry() {
-    if (setup.variables !== undefined) {
-      startSetup(setup.variables);
-    }
-  }
-
-  function handleBackToLanding() {
-    setup.reset();
-    setView("landing");
-  }
-
-  if (view === "landing") {
+  if (form.view === "landing") {
     return (
       <PipelinesLanding
         pipelines={pipelines.data?.items ?? null}
         error={pipelines.error}
         onRetry={pipelines.retry}
         onOpenPipeline={onOpenPipeline}
-        onNewPipeline={handleStartForm}
+        onNewPipeline={form.startForm}
       />
     );
   }
 
   // Fields the engine turned down are fixed on the form, so it shows again with them marked.
   const hasFieldErrors = setup.error?.code === "invalid_fields";
-  const isFormShown = view === "form" || setup.variables === undefined || hasFieldErrors;
+  const isFormShown = form.view === "form" || setup.variables === undefined || hasFieldErrors;
 
   if (isFormShown) {
     return (
       <PipelineFormView
-        values={formValues}
+        values={form.formValues}
         serverErrors={serverErrors}
         serverTraceId={setup.error?.traceId ?? null}
-        onChange={handleFormChange}
+        onChange={form.changeForm}
         onSubmit={(values) => {
-          startSetup(toPipelineRequest(values));
+          form.send(toPipelineRequest(values));
         }}
-        onCancel={handleBackToLanding}
+        onCancel={form.leave}
+        isEditing={isEditing}
       />
     );
   }
 
   return (
     <SetupProgressView
-      title="New KYC pipeline"
+      title={isEditing ? "Edit request" : "New KYC pipeline"}
       phase={setup.phase}
       request={setup.variables}
       sources={setup.variables.sources}
@@ -107,14 +84,12 @@ export function AdminPage({ draft, onPipelineCreated, onOpenPipeline }: AdminPag
       research={null}
       failure={setup.failure}
       traceId={setup.error?.traceId ?? null}
-      onRetry={handleRetry}
-      onEditRequest={() => {
-        setView("form");
-      }}
+      onRetry={form.sendAgain}
+      onEditRequest={form.editAgain}
       onSetUpAnother={() => {
-        handleStartForm(EMPTY_PIPELINE_FORM);
+        form.startForm(EMPTY_PIPELINE_FORM);
       }}
-      onBackToPipelines={handleBackToLanding}
+      onBackToPipelines={form.leave}
     />
   );
 }

@@ -29,6 +29,10 @@ class NotFoundError(Exception):
     """No record has the id the caller asked for."""
 
 
+class ConflictError(Exception):
+    """The action doesn't fit where the record stands, such as researching a pipeline twice."""
+
+
 class AIError(Exception):
     """The model gave no usable answer, even after its retries. The admin's request was fine."""
 

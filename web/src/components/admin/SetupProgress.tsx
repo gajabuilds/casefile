@@ -72,6 +72,7 @@ function Outcome(props: OutcomeProps) {
     return (
       <SetupDone
         pipelineId={pipelineId}
+        onEditRequest={onEditRequest}
         onSetUpAnother={onSetUpAnother}
         onBackToPipelines={onBackToPipelines}
       />

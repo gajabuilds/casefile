@@ -7,6 +7,7 @@ import {
   listSpecimens,
   PIPELINE_ID,
   pipelineFailed,
+  researchRecords,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
@@ -109,9 +110,29 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit request" }));
 
-    expect(screen.getByRole("heading", { name: "New KYC pipeline" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Edit request" })).toBeInTheDocument();
     expect(screen.getByLabelText("Country")).toHaveValue("Saudi Arabia");
     expect(screen.getByLabelText("Product")).toHaveValue("Investment account");
+  });
+
+  it("researches the same pipeline again with the edited request, and opens it", async () => {
+    window.history.replaceState(null, "", `/${PIPELINE_SEARCH}`);
+    const paths: string[] = [];
+    server.use(
+      pipelineFailed("ai_unavailable"),
+      researchRecords((path) => {
+        paths.push(path);
+      }),
+    );
+    const { user } = renderWithProviders(<App />);
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Edit request" }));
+
+    await user.click(screen.getByRole("button", { name: "Check and research again" }));
+
+    expect(await screen.findByRole("heading", { name: "KYC pipeline" })).toBeInTheDocument();
+    expect(window.location.search).toBe(PIPELINE_SEARCH);
+    expect(paths).toEqual([`/api/v1/pipelines/${PIPELINE_ID}/research`]);
   });
 
   it("opens an empty form to set up another pipeline", async () => {

@@ -20,6 +20,12 @@ export type ListPipelinesResponse = components["schemas"]["ListPipelinesResponse
 /** One pipeline in the list: what was asked for, and where it stands, without its research. */
 export type PipelineItem = components["schemas"]["PipelineItem"];
 
+/** A saved pipeline's request, sent to research it again: as saved, or edited. */
+export type StartResearchRequest = components["schemas"]["StartResearchRequest"];
+
+/** The pipeline, researching again under the same id. */
+export type StartResearchResponse = components["schemas"]["StartResearchResponse"];
+
 /** One pipeline: what the admin asked for, where it stands, and what its research found. */
 export type FetchPipelineResponse = components["schemas"]["FetchPipelineResponse"];
 
@@ -60,4 +66,20 @@ export async function fetchPipeline(pipelineId: string): Promise<FetchPipelineRe
   const path = `/api/v1/pipelines/${encodeURIComponent(pipelineId)}`;
   const response = await requestJson<FetchPipelineResponse>(path);
   return response.data;
+}
+
+/**
+ * Ask the engine to research a saved pipeline again, under the same id. Words it already
+ * accepted go straight to research; changed words are checked at step 1 first.
+ */
+export async function startResearch(
+  pipelineId: string,
+  request: StartResearchRequest,
+): Promise<ApiResponse<StartResearchResponse>> {
+  const path = `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/research`;
+  return requestJson<StartResearchResponse>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
 }

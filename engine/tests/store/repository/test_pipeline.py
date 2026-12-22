@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import update
 
-from casefile.errors import ErrorCode, NotFoundError
+from casefile.errors import ConflictError, ErrorCode, NotFoundError
 from casefile.pipeline import NewPipeline
 from casefile.store.database import connection
 from casefile.store.database.tables.pipelines import pipelines
@@ -12,6 +12,7 @@ from casefile.store.repository.pipeline import (
     fail_unfinished_research,
     get_pipeline,
     get_pipelines,
+    restart_research,
     save_research,
     save_research_failure,
 )
@@ -60,6 +61,36 @@ async def test_get_pipelines_returns_an_empty_list_when_none_is_saved() -> None:
     listed = await get_pipelines()
 
     assert listed == []
+
+
+async def test_restart_research_saves_the_new_words_and_clears_the_old_research() -> None:
+    created = await create_pipeline(NEW_PIPELINE)
+    await save_research(created.pipeline_id, make_research())
+    changed = NEW_PIPELINE.model_copy(update={"customer": "company"})
+
+    restarted = await restart_research(created.pipeline_id, changed)
+
+    assert restarted.customer == "company"
+    assert restarted.status == "researching"
+    assert restarted.research is None
+    assert restarted.created_at == created.created_at
+    assert await get_pipeline(created.pipeline_id) == restarted
+
+
+async def test_restart_research_clears_the_error_code_of_a_failed_research() -> None:
+    created = await create_pipeline(NEW_PIPELINE)
+    await save_research_failure(created.pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
+
+    restarted = await restart_research(created.pipeline_id, NEW_PIPELINE)
+
+    assert restarted.error_code is None
+
+
+async def test_restart_research_raises_conflict_while_the_research_still_runs() -> None:
+    created = await create_pipeline(NEW_PIPELINE)
+
+    with pytest.raises(ConflictError):
+        await restart_research(created.pipeline_id, NEW_PIPELINE)
 
 
 async def test_get_pipeline_raises_not_found_when_no_pipeline_has_the_id() -> None:

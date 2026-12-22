@@ -32,6 +32,7 @@ function FormHost({
       values={values}
       serverErrors={serverErrors}
       serverTraceId={TRACE_ID}
+      submitLabel="Set up pipeline"
       onChange={setValues}
       onSubmit={onSubmit}
       onCancel={onCancel}

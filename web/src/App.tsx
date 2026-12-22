@@ -13,10 +13,11 @@ import { PipelinePage } from "@/pages/PipelinePage";
 
 const ADMIN_BREADCRUMB = ["Setup", "Pipelines"];
 
-/** A pipeline this tab created, with the trace id of the call that created it. */
+/** A pipeline whose research this tab started, with the trace id of the call, and when. */
 type CreatedPipeline = {
   pipelineId: string;
   traceId: string | null;
+  startedAt: number;
 };
 
 /**
@@ -29,25 +30,35 @@ export function App() {
   const { pipelineId, openPipeline, closePipeline } = usePipelineAddress();
   // The request the Pipelines page opens its form with, when a pipeline page sends one back.
   const [draft, setDraft] = useState<PipelineFormValues | null>(null);
+  // The pipeline the draft came from, when the admin edits its request; null for a new one.
+  const [editingPipelineId, setEditingPipelineId] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedPipeline | null>(null);
 
-  // A trace id is known only in the tab that created the pipeline, and is lost on a refresh.
+  // These are known only in the tab that started the research, and are lost on a refresh.
   const isCreatedHere = created !== null && created.pipelineId === pipelineId;
   const createdTraceId = isCreatedHere ? created.traceId : null;
+  const researchStartedAt = isCreatedHere ? created.startedAt : null;
 
   function handleOpenPipeline(nextPipelineId: string) {
     setDraft(null);
+    setEditingPipelineId(null);
     openPipeline(nextPipelineId);
   }
 
   function handlePipelineCreated(nextPipelineId: string, traceId: string | null) {
-    setCreated({ pipelineId: nextPipelineId, traceId });
+    setCreated({ pipelineId: nextPipelineId, traceId, startedAt: Date.now() });
     handleOpenPipeline(nextPipelineId);
   }
 
   function handleLeavePipeline(nextDraft: PipelineFormValues | null) {
     setDraft(nextDraft);
+    setEditingPipelineId(null);
     closePipeline();
+  }
+
+  function handleEditRequest(editedPipelineId: string, values: PipelineFormValues) {
+    handleLeavePipeline(values);
+    setEditingPipelineId(editedPipelineId);
   }
 
   return (
@@ -61,6 +72,7 @@ export function App() {
         {pipelineId === null && (
           <AdminPage
             draft={draft}
+            editingPipelineId={editingPipelineId}
             onPipelineCreated={handlePipelineCreated}
             onOpenPipeline={handleOpenPipeline}
           />
@@ -69,10 +81,13 @@ export function App() {
           <PipelinePage
             pipelineId={pipelineId}
             traceId={createdTraceId}
+            researchStartedAt={researchStartedAt}
             onBack={() => {
               handleLeavePipeline(null);
             }}
-            onEditRequest={handleLeavePipeline}
+            onEditRequest={(values) => {
+              handleEditRequest(pipelineId, values);
+            }}
             onSetUpAnother={() => {
               handleLeavePipeline(EMPTY_PIPELINE_FORM);
             }}

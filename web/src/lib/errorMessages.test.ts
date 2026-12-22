@@ -9,6 +9,7 @@ const KNOWN_CODES = [
   "engine_error",
   "network_error",
   "not_found",
+  "conflict",
   "ai_unavailable",
   "search_unavailable",
   "interrupted",

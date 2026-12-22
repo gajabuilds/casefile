@@ -83,6 +83,18 @@ describe("requestJson", () => {
     expect(error.traceId).toBe(TRACE_ID);
   });
 
+  it("reads a 409 as an action that doesn't fit, such as research that still runs", async () => {
+    server.use(
+      http.get(PATH, () =>
+        HttpResponse.json({ detail: "still running" }, { status: 409, headers: TRACE_HEADERS }),
+      ),
+    );
+
+    const error = await failureOf(requestJson(PATH));
+
+    expect(error.code).toBe("conflict");
+  });
+
   it("reads any other failure as an engine error, even when the body isn't JSON", async () => {
     server.use(http.get(PATH, () => new HttpResponse("Internal Server Error", { status: 500 })));
 

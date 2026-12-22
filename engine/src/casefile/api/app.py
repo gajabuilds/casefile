@@ -14,6 +14,7 @@ from casefile.api.errors import add_error_handlers
 from casefile.api.routes.builder.fetch_pipeline import route as fetch_pipeline
 from casefile.api.routes.builder.list_pipelines import route as list_pipelines
 from casefile.api.routes.builder.setup_pipeline import route as setup_pipeline
+from casefile.api.routes.builder.start_research import route as start_research
 from casefile.store.database import connection
 from casefile.store.database.connection import engine
 from casefile.store.repository.pipeline import fail_unfinished_research
@@ -40,6 +41,7 @@ def create_app(tracer_provider: TracerProvider | None = None) -> FastAPI:
     app.include_router(setup_pipeline.router)
     app.include_router(fetch_pipeline.router)
     app.include_router(list_pipelines.router)
+    app.include_router(start_research.router)
 
     add_error_handlers(app)
     app.middleware("http")(add_trace_id_header)

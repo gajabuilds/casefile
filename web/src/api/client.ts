@@ -11,7 +11,11 @@ const TRACE_ID_HEADER = "X-Trace-Id";
 
 // The statuses whose meaning the app relies on; every other failure is an engine error.
 const UNPROCESSABLE_CONTENT = 422;
-const CODES_BY_STATUS: Record<number, ApiErrorCode> = { 404: "not_found", 502: "upstream_failed" };
+const CODES_BY_STATUS: Record<number, ApiErrorCode> = {
+  404: "not_found",
+  409: "conflict",
+  502: "upstream_failed",
+};
 
 /** Each way a call can fail. lib/errorMessages.ts has the words for each. */
 export type ApiErrorCode =
@@ -19,6 +23,7 @@ export type ApiErrorCode =
   | "invalid_fields" // 422 with a list: some fields failed the engine's validation
   | "upstream_failed" // 502: the AI or the web search failed; the request itself was fine
   | "not_found" // 404: nothing has the id the call asked for
+  | "conflict" // 409: the action doesn't fit where the record stands, such as research running
   | "engine_error" // any other failure inside the engine
   | "network_error"; // no answer at all: the engine couldn't be reached
 
@@ -71,11 +76,7 @@ export async function requestJson<Data>(
   const body = await readBody(response);
 
   if (body === null) {
-    throw new ApiError({
-      code: "engine_error",
-      message: "The engine's answer wasn't JSON.",
-      traceId,
-    });
+    throw new ApiError({ code: "engine_error", message: "The answer wasn't JSON.", traceId });
   }
 
   return { data: body as Data, traceId };

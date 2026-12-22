@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import insert, select, update
 
-from casefile.errors import ErrorCode, NotFoundError
+from casefile.errors import ConflictError, ErrorCode, NotFoundError
 from casefile.pipeline import NewPipeline, Pipeline, PipelineStatus, Research
 from casefile.store.database import connection
 from casefile.store.database.tables.pipelines import pipelines
@@ -77,6 +77,36 @@ async def get_pipelines() -> list[Pipeline]:
         rows = result.mappings().all()
 
     return [Pipeline.model_validate(dict(row)) for row in rows]
+
+
+async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipeline:
+    """Save the pipeline's request, clear its old research, and mark it researching again.
+
+    Raises ConflictError while its research still runs: one research at a time, even when the
+    admin clicks twice.
+    """
+    is_research_finished = pipelines.c.status != RESEARCHING
+    statement = (
+        update(pipelines)
+        .where(pipelines.c.id == pipeline_id, is_research_finished)
+        .values(
+            **new_pipeline.model_dump(),
+            status=RESEARCHING,
+            error_code=None,
+            research=None,
+        )
+        .returning(*PIPELINE_COLUMNS)
+    )
+
+    async with connection.engine.begin() as database:
+        result = await database.execute(statement)
+        row = result.mappings().one_or_none()
+
+    if row is None:
+        message = f"pipeline {pipeline_id}: its research is still running"
+        raise ConflictError(message)
+
+    return Pipeline.model_validate(dict(row))
 
 
 async def save_research(pipeline_id: str, research: Research) -> None:
