@@ -4,7 +4,7 @@
 
 Casefile is an AI agent that checks a customer's KYC documents for a compliance team. A business describes its KYC process once; Casefile turns it into a checklist, guides each customer, catches fixable mistakes on the spot, and hands the reviewer a case file where every finding cites its page and quote. A person makes every decision.
 
-**Status: design done, build starting.** Days 0–2 were design. The build happens in public over the next three days, one step a day.
+**Status: being built in public.** Days 0–2 were design. What works today is the admin's setup, as far as the requirements: an admin describes a KYC process, and Casefile checks it is about KYC, finds the official pages for each area it needs, lets the admin review those pages, saves a copy of each, and lists what each page requires, quoting the page's own words. Next come the checks drafted from those requirements. The customer side isn't built yet.
 
 ## The problem
 
@@ -113,4 +113,8 @@ The rules for working in this repository, for people and AI coding agents alike,
 
 Built in public, one short video per step, at **@gaja.builds** on Instagram and YouTube.
 
-Casefile is Agent 01 in a series. The idea came from leads found by [Kinfolk](https://github.com/gaju91/kinfolk), my networking agent.
+Casefile is Agent 01 in a series. The idea came from leads found by [Kinfolk](https://github.com/gajabuilds/kinfolk), my networking agent.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
