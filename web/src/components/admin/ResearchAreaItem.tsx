@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 
 import type { ResearchArea } from "@/api/builder";
+import { Callout } from "@/components/admin/Callout";
 import { formatAreaName, formatHost } from "@/lib/formatResearch";
 
 type ResearchAreaItemProps = {
@@ -11,9 +12,11 @@ type ResearchAreaItemProps = {
  * One KYC area research picked: why the request needs it, and the official pages for it.
  * Each page shows its own words, which the engine checked, before the AI's reason for it.
  * A page saved before research quoted its pages has no quote, so it shows only the reason.
+ * An area research found no page for says so, so the admin sees the gap, not an empty list.
  */
 export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
   const name = formatAreaName(area.area);
+  const hasPages = area.sources.length > 0;
 
   return (
     <li className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
@@ -21,6 +24,15 @@ export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
         <h3 className="text-control font-semibold">{name}</h3>
         <p className="text-small text-muted">{area.reason}</p>
       </div>
+
+      {!hasPages && (
+        <Callout tone="review" title="No official page found">
+          <p>
+            Research searched the official sites, then the whole web, and found no official page it
+            could quote for this area. Adding a page yourself comes with the review step.
+          </p>
+        </Callout>
+      )}
 
       <ul aria-label={`Official pages for ${name}`} className="flex flex-col gap-2">
         {area.sources.map((source) => (

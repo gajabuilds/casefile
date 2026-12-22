@@ -11,8 +11,9 @@ The model picks the areas and the sites; there is no fixed list, and the admin j
 with the pages. Guardrails, in plain code: the coverage check sends back a plan with no area, an
 area with no search, or no official site. A pick is kept only when its page came back from the
 searches, its area is in the plan, and its quote is word for word in the page's text, so no page
-or quote comes from the model's memory. An area left with no page is sent back too. Each goes back
-to the model, told the gap, up to the retry limit.
+or quote comes from the model's memory. Each gap goes back to the model, told what is missing, up
+to the retry limit. An area still with no page after its retry is kept, empty: the admin sees
+which area research couldn't cover, and the pages it did find aren't lost.
 """
 
 import asyncio
@@ -34,6 +35,7 @@ from casefile.builder.research.schema import (
 from casefile.config import settings
 from casefile.errors import AIError, SearchError
 from casefile.pipeline import Research, ResearchArea, Source
+from casefile.tracing import log
 
 PROMPTS = Path(__file__).parent / "prompts"
 PLAN_PROMPT = load_prompt("research.plan", PROMPTS / "plan.md")
@@ -160,31 +162,36 @@ def drop_repeated_pages(pages: list[SearchResult]) -> list[SearchResult]:
 async def pick_sources(
     plan: SearchPlan, pages: list[SearchResult]
 ) -> tuple[list[SourcePick], list[SearchResult]]:
-    """Ask the model to pick official pages for each area, until every area has one.
+    """Ask the model to pick official pages for each area, again for an area left without one.
 
     Returns the picks, and the pages they were picked from: a retry adds pages from the whole web.
     """
     attempts = 1 + settings.research_retries
     gaps: list[str] = []
+    picks: list[SourcePick] = []
+    empty_areas: list[PlannedArea] = []
 
     for attempt in range(1, attempts + 1):
         answer = await ask_for_picks(plan, pages, gaps)
         picks = keep_found_picks(answer.picks, plan, pages)
         empty_areas = find_empty_areas(plan, picks)
 
-        if not empty_areas:
-            return picks, pages
-
-        gaps = [f"{entry.area} has no page" for entry in empty_areas]
+        is_complete = empty_areas == []
+        is_last_attempt = attempt == attempts
+        if is_complete or is_last_attempt:
+            break
 
         # The official sites had nothing that fits these areas: look on the whole web before
         # asking again. The pick step still keeps only official pages from what it finds.
-        is_retry_left = attempt < attempts
-        if is_retry_left:
-            pages = await add_web_pages(empty_areas, pages)
+        gaps = [f"{entry.area} has no page" for entry in empty_areas]
+        pages = await add_web_pages(empty_areas, pages)
 
-    message = f"the research is still incomplete: {'; '.join(gaps)}"
-    raise AIError(message)
+    # An area still without a page stays in the research, empty, for the admin to see. Area
+    # names are the model's labels, such as sanctions_screening, never customer data.
+    if empty_areas:
+        log.warning("research.areas_without_page", areas=[entry.area for entry in empty_areas])
+
+    return picks, pages
 
 
 async def ask_for_picks(

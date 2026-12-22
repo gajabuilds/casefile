@@ -85,13 +85,20 @@ async def run_case(case: ResearchCase, limit: asyncio.Semaphore) -> CaseResult:
     async with limit:
         judgement = await judge(case, research)
 
+    # Research keeps an area it found no page for, empty, for the admin to see. The judge would
+    # pass an empty area's pages, as there are none, so code fails authority for it here.
+    empty_areas = [area.area for area in research.areas if area.sources == []]
     passed: dict[Check, bool] = {
         "stable": is_stable(plans),
         "faithful": judgement.faithful,
         "areas": judgement.areas,
-        "authority": judgement.authority,
+        "authority": judgement.authority and empty_areas == [],
     }
     print_case(case, passed, judgement, plans)
+
+    if empty_areas:
+        print(f"      no official page: {', '.join(empty_areas)}")
+
     return CaseResult(kind=case.kind, passed=passed)
 
 

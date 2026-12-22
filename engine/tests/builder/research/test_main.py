@@ -1,6 +1,7 @@
 """Tests for research_sources(): step 2, which finds the KYC areas and official pages for each."""
 
 import pytest
+from structlog.testing import capture_logs
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.research.main import research_sources
@@ -263,17 +264,30 @@ async def test_asks_again_naming_the_areas_left_with_no_page_after_searching_the
     assert research.areas[1].sources == [make_source("address", WEB_ADDRESS_PAGE)]
 
 
-async def test_fails_when_an_area_still_has_no_page_after_the_retry(
+async def test_keeps_an_area_empty_when_it_still_has_no_page_after_the_retry(
     fake_model: FakeModelClient, fake_search: FakeWebSearchClient
 ) -> None:
     fake_model.answers.extend([make_search_plan(), ONLY_IDENTITY_PICKED, ONLY_IDENTITY_PICKED])
 
-    with pytest.raises(AIError, match="address has no page"):
-        await research_sources(REQUEST)
+    research = await research_sources(REQUEST)
 
+    pages_per_area = {area.area: len(area.sources) for area in research.areas}
     whole_web = [search.query for search in fake_search.searches if not search.sites]
+    assert pages_per_area == {"identity": 1, "address": 0}
     assert len(fake_model.questions) == 1 + 1 + settings.research_retries
     assert whole_web == ["SAMA KYC national address"] * settings.research_retries
+
+
+async def test_logs_which_areas_have_no_page_after_the_retry(fake_model: FakeModelClient) -> None:
+    fake_model.answers.extend([make_search_plan(), ONLY_IDENTITY_PICKED, ONLY_IDENTITY_PICKED])
+
+    with capture_logs() as logs:
+        await research_sources(REQUEST)
+
+    warnings = [entry for entry in logs if entry["event"] == "research.areas_without_page"]
+    assert warnings == [
+        {"event": "research.areas_without_page", "areas": ["address"], "log_level": "warning"}
+    ]
 
 
 async def test_asks_the_mid_model_both_times(fake_model: FakeModelClient) -> None:

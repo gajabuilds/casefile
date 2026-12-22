@@ -99,4 +99,19 @@ describe("ResearchFindings", () => {
 
     expect(screen.getByText("passport, utility bill")).toBeInTheDocument();
   });
+
+  it("says when research found no official page for an area, and counts it", () => {
+    const sanctions = {
+      area: "sanctions_screening",
+      reason: "Customers are screened against sanctions lists.",
+      sources: [],
+    };
+    const research = { ...SPECIMEN_RESEARCH, areas: [...SPECIMEN_RESEARCH.areas, sanctions] };
+
+    renderWithProviders(<ResearchFindings research={research} />);
+
+    expect(screen.getByRole("heading", { name: "Sanctions screening" })).toBeInTheDocument();
+    expect(screen.getByText("No official page found")).toBeInTheDocument();
+    expect(screen.getByText(/1 with no page/)).toBeInTheDocument();
+  });
 });

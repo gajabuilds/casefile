@@ -9,7 +9,10 @@ type ResearchFindingsProps = {
 export function ResearchFindings({ research }: ResearchFindingsProps) {
   const { intent, areas } = research;
   const pageCount = areas.reduce((count, area) => count + area.sources.length, 0);
-  const counts = `${plural(areas.length, "KYC area")} · ${plural(pageCount, "official page")}`;
+  const emptyAreaCount = areas.filter((area) => area.sources.length === 0).length;
+  const pageCounts = `${plural(areas.length, "KYC area")} · ${plural(pageCount, "official page")}`;
+  const emptyAreaNote = emptyAreaCount > 0 ? ` · ${emptyAreaCount} with no page` : "";
+  const counts = `${pageCounts}${emptyAreaNote}`;
   const hasDocuments = intent.documents.length > 0;
 
   return (
