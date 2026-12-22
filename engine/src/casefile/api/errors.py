@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from casefile.errors import (
     AIError,
     ConflictError,
+    InputError,
     NotFoundError,
     RequestRejectedError,
     SearchError,
@@ -17,6 +18,7 @@ from casefile.errors import (
 def add_error_handlers(app: FastAPI) -> None:
     """Register a handler for each engine error."""
     app.add_exception_handler(RequestRejectedError, reject_request)
+    app.add_exception_handler(InputError, reject_input)
     app.add_exception_handler(NotFoundError, report_not_found)
     app.add_exception_handler(ConflictError, report_conflict)
     app.add_exception_handler(AIError, report_ai_failure)
@@ -28,6 +30,13 @@ async def reject_request(request: Request, error: Exception) -> JSONResponse:
     del request  # FastAPI passes it; the response doesn't need it.
     assert isinstance(error, RequestRejectedError)
     return JSONResponse({"detail": error.reason}, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
+
+
+async def reject_input(request: Request, error: Exception) -> JSONResponse:
+    """Input that breaks a rule is the caller's to fix: 422, with which rule, in plain words."""
+    del request  # FastAPI passes it; the response doesn't need it.
+    assert isinstance(error, InputError)
+    return JSONResponse({"detail": str(error)}, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
 
 
 async def report_not_found(request: Request, error: Exception) -> JSONResponse:

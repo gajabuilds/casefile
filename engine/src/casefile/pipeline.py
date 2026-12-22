@@ -9,10 +9,14 @@ from casefile.errors import ErrorCode
 
 # Where a pipeline stands, for the admin:
 # researching: step 1 accepted the request, and research runs in the background; wait.
-# sources_ready: research found the pages; the admin reviews them next.
+# sources_ready: research found the pages; the admin reviews them next, and may edit them.
+# sources_confirmed: the admin confirmed the pages; the checks are drafted from them next.
 # failed: research stopped; error_code says why, and the admin tries again.
 # Drafting and approval add their statuses when they're built (Data Design, section 2).
-PipelineStatus = Literal["researching", "sources_ready", "failed"]
+PipelineStatus = Literal["researching", "sources_ready", "sources_confirmed", "failed"]
+
+# Who put a page in the list: research, or the admin at review.
+SourceOrigin = Literal["ai", "admin"]
 
 
 class Intent(BaseModel):
@@ -31,13 +35,17 @@ class Source(BaseModel):
     """An official page for one area. Its url and title come from the search, never the model.
 
     Its quote is the model's, but code kept it only because those words are in the page's text.
+    A page the admin added has their link as its title, and no reason or quote: nothing has read
+    it yet.
     """
 
     url: str
     title: str
-    reason: str
-    # None only on pages saved before research quoted them, so those pipelines still load.
+    reason: str | None
+    # None on a page the admin added, and on pages saved before research quoted them.
     quote: str | None = None
+    # Pages saved before the admin could add any were all research's.
+    origin: SourceOrigin = "ai"
 
 
 class ResearchArea(BaseModel):

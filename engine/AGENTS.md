@@ -29,9 +29,10 @@ engine/
 │       │   └── tools/         # tools a step's code calls, such as web search
 │       │       └── web_search.py  # the only code that searches the web: an MCP client of Tavily
 │       ├── builder/           # description of a KYC process → pipeline of checks
-│       │   ├── main.py        # setup_pipeline() and research_pipeline(): run the steps in order
+│       │   ├── main.py        # the entry points, from setup_pipeline() to confirm_sources(): run the steps in order
 │       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
-│       │   └── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
+│       │   ├── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
+│       │   └── review/        # step 3: main.py, the plain rules for the admin's review; no AI
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step

@@ -7,6 +7,7 @@ import { SetupProgressView } from "@/components/admin/SetupProgressView";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { usePipelineProgress } from "@/hooks/usePipelineProgress";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
+import { useSourceReview } from "@/hooks/useSourceReview";
 import { useStartResearch } from "@/hooks/useStartResearch";
 import {
   type PipelineFormValues,
@@ -63,6 +64,7 @@ export function PipelinePage({ pipelineId, ...actions }: PipelinePageProps) {
 function OpenedPipeline(props: OpenedPipelineProps) {
   const { pipeline, phase, failure, onRetry, onBack, onEditRequest, onSetUpAnother } = props;
   const research = useStartResearch();
+  const review = useSourceReview(pipeline.pipelineId);
   const isRunning = isSetupRunning(phase);
   // How long research takes is known only from when this tab saw it start. A pipeline opened
   // mid-research counts from its creation; one opened after its research ended has no clock.
@@ -96,6 +98,7 @@ function OpenedPipeline(props: OpenedPipelineProps) {
       research={pipeline.research}
       failure={shownFailure}
       traceId={research.data?.traceId ?? tryAgainError?.traceId ?? props.traceId}
+      review={review}
       onRetry={hasResearchFailed ? handleTryAgain : onRetry}
       onEditRequest={() => {
         onEditRequest(toPipelineFormValues(pipeline));

@@ -25,6 +25,10 @@ class RequestRejectedError(Exception):
         self.reason = reason
 
 
+class InputError(Exception):
+    """The caller's input breaks a rule they can fix. The message says which, for the admin."""
+
+
 class NotFoundError(Exception):
     """No record has the id the caller asked for."""
 

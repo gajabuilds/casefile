@@ -1,21 +1,39 @@
-"""Tests for the builder's entry points: setting up a pipeline, then researching it."""
+"""Tests for the builder's entry points: setting up a pipeline, researching it, reviewing it."""
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
+from casefile.api.routes.builder.update_sources.models import (
+    ReviewedArea,
+    UpdateSourcesRequest,
+)
 from casefile.builder import main as builder
 from casefile.builder.receive.schema import ScopeVerdict
-from casefile.errors import ConflictError, ErrorCode, RequestRejectedError, SearchError
-from casefile.pipeline import Pipeline
+from casefile.errors import (
+    ConflictError,
+    ErrorCode,
+    InputError,
+    RequestRejectedError,
+    SearchError,
+)
+from casefile.pipeline import Pipeline, Research
 from casefile.store.database.tables.pipelines import pipelines
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
+    save_research,
     save_research_failure,
 )
-from tests.factories import make_found_pages, make_picks, make_search_plan
+from tests.factories import (
+    IDENTITY_PAGE,
+    make_found_pages,
+    make_picks,
+    make_research,
+    make_research_with_an_empty_area,
+    make_search_plan,
+)
 from tests.fakes.model_client import FakeModelClient
 from tests.fakes.task_runner import FakeTaskRunner
 from tests.fakes.web_search import FakeWebSearchClient
@@ -214,6 +232,71 @@ async def test_start_research_replaces_the_failure_with_what_research_finds(
     researched = await get_pipeline(failed.pipeline_id)
     assert researched.status == "sources_ready"
     assert researched.error_code is None
+
+
+# Step 3: the admin keeps the identity page and adds an address page by its link.
+REVIEW = UpdateSourcesRequest(
+    summary="Onboard Saudi investors, checking who they are and where they live.",
+    areas=[
+        ReviewedArea(area="identity", source_urls=[IDENTITY_PAGE.url]),
+        ReviewedArea(area="address", source_urls=["https://www.sama.gov.sa/en/address-rules"]),
+    ],
+)
+
+
+async def test_update_sources_saves_the_admins_edits() -> None:
+    ready = await make_ready_pipeline()
+
+    reviewed = await builder.update_sources(ready.pipeline_id, REVIEW)
+
+    saved = await get_pipeline(ready.pipeline_id)
+    assert saved.research == reviewed
+    assert saved.status == "sources_ready"
+    assert saved.research is not None
+    assert saved.research.intent.summary == REVIEW.summary
+    assert saved.research.areas[1].sources[0].origin == "admin"
+
+
+async def test_update_sources_raises_conflict_while_research_still_runs() -> None:
+    researching = await create_pipeline(builder.new_pipeline_from(REQUEST))
+
+    with pytest.raises(ConflictError, match="aren't waiting for review"):
+        await builder.update_sources(researching.pipeline_id, REVIEW)
+
+
+async def test_update_sources_raises_conflict_once_the_sources_are_confirmed() -> None:
+    ready = await make_ready_pipeline(make_research())
+    await builder.confirm_sources(ready.pipeline_id)
+
+    with pytest.raises(ConflictError, match="aren't waiting for review"):
+        await builder.update_sources(ready.pipeline_id, REVIEW)
+
+
+async def test_confirm_sources_marks_them_confirmed_once_every_area_has_a_page() -> None:
+    ready = await make_ready_pipeline()
+    await builder.update_sources(ready.pipeline_id, REVIEW)
+
+    confirmed = await builder.confirm_sources(ready.pipeline_id)
+
+    assert confirmed.status == "sources_confirmed"
+    assert await get_pipeline(ready.pipeline_id) == confirmed
+
+
+async def test_confirm_sources_refuses_and_changes_nothing_while_an_area_has_no_page() -> None:
+    ready = await make_ready_pipeline()
+
+    with pytest.raises(InputError, match="address has no page"):
+        await builder.confirm_sources(ready.pipeline_id)
+
+    assert await get_pipeline(ready.pipeline_id) == ready
+
+
+async def make_ready_pipeline(research: Research | None = None) -> Pipeline:
+    """A saved pipeline for REQUEST, its sources waiting for review: by default, one area empty."""
+    pipeline = await create_pipeline(builder.new_pipeline_from(REQUEST))
+    found = research or make_research_with_an_empty_area()
+    await save_research(pipeline.pipeline_id, found)
+    return await get_pipeline(pipeline.pipeline_id)
 
 
 async def make_failed_pipeline() -> Pipeline:

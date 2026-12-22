@@ -1,12 +1,13 @@
 """What the admin sends to fetch a KYC pipeline, and what comes back."""
 
 from datetime import datetime
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from casefile.errors import ErrorCode
-from casefile.pipeline import PipelineStatus, Research
+from casefile.pipeline import Pipeline, PipelineStatus, Research
 
 
 class FetchPipelineRequest(BaseModel):
@@ -31,3 +32,18 @@ class FetchPipelineResponse(BaseModel):
     error_code: ErrorCode | None
     # What research found, for the admin to review: set once the status is sources_ready.
     research: Research | None
+
+    @classmethod
+    def from_pipeline(cls, pipeline: Pipeline) -> Self:
+        """The pipeline as the API shows it. Every route that returns a pipeline uses this."""
+        return cls(
+            pipeline_id=pipeline.pipeline_id,
+            country=pipeline.country,
+            customer=pipeline.customer,
+            product=pipeline.product,
+            instruction=pipeline.instruction,
+            created_at=pipeline.created_at,
+            status=pipeline.status,
+            error_code=pipeline.error_code,
+            research=pipeline.research,
+        )

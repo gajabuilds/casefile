@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessageFor } from "@/lib/errorMessages";
+import { errorMessageFor, reviewErrorMessage } from "@/lib/errorMessages";
 
 const KNOWN_CODES = [
   "request_rejected",
@@ -33,5 +33,17 @@ describe("errorMessageFor", () => {
 
     expect(message.title).toBe("Something went wrong");
     expect(message.action).toMatch(/Try again/);
+  });
+
+  it("words a review the engine turned down as the admin's to fix", () => {
+    expect(reviewErrorMessage("request_rejected").title).toBe("The sources weren't accepted");
+  });
+
+  it("says the pipeline changed when the review meets a conflict", () => {
+    expect(reviewErrorMessage("conflict").title).toBe("This pipeline changed");
+  });
+
+  it("words any other review failure as it reads anywhere else", () => {
+    expect(reviewErrorMessage("network_error")).toEqual(errorMessageFor("network_error"));
   });
 });

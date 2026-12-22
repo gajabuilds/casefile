@@ -3,23 +3,28 @@
 Each one runs its steps in the order of the Flow 1 diagram. Step 1 is quick, so the admin hears at
 once whether the request is accepted, and a rejected request is never saved. Research takes a
 minute or two, so it runs after the request is saved, in the background, and saves where it stands
-on the pipeline.
+on the pipeline. Step 3 is the admin's review of what research found: plain rules apply their
+edits, and nothing is drafted from the sources until they confirm them.
 """
 
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
+from casefile.api.routes.builder.update_sources.models import UpdateSourcesRequest
 from casefile.builder.receive.main import receive_request
 from casefile.builder.research.main import research_sources
+from casefile.builder.review.main import apply_review, ensure_ready_to_confirm
 from casefile.errors import AIError, ConflictError, ErrorCode, SearchError
-from casefile.pipeline import NewPipeline, Pipeline
+from casefile.pipeline import NewPipeline, Pipeline, Research
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
+    mark_sources_confirmed,
     restart_research,
     save_research,
     save_research_failure,
+    save_reviewed_research,
 )
 
 
@@ -94,6 +99,25 @@ async def research_pipeline(pipeline: Pipeline, request: PipelineRequest) -> Non
     await save_research(pipeline.pipeline_id, research)
 
 
+async def update_sources(pipeline_id: str, review: UpdateSourcesRequest) -> Research:
+    """Step 3, Review sources: apply the admin's edits to what research found, and save them."""
+    pipeline = await get_pipeline(pipeline_id)
+    research = research_waiting_for_review(pipeline)
+
+    reviewed = apply_review(research, review)
+    await save_reviewed_research(pipeline_id, reviewed)
+    return reviewed
+
+
+async def confirm_sources(pipeline_id: str) -> Pipeline:
+    """Step 3, Review sources: confirm the admin's sources, once every area has a page."""
+    pipeline = await get_pipeline(pipeline_id)
+    research = research_waiting_for_review(pipeline)
+
+    ensure_ready_to_confirm(research)
+    return await mark_sources_confirmed(pipeline_id)
+
+
 def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
     """The words step 1 checks and research works from. Research doesn't read the admin's pages."""
     return NewPipeline(
@@ -110,3 +134,14 @@ def ensure_research_finished(pipeline: Pipeline) -> None:
     if is_researching:
         message = f"pipeline {pipeline.pipeline_id}: its research is still running"
         raise ConflictError(message)
+
+
+def research_waiting_for_review(pipeline: Pipeline) -> Research:
+    """The pipeline's research, or ConflictError unless its sources wait for the admin's review."""
+    is_waiting_for_review = pipeline.status == "sources_ready"
+
+    if is_waiting_for_review and pipeline.research is not None:
+        return pipeline.research
+
+    message = f"pipeline {pipeline.pipeline_id}: its sources aren't waiting for review"
+    raise ConflictError(message)

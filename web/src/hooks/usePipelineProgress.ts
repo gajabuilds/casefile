@@ -39,6 +39,10 @@ export function pipelinePhaseOf(state: PipelineState): SetupPhase {
     return "done";
   }
 
+  if (pipeline?.status === "sources_confirmed") {
+    return "confirmed";
+  }
+
   const hasResearchFailed = pipeline?.status === "failed" || pipelineError !== null;
   return hasResearchFailed ? "research_failed" : "researching";
 }

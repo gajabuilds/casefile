@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import type { ResearchArea } from "@/api/builder";
 import { Callout } from "@/components/admin/Callout";
+import { Badge } from "@/components/ui/badge";
 import { formatAreaName, formatHost } from "@/lib/formatResearch";
 
 type ResearchAreaItemProps = {
@@ -11,7 +12,8 @@ type ResearchAreaItemProps = {
 /**
  * One KYC area research picked: why the request needs it, and the official pages for it.
  * Each page shows its own words, which the engine checked, before the AI's reason for it.
- * A page saved before research quoted its pages has no quote, so it shows only the reason.
+ * A page saved before research quoted its pages has no quote, so it shows only the reason. A page
+ * the admin added says so, with no quote or reason: nothing has read it yet.
  * An area research found no page for says so, so the admin sees the gap, not an empty list.
  */
 export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
@@ -29,7 +31,7 @@ export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
         <Callout tone="review" title="No official page found">
           <p>
             Research searched the official sites, then the whole web, and found no official page it
-            could quote for this area. Adding a page yourself comes with the review step.
+            could quote for this area. Add one with Edit sources, or remove the area.
           </p>
         </Callout>
       )}
@@ -61,7 +63,12 @@ export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
                 {source.quote}
               </blockquote>
             ) : null}
-            <p className="text-small text-muted">{source.reason}</p>
+            {source.reason !== null && <p className="text-small text-muted">{source.reason}</p>}
+            {source.origin === "admin" && (
+              <Badge variant="outline" className="border-review/20 bg-review-soft text-review">
+                Added by you
+              </Badge>
+            )}
           </li>
         ))}
       </ul>

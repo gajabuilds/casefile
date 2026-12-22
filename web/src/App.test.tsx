@@ -63,7 +63,9 @@ describe("App", () => {
 
     renderWithProviders(<App />);
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(PIPELINE_ID)).toBeInTheDocument();
     expect(screen.queryByText(/Reference:/)).not.toBeInTheDocument();
   });
@@ -74,7 +76,9 @@ describe("App", () => {
 
     await user.click(await screen.findByRole("link", { name: /Investment account/ }));
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
     expect(window.location.search).toBe(PIPELINE_SEARCH);
   });
 
@@ -84,7 +88,9 @@ describe("App", () => {
     await user.click(await screen.findByRole("button", { name: /Investment account/ }));
     await user.click(screen.getByRole("button", { name: "Set up pipeline" }));
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
     expect(window.location.search).toBe(PIPELINE_SEARCH);
   });
@@ -92,7 +98,7 @@ describe("App", () => {
   it("goes back to the list from a pipeline, and takes it out of the address", async () => {
     window.history.replaceState(null, "", `/${PIPELINE_SEARCH}`);
     const { user } = renderWithProviders(<App />);
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await screen.findByRole("heading", { name: "Sources ready for your review" });
 
     await user.click(screen.getByRole("button", { name: "Back to pipelines" }));
 
@@ -138,7 +144,7 @@ describe("App", () => {
   it("opens an empty form to set up another pipeline", async () => {
     window.history.replaceState(null, "", `/${PIPELINE_SEARCH}`);
     const { user } = renderWithProviders(<App />);
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await screen.findByRole("heading", { name: "Sources ready for your review" });
 
     await user.click(screen.getByRole("button", { name: "Set up another pipeline" }));
 

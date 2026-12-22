@@ -1,7 +1,7 @@
 /**
  * The path from an admin's request to an approved pipeline, and where each step stands.
  * The engine answers step 1 at once, then runs step 2 in the background while the app asks
- * where it stands. Steps 3 to 5 aren't built yet.
+ * where it stands. Step 3 is the admin's review of the sources. Steps 4 and 5 aren't built yet.
  */
 
 /** Where a setup stands, as far as the app can know. */
@@ -10,6 +10,7 @@ export type SetupPhase =
   | "checking" // step 1: the engine checks the request is about KYC
   | "researching" // step 1 accepted it; step 2 runs in the background
   | "done" // research found the sources: the pipeline is ready for review
+  | "confirmed" // the admin confirmed the sources: the checks are drafted from them next
   | "rejected" // step 1 turned the request down: it isn't about KYC
   | "check_failed" // step 1 couldn't finish: the AI didn't answer
   | "research_failed" // step 2 failed, or the app lost track of it
@@ -22,7 +23,15 @@ export type SetupFailure = {
 };
 
 /** Where one step stands. */
-export type StepState = "waiting" | "running" | "done" | "failed" | "skipped" | "stopped" | "later";
+export type StepState =
+  | "waiting"
+  | "running"
+  | "your_turn" // waiting on the admin, such as the review of the sources
+  | "done"
+  | "failed"
+  | "skipped"
+  | "stopped"
+  | "later";
 
 /** One step on the path, with its state for the current phase. */
 export type SetupStep = {
@@ -37,6 +46,7 @@ const CHECK_STATES: Record<SetupPhase, StepState> = {
   checking: "running",
   researching: "done",
   done: "done",
+  confirmed: "done",
   rejected: "failed",
   check_failed: "failed",
   research_failed: "done",
@@ -48,9 +58,22 @@ const RESEARCH_STATES: Record<SetupPhase, StepState> = {
   checking: "waiting",
   researching: "running",
   done: "done",
+  confirmed: "done",
   rejected: "skipped",
   check_failed: "skipped",
   research_failed: "failed",
+  interrupted: "stopped",
+};
+
+const REVIEW_STATES: Record<SetupPhase, StepState> = {
+  ready: "waiting",
+  checking: "waiting",
+  researching: "waiting",
+  done: "your_turn",
+  confirmed: "done",
+  rejected: "skipped",
+  check_failed: "skipped",
+  research_failed: "skipped",
   interrupted: "stopped",
 };
 
@@ -78,7 +101,7 @@ export function setupSteps(phase: SetupPhase): SetupStep[] {
       number: 3,
       title: "Review sources",
       description: "You keep, remove or add the pages the checks will cite.",
-      state: "later",
+      state: REVIEW_STATES[phase],
     },
     {
       number: 4,

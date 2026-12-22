@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SetupProgress } from "@/components/admin/SetupProgress";
 import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
+import type { SourceReview } from "@/lib/sourceReview";
 import { PIPELINE_ID, TRACE_ID } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 
@@ -10,13 +11,32 @@ type Setup = {
   phase: SetupPhase;
   failure?: SetupFailure | null;
   pipelineId?: string | null;
+  review?: SourceReview | null;
+  emptyAreas?: string[];
 };
+
+/** A review of the sources with nothing in flight, each action recorded. */
+function makeReview(changes: Partial<SourceReview> = {}): SourceReview {
+  return {
+    isEditing: false,
+    isSaving: false,
+    isConfirming: false,
+    saveFailure: null,
+    confirmFailure: null,
+    startEditing: vi.fn(),
+    cancelEditing: vi.fn(),
+    save: vi.fn(),
+    confirm: vi.fn(),
+    ...changes,
+  };
+}
 
 function failureWith(code: string, reason: string | null = null): SetupFailure {
   return { code, reason };
 }
 
-function renderProgress({ phase, failure = null, pipelineId = null }: Setup) {
+function renderProgress(setup: Setup) {
+  const { phase, failure = null, pipelineId = null, review = null, emptyAreas = [] } = setup;
   const actions = {
     onRetry: vi.fn(),
     onEditRequest: vi.fn(),
@@ -30,6 +50,8 @@ function renderProgress({ phase, failure = null, pipelineId = null }: Setup) {
       pipelineId={pipelineId}
       failure={failure}
       traceId={TRACE_ID}
+      review={review}
+      emptyAreas={emptyAreas}
       {...actions}
     />,
   );
@@ -72,10 +94,10 @@ describe("SetupProgress", () => {
     ).toBeInTheDocument();
   });
 
-  it("marks the steps after research as coming later", () => {
+  it("keeps the review waiting, and the last two steps for later, while research runs", () => {
     renderProgress({ phase: "researching" });
 
-    expect(stateOfStep("Review sources").getByText("Coming later")).toBeInTheDocument();
+    expect(stateOfStep("Review sources").getByText("Waiting")).toBeInTheDocument();
     expect(stateOfStep("Draft rules").getByText("Coming later")).toBeInTheDocument();
     expect(stateOfStep("Approve").getByText("Coming later")).toBeInTheDocument();
   });
@@ -83,7 +105,9 @@ describe("SetupProgress", () => {
   it("shows the new pipeline's id, the next step and the reference when it's done", () => {
     renderProgress({ phase: "done", pipelineId: PIPELINE_ID });
 
-    expect(screen.getByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(PIPELINE_ID)).toBeInTheDocument();
     expect(screen.getByText("Next: review the sources")).toBeInTheDocument();
     expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
@@ -146,6 +170,8 @@ describe("SetupProgress", () => {
         pipelineId={PIPELINE_ID}
         failure={failureWith("ai_unavailable")}
         traceId={null}
+        review={null}
+        emptyAreas={[]}
         onRetry={null}
         onEditRequest={vi.fn()}
         onSetUpAnother={vi.fn()}
@@ -157,5 +183,51 @@ describe("SetupProgress", () => {
     expect(screen.queryByRole("button", { name: /Retry|Try again/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit request" })).toBeInTheDocument();
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  });
+
+  it("offers to confirm or edit the sources once they are ready, not to edit the request", async () => {
+    const review = makeReview();
+    const { user } = renderProgress({ phase: "done", pipelineId: PIPELINE_ID, review });
+
+    await user.click(screen.getByRole("button", { name: "Confirm sources" }));
+    await user.click(screen.getByRole("button", { name: "Edit sources" }));
+
+    expect(review.confirm).toHaveBeenCalledOnce();
+    expect(review.startEditing).toHaveBeenCalledOnce();
+    expect(stateOfStep("Review sources").getByText("Your turn")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit request" })).not.toBeInTheDocument();
+  });
+
+  it("names the areas with no page, and won't confirm until they get one or go", () => {
+    const review = makeReview();
+    renderProgress({ phase: "done", pipelineId: PIPELINE_ID, review, emptyAreas: ["address"] });
+
+    expect(screen.getByText(/No official page was found for Address/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm sources" })).toBeDisabled();
+  });
+
+  it("hides the review buttons while the admin edits the sources", () => {
+    const review = makeReview({ isEditing: true });
+    renderProgress({ phase: "done", pipelineId: PIPELINE_ID, review });
+
+    expect(screen.getByText("Editing the sources")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm sources" })).not.toBeInTheDocument();
+  });
+
+  it("says why confirming failed, in the engine's words when it gave a reason", () => {
+    const confirmFailure = failureWith("request_rejected", "address has no page");
+    const review = makeReview({ confirmFailure });
+    renderProgress({ phase: "done", pipelineId: PIPELINE_ID, review });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("The sources weren't accepted");
+    expect(screen.getByRole("alert")).toHaveTextContent("address has no page");
+  });
+
+  it("shows the sources confirmed, with the review done and nothing left to review", () => {
+    renderProgress({ phase: "confirmed", pipelineId: PIPELINE_ID, review: makeReview() });
+
+    expect(screen.getByRole("heading", { name: "Sources confirmed" })).toBeInTheDocument();
+    expect(stateOfStep("Review sources").getByText("Done")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
   });
 });

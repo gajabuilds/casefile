@@ -6,6 +6,7 @@ import { SetupHeader } from "@/components/admin/SetupHeader";
 import { SetupSteps } from "@/components/admin/SetupSteps";
 import { errorMessageFor } from "@/lib/errorMessages";
 import { type SetupFailure, type SetupPhase, setupSteps } from "@/lib/setupSteps";
+import type { SourceReview } from "@/lib/sourceReview";
 
 type SetupProgressProps = {
   phase: SetupPhase;
@@ -13,6 +14,10 @@ type SetupProgressProps = {
   pipelineId: string | null;
   failure: SetupFailure | null;
   traceId: string | null;
+  /** The admin's review of the sources, once research has found them; null where there's none. */
+  review: SourceReview | null;
+  /** The areas research found no page for. */
+  emptyAreas: string[];
   onRetry: (() => void) | null;
   onEditRequest: () => void;
   onSetUpAnother: () => void;
@@ -49,6 +54,7 @@ function Outcome(props: OutcomeProps) {
   const { phase, pipelineId, failure, onRetry, onEditRequest, onSetUpAnother, onBackToPipelines } =
     props;
   const isChecking = phase === "ready" || phase === "checking";
+  const hasSources = phase === "done" || phase === "confirmed";
 
   if (isChecking) {
     return (
@@ -68,11 +74,13 @@ function Outcome(props: OutcomeProps) {
     );
   }
 
-  if (phase === "done" && pipelineId !== null) {
+  if (hasSources && pipelineId !== null) {
     return (
       <SetupDone
         pipelineId={pipelineId}
-        onEditRequest={onEditRequest}
+        isConfirmed={phase === "confirmed"}
+        review={props.review}
+        emptyAreas={props.emptyAreas}
         onSetUpAnother={onSetUpAnother}
         onBackToPipelines={onBackToPipelines}
       />

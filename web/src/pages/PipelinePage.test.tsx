@@ -13,12 +13,16 @@ import {
   pipelineResearchingOnce,
   researchAnswers,
   researchFailedUntilTriedAgain,
+  reviewRecords,
   SPECIMEN_PIPELINE,
   SPECIMEN_RESEARCH,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 import { server } from "@/test/server";
+
+// A page the admin adds to the specimen's only area.
+const ADDED_URL = "https://www.sama.gov.sa/en/specimen-funds-rules";
 
 /** The specimen pipeline's page, as App shows it, with each way out recorded. */
 function renderPage(traceId: string | null = null) {
@@ -57,7 +61,9 @@ describe("PipelinePage", () => {
     server.resetHandlers();
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
   });
 
   it("says a pipeline that doesn't exist doesn't, with the way back and no Retry", async () => {
@@ -89,7 +95,9 @@ describe("PipelinePage", () => {
   it("shows the pipeline's request, its id and what research found once its sources are ready", async () => {
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(PIPELINE_ID)).toBeInTheDocument();
     const summary = screen.getByRole("region", { name: "Your request" });
     expect(within(summary).getByText(SPECIMEN_PIPELINE.instruction)).toBeInTheDocument();
@@ -100,7 +108,7 @@ describe("PipelinePage", () => {
   it("shows the reference only when the pipeline was just created in this tab", async () => {
     renderPage(TRACE_ID);
 
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await screen.findByRole("heading", { name: "Sources ready for your review" });
 
     expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
   });
@@ -108,7 +116,7 @@ describe("PipelinePage", () => {
   it("shows no reference and no clock for a pipeline opened after its research ended", async () => {
     renderPage();
 
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await screen.findByRole("heading", { name: "Sources ready for your review" });
 
     expect(screen.queryByText(/Reference:/)).not.toBeInTheDocument();
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
@@ -123,7 +131,9 @@ describe("PipelinePage", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
 
-    expect(await screen.findByRole("heading", { name: "Pipeline set up" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sources ready for your review" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveAccessibleName(/^Took: /);
   });
 
@@ -181,18 +191,51 @@ describe("PipelinePage", () => {
     expect(await screen.findByText("Research is already running")).toBeInTheDocument();
   });
 
-  it("sends a finished pipeline's request back to edit", async () => {
-    const { user, actions } = renderPage();
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+  it("offers to edit or confirm the sources once they are ready, not to edit the request", async () => {
+    renderPage();
+    await screen.findByRole("heading", { name: "Sources ready for your review" });
 
-    await user.click(screen.getByRole("button", { name: "Edit request" }));
+    expect(screen.getByRole("button", { name: "Edit sources" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm sources" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Edit request" })).not.toBeInTheDocument();
+  });
 
-    expect(actions.onEditRequest).toHaveBeenCalledOnce();
+  it("edits the sources, saves them, and shows what research found as saved", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      reviewRecords((body) => {
+        bodies.push(body);
+      }),
+    );
+    const { user } = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Edit sources" }));
+
+    await user.type(screen.getByLabelText("Add a page to Source of funds"), ADDED_URL);
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("region", { name: "What research found" })).toBeInTheDocument();
+    const sourceUrls = [SPECIMEN_RESEARCH.areas[0]?.sources[0]?.url, ADDED_URL];
+    expect(bodies).toEqual([
+      {
+        summary: SPECIMEN_RESEARCH.intent.summary,
+        areas: [{ area: "source_of_funds", sourceUrls }],
+      },
+    ]);
+  });
+
+  it("confirms the sources, and shows them confirmed", async () => {
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Confirm sources" }));
+
+    expect(await screen.findByRole("heading", { name: "Sources confirmed" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
   });
 
   it("sets up another pipeline, or goes back to the list, from a finished setup", async () => {
     const { user, actions } = renderPage();
-    await screen.findByRole("heading", { name: "Pipeline set up" });
+    await screen.findByRole("heading", { name: "Sources ready for your review" });
 
     await user.click(screen.getByRole("button", { name: "Set up another pipeline" }));
     await user.click(screen.getByRole("button", { name: "Back to pipelines" }));

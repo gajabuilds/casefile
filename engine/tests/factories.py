@@ -107,3 +107,12 @@ def make_research() -> Research:
         area="identity", reason="Saudi rules require identity checks.", sources=[page]
     )
     return Research(intent=INTENT, areas=[area])
+
+
+def make_research_with_an_empty_area() -> Research:
+    """make_research(), and an address area research found no page for."""
+    research = make_research()
+    address = ResearchArea(
+        area="address", reason="Saudi rules require a national address.", sources=[]
+    )
+    return Research(intent=research.intent, areas=[*research.areas, address])

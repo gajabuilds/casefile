@@ -1,17 +1,12 @@
 import { CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 
+import { SetupClock } from "@/components/admin/SetupClock";
 import { cn } from "@/lib/cn";
-import { formatDuration } from "@/lib/formatDuration";
 import type { SetupPhase } from "@/lib/setupSteps";
 
 type SetupHeaderProps = {
   phase: SetupPhase;
   elapsedSeconds: number | null;
-};
-
-type ClockProps = {
-  isRunning: boolean;
-  elapsedSeconds: number;
 };
 
 type Tone = "running" | "done" | "failed";
@@ -38,8 +33,13 @@ const HEADERS: Record<SetupPhase, HeaderText> = {
   },
   done: {
     tone: "done",
-    title: "Pipeline set up",
-    subtitle: "The request is about KYC, and its official sources are researched.",
+    title: "Sources ready for your review",
+    subtitle: "Research found the KYC areas and official pages. Check them below.",
+  },
+  confirmed: {
+    tone: "done",
+    title: "Sources confirmed",
+    subtitle: "You confirmed the KYC areas and pages the checks will cite.",
   },
   rejected: {
     tone: "failed",
@@ -97,23 +97,7 @@ export function SetupHeader({ phase, elapsedSeconds }: SetupHeaderProps) {
         <p className="text-control text-muted">{subtitle}</p>
       </div>
 
-      {hasClock && <Clock isRunning={isRunning} elapsedSeconds={elapsedSeconds} />}
-    </div>
-  );
-}
-
-function Clock({ isRunning, elapsedSeconds }: ClockProps) {
-  const clockLabel = isRunning ? "Elapsed" : "Took";
-  const duration = formatDuration(elapsedSeconds);
-
-  return (
-    <div role="timer" aria-label={`${clockLabel}: ${duration}`} className="flex flex-col items-end">
-      <span aria-hidden className="font-mono text-title font-medium tabular-nums">
-        {duration}
-      </span>
-      <span aria-hidden className="text-caption text-faint">
-        {clockLabel}
-      </span>
+      {hasClock && <SetupClock isRunning={isRunning} elapsedSeconds={elapsedSeconds} />}
     </div>
   );
 }

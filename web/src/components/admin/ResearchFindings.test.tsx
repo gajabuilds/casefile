@@ -11,6 +11,7 @@ const PAGE = {
   title: "Customer identification (specimen)",
   reason: "SAMA's rule on identity checks.",
   quote: "Banks shall verify the identity of every customer.",
+  origin: "ai" as const,
 };
 
 function researchWith(changes: Partial<Research["intent"]>, extraArea = false): Research {
@@ -113,5 +114,18 @@ describe("ResearchFindings", () => {
     expect(screen.getByRole("heading", { name: "Sanctions screening" })).toBeInTheDocument();
     expect(screen.getByText("No official page found")).toBeInTheDocument();
     expect(screen.getByText(/1 with no page/)).toBeInTheDocument();
+  });
+
+  it("marks a page the admin added, with no reason or quote", () => {
+    const link = "https://www.sama.gov.sa/en/address-rules";
+    const added = { url: link, title: link, reason: null, quote: null, origin: "admin" as const };
+    const address = { area: "address", reason: "Where investors live.", sources: [added] };
+    const research = { intent: SPECIMEN_RESEARCH.intent, areas: [address] };
+
+    renderWithProviders(<ResearchFindings research={research} />);
+
+    const pages = screen.getByRole("list", { name: "Official pages for Address" });
+    expect(within(pages).getByText("Added by you")).toBeInTheDocument();
+    expect(within(pages).queryByRole("blockquote")).not.toBeInTheDocument();
   });
 });

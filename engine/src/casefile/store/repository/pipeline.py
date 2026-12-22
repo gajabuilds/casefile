@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import ColumnElement, insert, select, update
 
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
 from casefile.pipeline import NewPipeline, Pipeline, PipelineStatus, Research
@@ -13,6 +13,7 @@ from casefile.store.database.tables.pipelines import pipelines
 
 RESEARCHING: PipelineStatus = "researching"
 SOURCES_READY: PipelineStatus = "sources_ready"
+SOURCES_CONFIRMED: PipelineStatus = "sources_confirmed"
 FAILED: PipelineStatus = "failed"
 
 # Every column a Pipeline is read from, under the names its fields have.
@@ -86,27 +87,33 @@ async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipel
     admin clicks twice.
     """
     is_research_finished = pipelines.c.status != RESEARCHING
-    statement = (
-        update(pipelines)
-        .where(pipelines.c.id == pipeline_id, is_research_finished)
-        .values(
-            **new_pipeline.model_dump(),
-            status=RESEARCHING,
-            error_code=None,
-            research=None,
-        )
-        .returning(*PIPELINE_COLUMNS)
-    )
+    values = {
+        **new_pipeline.model_dump(),
+        "status": RESEARCHING,
+        "error_code": None,
+        "research": None,
+    }
+    message = f"pipeline {pipeline_id}: its research is still running"
+    return await _update_pipeline_if(pipeline_id, is_research_finished, values, message)
 
-    async with connection.engine.begin() as database:
-        result = await database.execute(statement)
-        row = result.mappings().one_or_none()
 
-    if row is None:
-        message = f"pipeline {pipeline_id}: its research is still running"
-        raise ConflictError(message)
+async def save_reviewed_research(pipeline_id: str, research: Research) -> Pipeline:
+    """Save the admin's edits to research, while its sources still wait for review.
 
-    return Pipeline.model_validate(dict(row))
+    Raises ConflictError once they don't, such as after the admin confirmed them in another tab.
+    """
+    is_waiting_for_review = pipelines.c.status == SOURCES_READY
+    values = {"research": research.model_dump(mode="json")}
+    message = f"pipeline {pipeline_id}: its sources aren't waiting for review"
+    return await _update_pipeline_if(pipeline_id, is_waiting_for_review, values, message)
+
+
+async def mark_sources_confirmed(pipeline_id: str) -> Pipeline:
+    """Mark the pipeline's sources confirmed, while they still wait for review."""
+    is_waiting_for_review = pipelines.c.status == SOURCES_READY
+    values = {"status": SOURCES_CONFIRMED}
+    message = f"pipeline {pipeline_id}: its sources aren't waiting for review"
+    return await _update_pipeline_if(pipeline_id, is_waiting_for_review, values, message)
 
 
 async def save_research(pipeline_id: str, research: Research) -> None:
@@ -130,6 +137,34 @@ async def fail_unfinished_research() -> None:
 
     async with connection.engine.begin() as database:
         await database.execute(statement)
+
+
+async def _update_pipeline_if(
+    pipeline_id: str,
+    condition: ColumnElement[bool],
+    values: Mapping[str, object],
+    conflict_message: str,
+) -> Pipeline:
+    """Change some of a pipeline's columns only while condition holds, and return the pipeline.
+
+    Raises ConflictError when it doesn't. Checking and changing in one statement means two clicks
+    at once can't both pass the check.
+    """
+    statement = (
+        update(pipelines)
+        .where(pipelines.c.id == pipeline_id, condition)
+        .values(values)
+        .returning(*PIPELINE_COLUMNS)
+    )
+
+    async with connection.engine.begin() as database:
+        result = await database.execute(statement)
+        row = result.mappings().one_or_none()
+
+    if row is None:
+        raise ConflictError(conflict_message)
+
+    return Pipeline.model_validate(dict(row))
 
 
 async def _update_pipeline(pipeline_id: str, values: Mapping[str, object]) -> None:

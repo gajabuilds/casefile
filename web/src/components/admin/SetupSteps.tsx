@@ -16,6 +16,7 @@ type StepMarkerProps = {
 const STATE_LABELS: Record<StepState, string> = {
   waiting: "Waiting",
   running: "Running",
+  your_turn: "Your turn",
   done: "Done",
   failed: "Failed",
   skipped: "Skipped",
@@ -26,6 +27,7 @@ const STATE_LABELS: Record<StepState, string> = {
 const MARKER_CLASSES: Record<StepState, string> = {
   waiting: "border-border-strong bg-surface text-muted",
   running: "border-primary/30 bg-primary-soft text-primary",
+  your_turn: "border-review/30 bg-review-soft text-review",
   done: "border-pass/30 bg-pass-soft text-pass",
   failed: "border-fail/30 bg-fail-soft text-fail",
   skipped: "border-border bg-subtle text-faint",
@@ -36,6 +38,7 @@ const MARKER_CLASSES: Record<StepState, string> = {
 const BADGE_CLASSES: Record<StepState, string> = {
   waiting: "border-border bg-subtle text-muted",
   running: "bg-primary-soft text-primary",
+  your_turn: "bg-review-soft text-review",
   done: "bg-pass-soft text-pass",
   failed: "bg-fail-soft text-fail",
   skipped: "border-border bg-subtle text-faint",

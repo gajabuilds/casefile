@@ -88,10 +88,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pipelines/{pipeline_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a pipeline's sources
+         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes sources_confirmed, and its sources can't be edited after.
+         */
+        post: operations["confirm_sources_api_v1_pipelines__pipeline_id__sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a pipeline's sources
+         * @description While a pipeline's status is sources_ready, the admin keeps or removes the KYC areas and pages research found, adds pages by their https link, and rewrites the description. An area or page left out is removed. A page research found keeps its own title, reason and quote; a page the admin adds has origin admin and no quote yet. Adding an area isn't possible yet. Answers with the research as saved.
+         */
+        patch: operations["update_sources_api_v1_pipelines__pipeline_id__sources_patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ConfirmSourcesResponse
+         * @description The pipeline with its sources confirmed: the checks are drafted from these pages next.
+         */
+        ConfirmSourcesResponse: {
+            /** Pipelineid */
+            pipelineId: string;
+            /** Country */
+            country: string;
+            /** Customer */
+            customer: string;
+            /** Product */
+            product: string;
+            /** Instruction */
+            instruction: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+            errorCode: components["schemas"]["ErrorCode"] | null;
+            research: components["schemas"]["Research"] | null;
+        };
         /**
          * ErrorCode
          * @description Why background work failed. Saved on the record, so a caller can say what to do next.
@@ -122,7 +174,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "failed";
+            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
         };
@@ -210,7 +262,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "failed";
+            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
         };
         /**
@@ -233,6 +285,16 @@ export interface components {
             reason: string;
             /** Sources */
             sources: components["schemas"]["Source"][];
+        };
+        /**
+         * ReviewedArea
+         * @description One area the admin keeps, with the pages they keep or add, each by its link.
+         */
+        ReviewedArea: {
+            /** Area */
+            area: string;
+            /** Sourceurls */
+            sourceUrls: string[];
         };
         /**
          * SetupPipelineRequest
@@ -264,13 +326,15 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "failed";
+            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
         };
         /**
          * Source
          * @description An official page for one area. Its url and title come from the search, never the model.
          *
          *     Its quote is the model's, but code kept it only because those words are in the page's text.
+         *     A page the admin added has their link as its title, and no reason or quote: nothing has read
+         *     it yet.
          */
         Source: {
             /** Url */
@@ -278,9 +342,15 @@ export interface components {
             /** Title */
             title: string;
             /** Reason */
-            reason: string;
+            reason: string | null;
             /** Quote */
             quote?: string | null;
+            /**
+             * Origin
+             * @default ai
+             * @enum {string}
+             */
+            origin: "ai" | "admin";
         };
         /**
          * StartResearchRequest
@@ -314,7 +384,29 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "failed";
+            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+        };
+        /**
+         * UpdateSourcesRequest
+         * @description The admin's review: the description in their words, and the areas and pages they keep.
+         *
+         *     Only links are sent. A page research found keeps its own title, reason and quote on the
+         *     engine, so the browser can't change the evidence. An area or page left out is removed.
+         */
+        UpdateSourcesRequest: {
+            /** Summary */
+            summary: string;
+            /** Areas */
+            areas: components["schemas"]["ReviewedArea"][];
+        };
+        /**
+         * UpdateSourcesResponse
+         * @description The research as saved with the admin's review, still waiting for them to confirm it.
+         */
+        UpdateSourcesResponse: {
+            intent: components["schemas"]["Intent"];
+            /** Areas */
+            areas: components["schemas"]["ResearchArea"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -501,6 +593,96 @@ export interface operations {
             };
             /** @description The AI couldn't check the changed request, even after its retry */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_sources_api_v1_pipelines__pipeline_id__sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmSourcesResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline's sources aren't waiting for review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An area has no page */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_sources_api_v1_pipelines__pipeline_id__sources_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSourcesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateSourcesResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline's sources aren't waiting for review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A field is missing or invalid, an area isn't one research found, a link isn't an https address, or a page is listed twice in one area */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

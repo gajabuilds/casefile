@@ -4,6 +4,7 @@
 const STATUS_LABELS: Record<string, string> = {
   researching: "Researching",
   sources_ready: "Sources ready",
+  sources_confirmed: "Sources confirmed",
   failed: "Failed",
 };
 

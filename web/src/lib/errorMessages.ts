@@ -65,3 +65,24 @@ const UNKNOWN_ERROR: ErrorMessage = {
 export function errorMessageFor(code: string): ErrorMessage {
   return MESSAGES[code] ?? UNKNOWN_ERROR;
 }
+
+// Saving or confirming a review fails for its own reasons; other codes read as anywhere else.
+const REVIEW_MESSAGES: Record<string, ErrorMessage> = {
+  request_rejected: {
+    title: "The sources weren't accepted",
+    action: "Fix what the reason says, then try again.",
+  },
+  invalid_fields: {
+    title: "The sources weren't accepted",
+    action: "Check the description and each link, then save again.",
+  },
+  conflict: {
+    title: "This pipeline changed",
+    action: "It changed after you opened it, perhaps in another tab. Reload the page to see it.",
+  },
+};
+
+/** What the admin reads when saving or confirming their review of the sources fails. */
+export function reviewErrorMessage(code: string): ErrorMessage {
+  return REVIEW_MESSAGES[code] ?? errorMessageFor(code);
+}

@@ -1,4 +1,11 @@
-import { ChevronRight, CircleCheck, CircleX, LoaderCircle, type LucideIcon } from "lucide-react";
+import {
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  ListChecks,
+  LoaderCircle,
+  type LucideIcon,
+} from "lucide-react";
 import type { MouseEvent } from "react";
 
 import type { PipelineItem } from "@/api/builder";
@@ -21,12 +28,14 @@ type PipelineStatusProps = {
 const STATUS_ICONS: Record<Status, LucideIcon> = {
   researching: LoaderCircle,
   sources_ready: CircleCheck,
+  sources_confirmed: ListChecks,
   failed: CircleX,
 };
 
 const STATUS_CLASSES: Record<Status, string> = {
   researching: "bg-review-soft text-review",
   sources_ready: "bg-pass-soft text-pass",
+  sources_confirmed: "bg-pass-soft text-pass",
   failed: "bg-fail-soft text-fail",
 };
 

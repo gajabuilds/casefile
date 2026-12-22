@@ -12,11 +12,13 @@ from casefile.store.repository.pipeline import (
     fail_unfinished_research,
     get_pipeline,
     get_pipelines,
+    mark_sources_confirmed,
     restart_research,
     save_research,
     save_research_failure,
+    save_reviewed_research,
 )
-from tests.factories import make_research
+from tests.factories import make_research, make_research_with_an_empty_area
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -165,3 +167,40 @@ async def test_fail_unfinished_research_leaves_finished_research_alone() -> None
 
     fetched = await get_pipeline(created.pipeline_id)
     assert fetched.status == "sources_ready"
+
+
+async def test_save_reviewed_research_saves_it_while_the_sources_wait_for_review() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research_with_an_empty_area())
+
+    saved = await save_reviewed_research(pipeline.pipeline_id, make_research())
+
+    assert saved.research == make_research()
+    assert saved.status == "sources_ready"
+    assert await get_pipeline(pipeline.pipeline_id) == saved
+
+
+async def test_save_reviewed_research_raises_conflict_while_research_still_runs() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+
+    with pytest.raises(ConflictError):
+        await save_reviewed_research(pipeline.pipeline_id, make_research())
+
+
+async def test_mark_sources_confirmed_confirms_sources_waiting_for_review() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research())
+
+    confirmed = await mark_sources_confirmed(pipeline.pipeline_id)
+
+    assert confirmed.status == "sources_confirmed"
+    assert confirmed.research == make_research()
+
+
+async def test_mark_sources_confirmed_raises_conflict_once_they_are_confirmed() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research())
+    await mark_sources_confirmed(pipeline.pipeline_id)
+
+    with pytest.raises(ConflictError):
+        await mark_sources_confirmed(pipeline.pipeline_id)

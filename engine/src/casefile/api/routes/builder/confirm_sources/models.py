@@ -1,0 +1,7 @@
+"""What comes back when the admin confirms a pipeline's sources. The request has no body."""
+
+from casefile.api.routes.builder.fetch_pipeline.models import FetchPipelineResponse
+
+
+class ConfirmSourcesResponse(FetchPipelineResponse):
+    """The pipeline with its sources confirmed: the checks are drafted from these pages next."""

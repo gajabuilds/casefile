@@ -2,7 +2,7 @@
 
 import { delay, http, HttpResponse, type JsonBodyType } from "msw";
 
-import type { FetchPipelineResponse, PipelineItem } from "@/api/builder";
+import type { FetchPipelineResponse, PipelineItem, Research } from "@/api/builder";
 
 export const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 export const PIPELINE_ID = "pip_01JFSYNTHETICSPECIMEN0000";
@@ -11,10 +11,11 @@ const HEALTH_PATH = "/api/v1/health";
 const PIPELINES_PATH = "/api/v1/pipelines";
 const PIPELINE_PATH = "/api/v1/pipelines/:pipelineId";
 const RESEARCH_PATH = "/api/v1/pipelines/:pipelineId/research";
+const SOURCES_PATH = "/api/v1/pipelines/:pipelineId/sources";
 const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
 
 /** What research finds for every test pipeline: one area, with one official page. */
-export const SPECIMEN_RESEARCH = {
+export const SPECIMEN_RESEARCH: Research = {
   intent: {
     country: "Saudi Arabia",
     customer: "Individual",
@@ -32,6 +33,7 @@ export const SPECIMEN_RESEARCH = {
           title: "Source of funds | SAMA Rulebook (specimen)",
           reason: "SAMA's official rule on source of funds checks.",
           quote: "Banks shall establish the source of funds of each investor.",
+          origin: "ai",
         },
       ],
     },
@@ -85,6 +87,7 @@ export const SPECIMEN_PIPELINE_ITEMS: PipelineItem[] = [
 
 const ACCEPTED = { pipelineId: PIPELINE_ID, status: "researching" };
 const RESEARCHING = { ...SPECIMEN_PIPELINE, status: "researching", research: null };
+const CONFIRMED = { ...SPECIMEN_PIPELINE, status: "sources_confirmed" };
 
 /**
  * The engine is up, there are no pipelines yet, every setup is accepted, and its research has
@@ -105,6 +108,12 @@ export const handlers = [
   }),
   http.post(RESEARCH_PATH, () => {
     return HttpResponse.json(ACCEPTED, { status: 202, headers: TRACE_HEADERS });
+  }),
+  http.patch(SOURCES_PATH, () => {
+    return HttpResponse.json(SPECIMEN_RESEARCH, { headers: TRACE_HEADERS });
+  }),
+  http.post(SOURCES_PATH, () => {
+    return HttpResponse.json(CONFIRMED, { status: 201, headers: TRACE_HEADERS });
   }),
 ];
 
@@ -247,4 +256,30 @@ export function researchFailedUntilTriedAgain(
       return HttpResponse.json(ACCEPTED, { status: 202, headers: TRACE_HEADERS });
     }),
   ];
+}
+
+/** The edit route saves, hands each body to `onRequest`, and answers with `research`. */
+export function reviewRecords(
+  onRequest: (body: unknown) => void,
+  research: JsonBodyType = SPECIMEN_RESEARCH,
+) {
+  return http.patch(SOURCES_PATH, async ({ request }) => {
+    const body: unknown = await request.json();
+    onRequest(body);
+    return HttpResponse.json(research, { headers: TRACE_HEADERS });
+  });
+}
+
+/** The edit route answers with this status and body, as the engine would. */
+export function reviewAnswers(status: number, body: JsonBodyType) {
+  return http.patch(SOURCES_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
+}
+
+/** The confirm route answers with this status and body, as the engine would. */
+export function confirmAnswers(status: number, body: JsonBodyType) {
+  return http.post(SOURCES_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
 }

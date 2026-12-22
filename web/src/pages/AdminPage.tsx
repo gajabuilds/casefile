@@ -82,6 +82,7 @@ export function AdminPage(props: AdminPageProps) {
       elapsedSeconds={setup.elapsedSeconds}
       pipelineId={null}
       research={null}
+      review={null}
       failure={setup.failure}
       traceId={setup.error?.traceId ?? null}
       onRetry={form.sendAgain}

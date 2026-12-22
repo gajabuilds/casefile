@@ -328,6 +328,9 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `POST /pipelines` | admin describes the KYC process; it is checked at once, then research starts (`202`) |
 | builder | `GET /pipelines` | list pipelines |
 | builder | `GET /pipelines/{pipeline_id}` | one pipeline, with its current version's rules and sources |
+| builder | `POST /pipelines/{pipeline_id}/research` | admin researches a pipeline again: Try again with the same words, or Edit request with new words, checked at step 1 first (`202`) |
+| builder | `PATCH /pipelines/{pipeline_id}/sources` | admin edits the sources research found: keeps or removes areas and pages, adds pages by link, rewrites the description |
+| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page (`201`) |
 | builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules; this creates a new draft version if the current one is approved |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline |
 | checker | `POST /cases` | start a customer case on an approved pipeline |

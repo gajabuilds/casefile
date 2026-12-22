@@ -41,9 +41,9 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `customer` | text | the kind of customer, as the admin gave it, such as `individual` |
 | `product` | text | as the admin gave it, such as `investment account` |
 | `instruction` | text | what the admin asked for, in their words |
-| `status` | text | `researching`, `sources_ready` or `failed` |
+| `status` | text | `researching`, `sources_ready` (waiting for the admin's review), `sources_confirmed` or `failed` |
 | `error_code` | text, nullable | why research failed: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`; set only when `status` is `failed` |
-| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages. Each page has the AI's reason and a quote from its text, which code checked is on the page (null on pages saved before research quoted them); empty until research finishes |
+| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages. Each page has the AI's reason and a quote from its text, which code checked is on the page (null on pages saved before research quoted them), and its `origin`: `ai`, or `admin` for a page the admin added at review, which has no reason or quote yet. The admin's review replaces it, while the status is `sources_ready`; empty until research finishes |
 | `created_at` | timestamp | |
 
 This is the pipeline as built so far: research only. Drafting and approval add their columns, such as `name`, when they're built, and the tables below come with them.

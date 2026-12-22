@@ -47,8 +47,16 @@ describe("setupSteps", () => {
     expect(statesIn("interrupted").slice(0, 2)).toEqual(["stopped", "stopped"]);
   });
 
-  it("keeps the last three steps for later in every phase", () => {
-    expect(statesIn("done").slice(2)).toEqual(["later", "later", "later"]);
+  it("waits for the admin's review once research is done, with the last two steps for later", () => {
+    expect(statesIn("done").slice(2)).toEqual(["your_turn", "later", "later"]);
+  });
+
+  it("marks the review done once the admin confirms the sources", () => {
+    expect(statesIn("confirmed")).toEqual(["done", "done", "done", "later", "later"]);
+  });
+
+  it("skips the review when research fails", () => {
+    expect(statesIn("research_failed")[2]).toBe("skipped");
   });
 });
 

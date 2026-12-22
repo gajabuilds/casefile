@@ -35,6 +35,18 @@ export type Research = components["schemas"]["Research"];
 /** One KYC area research picked, why the request needs it, and its official pages. */
 export type ResearchArea = components["schemas"]["ResearchArea"];
 
+/** One official page for an area: one research found, or one the admin added by its link. */
+export type Source = components["schemas"]["Source"];
+
+/** The admin's edits: the description, and the areas they keep with each page's link. */
+export type UpdateSourcesRequest = components["schemas"]["UpdateSourcesRequest"];
+
+/** The research as saved with the admin's edits, still waiting for them to confirm it. */
+export type UpdateSourcesResponse = components["schemas"]["UpdateSourcesResponse"];
+
+/** The pipeline with its sources confirmed. */
+export type ConfirmSourcesResponse = components["schemas"]["ConfirmSourcesResponse"];
+
 export const pipelineKeys = {
   all: ["pipelines"] as const,
   list: ["pipelines", "list"] as const,
@@ -82,4 +94,28 @@ export async function startResearch(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
+}
+
+/**
+ * Save the admin's edits to a pipeline's sources. Pages research found keep their own words on
+ * the engine: only each page's link is sent.
+ */
+export async function updateSources(
+  pipelineId: string,
+  request: UpdateSourcesRequest,
+): Promise<ApiResponse<UpdateSourcesResponse>> {
+  const path = `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/sources`;
+  return requestJson<UpdateSourcesResponse>(path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+}
+
+/** Confirm a pipeline's sources as the admin reviewed them. Every area needs a page first. */
+export async function confirmSources(
+  pipelineId: string,
+): Promise<ApiResponse<ConfirmSourcesResponse>> {
+  const path = `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/sources`;
+  return requestJson<ConfirmSourcesResponse>(path, { method: "POST" });
 }
