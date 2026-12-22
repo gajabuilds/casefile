@@ -79,6 +79,7 @@ Model and tool spans use the OpenTelemetry GenAI semantic conventions, so any OT
 | `casefile.cost_usd` | the cost of the call, from tokens and the provider's price |
 | `casefile.prompt_version` | `extract-facts v3` |
 | `casefile.retry` | `0` or `1` |
+| `casefile.outcome` | `answered`, or `empty` when the model sent nothing and is asked again |
 | `casefile.guardrail` | the guardrail that tripped, if any |
 
 The GenAI conventions are still marked as in development, so Casefile pins the version it uses. Traces go through an OpenTelemetry Collector, and the backend is chosen in the infrastructure document.

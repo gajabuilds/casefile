@@ -43,7 +43,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `instruction` | text | what the admin asked for, in their words |
 | `status` | text | `researching`, `sources_ready` or `failed` |
 | `error_code` | text, nullable | why research failed: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`; set only when `status` is `failed` |
-| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages; empty until research finishes |
+| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages. Each page has the AI's reason and a quote from its text, which code checked is on the page (null on pages saved before research quoted them); empty until research finishes |
 | `created_at` | timestamp | |
 
 This is the pipeline as built so far: research only. Drafting and approval add their columns, such as `name`, when they're built, and the tables below come with them.
@@ -76,6 +76,7 @@ This is the pipeline as built so far: research only. Drafting and approval add t
 | `title` | text | |
 | `area` | text | the KYC area it covers, as named in the research ([AI Design, step 2](../03_ai_design/#3-flow-1-kyc-setup)), such as `identity`. A page that covers two areas has a row for each |
 | `reason` | text, nullable | why the AI picked the page, for the admin to read; empty for the admin's own pages |
+| `quote` | text, nullable | words from the page that show it fits its area, checked against the page's text; empty for the admin's own pages |
 | `origin` | text | `ai` or `admin`. Researching again replaces the AI's sources and keeps the admin's |
 | `status` | text | `pending` (found by the AI or added by the admin, not saved yet), `saved`, or `blocked` when it can't be used |
 | `problem` | text, nullable | why a `blocked` page can't be used: it couldn't be read |
