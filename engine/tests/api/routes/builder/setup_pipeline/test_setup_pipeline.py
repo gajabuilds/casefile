@@ -13,7 +13,7 @@ from casefile.config import settings
 from casefile.errors import SearchError
 from tests.factories import make_found_pages, make_picks, make_search_plan
 from tests.fakes.model_client import FakeModelClient
-from tests.fakes.web_search import FakeWebSearchClient
+from tests.fakes.web_search import FakeWebSearch
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -31,7 +31,7 @@ OUT_OF_SCOPE = ScopeVerdict(reason="It asks for a marketing plan, not KYC.", in_
 
 
 @pytest.fixture
-def researchable(fake_model: FakeModelClient, fake_search: FakeWebSearchClient) -> None:
+def researchable(fake_model: FakeModelClient, fake_search: FakeWebSearch) -> None:
     """The model accepts the request and researches it, and the searches find pages."""
     fake_search.pages.extend(make_found_pages())
     fake_model.answers.extend([IN_SCOPE, make_search_plan(), make_picks()])
@@ -93,7 +93,7 @@ async def test_saves_ai_unavailable_when_an_area_still_has_no_search_after_the_r
 
 
 async def test_saves_search_unavailable_when_the_web_search_fails(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.error = SearchError("the web search failed: tavily_search returned an error")
     fake_model.answers.extend([IN_SCOPE, make_search_plan()])

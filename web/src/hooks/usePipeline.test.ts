@@ -33,6 +33,14 @@ describe("pollIntervalFor", () => {
     expect(pollIntervalFor(RESEARCHING, NOT_FOUND)).toBe(2000);
   });
 
+  it("keeps asking while the pages are saving, and stops once they're saved", () => {
+    const saving: FetchPipelineResponse = { ...SOURCES_READY, status: "saving_pages" };
+    const saved: FetchPipelineResponse = { ...SOURCES_READY, status: "pages_saved" };
+
+    expect(pollIntervalFor(saving, null)).toBe(2000);
+    expect(pollIntervalFor(saved, null)).toBe(false);
+  });
+
   it("stops asking once the sources are ready or research failed", () => {
     expect(pollIntervalFor(SOURCES_READY, null)).toBe(false);
     expect(pollIntervalFor(FAILED, null)).toBe(false);

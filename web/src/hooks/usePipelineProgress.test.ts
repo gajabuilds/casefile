@@ -10,6 +10,7 @@ import {
   usePipelineProgress,
 } from "@/hooks/usePipelineProgress";
 import {
+  BLOCKED_PIPELINE,
   PIPELINE_ID,
   pipelineAnswers,
   pipelineFailed,
@@ -40,6 +41,26 @@ describe("pipelinePhaseOf", () => {
 
   it("is done when the pipeline's sources are ready", () => {
     expect(pipelinePhaseOf(pipelineWith("sources_ready"))).toBe("done");
+  });
+
+  it("follows the saving of the pages, until every page is saved", () => {
+    expect(pipelinePhaseOf(pipelineWith("saving_pages"))).toBe("saving");
+    expect(pipelinePhaseOf(pipelineWith("pages_saved"))).toBe("saved");
+  });
+
+  it("fails the saving when the sources come back with a page that couldn't be saved", () => {
+    const state = { pipeline: BLOCKED_PIPELINE, pipelineError: null };
+
+    expect(pipelinePhaseOf(state)).toBe("save_failed");
+    expect(pipelineFailureOf(state)).toEqual({ code: "pages_blocked", reason: null });
+  });
+
+  it("fails the saving with the engine's code when the saving itself stopped", () => {
+    const pipeline: FetchPipelineResponse = { ...SPECIMEN_PIPELINE, errorCode: "interrupted" };
+    const state = { pipeline, pipelineError: null };
+
+    expect(pipelinePhaseOf(state)).toBe("save_failed");
+    expect(pipelineFailureOf(state)).toEqual({ code: "interrupted", reason: null });
   });
 
   it("fails the research when the pipeline failed or can't be read", () => {

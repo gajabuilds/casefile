@@ -1,4 +1,4 @@
-"""Tests for step 3, Review sources: the rules that apply the admin's edits to research."""
+"""Tests for the admin's review: the rules that apply their edits to what step 2 found."""
 
 import pytest
 

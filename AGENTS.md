@@ -253,7 +253,8 @@ Python imports are sorted by ruff. TypeScript imports are sorted by eslint.
 - Every model call goes through `engine/src/casefile/ai/client.py`. Nothing else imports the model SDK.
 - Every call is traced and its cost is logged.
 - Prompts live next to their step, never inline in code: `prompt.md` in the step's folder, or a `prompts/` folder when the step has more than one.
-- Tools a step uses, such as web search, live in `engine/src/casefile/ai/tools/`, one module each, behind a `Protocol` so tests can swap them. Code calls a tool; the model only reads what it returns.
+- Tools a step uses live in `engine/src/casefile/ai/tools/`, grouped by kind: the web tools, web search and the page reader, are in `ai/tools/web/`. One module per tool, behind a `Protocol` so tests can swap them. Code calls a tool; the model only reads what it returns.
+- Every Tavily call goes through `engine/src/casefile/ai/tools/web/mcp.py`, our MCP client. Nothing else imports the MCP SDK or holds the Tavily key.
 - AI output is parsed into a Pydantic model. Output that doesn't parse is an error, not a guess.
 
 ## Rules
@@ -330,7 +331,7 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `GET /pipelines/{pipeline_id}` | one pipeline, with its current version's rules and sources |
 | builder | `POST /pipelines/{pipeline_id}/research` | admin researches a pipeline again: Try again with the same words, or Edit request with new words, checked at step 1 first (`202`) |
 | builder | `PATCH /pipelines/{pipeline_id}/sources` | admin edits the sources research found: keeps or removes areas and pages, adds pages by link, rewrites the description |
-| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page (`201`) |
+| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page. A copy of each page is saved in the background (`202`) |
 | builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules; this creates a new draft version if the current one is approved |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline |
 | checker | `POST /cases` | start a customer case on an approved pipeline |

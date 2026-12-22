@@ -10,6 +10,9 @@ type LinkedPage = { url: string };
 /** What the review needs of an area: its name, and its pages. */
 type ListedArea = { area: string; sources: LinkedPage[] };
 
+/** What saving needs of an area: whether each of its pages was saved, as step 4 left it. */
+type SavedArea = { sources: { status: string }[] };
+
 /** What the engine takes to save a review. */
 type ReviewRequest = ReturnType<typeof toReviewRequest>;
 
@@ -71,7 +74,15 @@ export function withPage<Area extends ListedArea>(
 
 /** A page the admin adds by its link: its title is the link, and nothing has read it yet. */
 export function addedPage(url: string) {
-  return { url, title: url, reason: null, quote: null, origin: "admin" as const };
+  return {
+    url,
+    title: url,
+    reason: null,
+    quote: null,
+    origin: "admin" as const,
+    status: "pending" as const,
+    problem: null,
+  };
 }
 
 /** What is wrong with a link the admin wants to add to an area, or null when it can be added. */
@@ -105,6 +116,18 @@ export function toReviewRequest(summary: string, areas: ListedArea[]) {
 export function areasWithoutPage(areas: ListedArea[]): string[] {
   const emptyAreas = areas.filter((area) => area.sources.length === 0);
   return emptyAreas.map((area) => area.area);
+}
+
+/** Whether step 4 couldn't save a page, so the admin must remove or replace it. */
+export function hasBlockedPage(areas: SavedArea[]): boolean {
+  for (const area of areas) {
+    const isBlocked = area.sources.some((source) => source.status === "blocked");
+    if (isBlocked) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function parseLink(link: string): URL | null {

@@ -1,7 +1,7 @@
 /**
  * Plain words for every error code the app can meet. Each message says what to do next.
  * The codes are the ApiError codes from api/client.ts, and the engine's ErrorCode values for
- * research that failed in the background.
+ * research, or the saving of pages, that failed in the background.
  */
 
 /** What the user reads about a failure: what happened, then what to do. */
@@ -85,4 +85,34 @@ const REVIEW_MESSAGES: Record<string, ErrorMessage> = {
 /** What the admin reads when saving or confirming their review of the sources fails. */
 export function reviewErrorMessage(code: string): ErrorMessage {
   return REVIEW_MESSAGES[code] ?? errorMessageFor(code);
+}
+
+// Saving the pages hands the sources back to the admin for these reasons. Confirming the sources
+// again saves only the pages still missing, so each action ends there.
+const SAVE_MESSAGES: Record<string, ErrorMessage> = {
+  // Not an engine code: the app's name for a pipeline with a page step 4 couldn't save.
+  pages_blocked: {
+    title: "Some pages couldn't be saved",
+    action:
+      "Each one says why below. Remove it, or swap in a working link with Edit sources, then confirm the sources again.",
+  },
+  search_unavailable: {
+    title: "The pages weren't saved",
+    action: "The page reader didn't answer. Your sources are as you left them: confirm them again.",
+  },
+  interrupted: {
+    title: "Saving the pages was cut short",
+    action:
+      "The engine restarted before it finished. Your sources are as you left them: confirm them again.",
+  },
+  engine_error: {
+    title: "Saving the pages hit a problem",
+    action:
+      "Confirm the sources again. If it keeps failing, ask a developer to look at the engine's logs.",
+  },
+};
+
+/** What the admin reads when saving the pages hands the sources back to them. */
+export function saveErrorMessage(code: string): ErrorMessage {
+  return SAVE_MESSAGES[code] ?? errorMessageFor(code);
 }

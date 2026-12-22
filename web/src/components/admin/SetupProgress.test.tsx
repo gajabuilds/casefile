@@ -223,11 +223,35 @@ describe("SetupProgress", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("address has no page");
   });
 
-  it("shows the sources confirmed, with the review done and nothing left to review", () => {
-    renderProgress({ phase: "confirmed", pipelineId: PIPELINE_ID, review: makeReview() });
+  it("shows the pages saving in the background, with the review done", () => {
+    renderProgress({ phase: "saving", pipelineId: PIPELINE_ID, review: makeReview() });
 
-    expect(screen.getByRole("heading", { name: "Sources confirmed" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Saving the pages" })).toBeInTheDocument();
     expect(stateOfStep("Review sources").getByText("Done")).toBeInTheDocument();
+    expect(stateOfStep("Save pages").getByText("Running")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm sources" })).not.toBeInTheDocument();
+  });
+
+  it("shows the pages saved, with nothing left to review", () => {
+    renderProgress({ phase: "saved", pipelineId: PIPELINE_ID, review: makeReview() });
+
+    expect(screen.getByRole("heading", { name: "Pages saved" })).toBeInTheDocument();
+    expect(stateOfStep("Save pages").getByText("Done")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
+  });
+
+  it("says why the pages weren't saved, and hands the review back to the admin", () => {
+    const failure = failureWith("pages_blocked");
+    renderProgress({
+      phase: "save_failed",
+      pipelineId: PIPELINE_ID,
+      review: makeReview(),
+      failure,
+    });
+
+    expect(screen.getByRole("heading", { name: "Pages not saved yet" })).toBeInTheDocument();
+    expect(screen.getByText("Some pages couldn't be saved")).toBeInTheDocument();
+    expect(stateOfStep("Save pages").getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm sources" })).toBeEnabled();
   });
 });

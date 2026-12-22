@@ -54,7 +54,7 @@ function Outcome(props: OutcomeProps) {
   const { phase, pipelineId, failure, onRetry, onEditRequest, onSetUpAnother, onBackToPipelines } =
     props;
   const isChecking = phase === "ready" || phase === "checking";
-  const hasSources = phase === "done" || phase === "confirmed";
+  const hasSources = phase === "done" || phase === "saved" || phase === "save_failed";
 
   if (isChecking) {
     return (
@@ -74,11 +74,23 @@ function Outcome(props: OutcomeProps) {
     );
   }
 
+  if (phase === "saving") {
+    return (
+      <Callout tone="info" title="Saving runs in the background">
+        <p>
+          Casefile reads each page you confirmed and keeps a copy. This page asks the engine every
+          few seconds how it&apos;s going.
+        </p>
+      </Callout>
+    );
+  }
+
   if (hasSources && pipelineId !== null) {
     return (
       <SetupDone
         pipelineId={pipelineId}
-        isConfirmed={phase === "confirmed"}
+        isSaved={phase === "saved"}
+        saveFailure={phase === "save_failed" ? failure : null}
         review={props.review}
         emptyAreas={props.emptyAreas}
         onSetUpAnother={onSetUpAnother}

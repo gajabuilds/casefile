@@ -34,6 +34,8 @@ services:
       - ./engine/tests:/engine/tests
       - ./engine/evals:/engine/evals
       - ./engine/pyproject.toml:/engine/pyproject.toml
+      # The engine's files, such as the saved copy of each regulation page, kept across rebuilds.
+      - engine-files:/engine/files
     depends_on:
       db:
         condition: service_healthy
@@ -72,3 +74,4 @@ services:
 
 volumes:
   db-data:
+  engine-files:

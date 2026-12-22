@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import type { ResearchArea } from "@/api/builder";
 import { Callout } from "@/components/admin/Callout";
+import { PageStatus } from "@/components/admin/PageStatus";
 import { Badge } from "@/components/ui/badge";
 import { formatAreaName, formatHost } from "@/lib/formatResearch";
 
@@ -13,7 +14,8 @@ type ResearchAreaItemProps = {
  * One KYC area research picked: why the request needs it, and the official pages for it.
  * Each page shows its own words, which the engine checked, before the AI's reason for it.
  * A page saved before research quoted its pages has no quote, so it shows only the reason. A page
- * the admin added says so, with no quote or reason: nothing has read it yet.
+ * the admin added says so, with no quote or reason: nothing has read it yet. Once step 4 has
+ * read a page, it says whether its copy was saved, and if not, why.
  * An area research found no page for says so, so the admin sees the gap, not an empty list.
  */
 export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
@@ -69,6 +71,7 @@ export function ResearchAreaItem({ area }: ResearchAreaItemProps) {
                 Added by you
               </Badge>
             )}
+            <PageStatus page={source} />
           </li>
         ))}
       </ul>

@@ -1,7 +1,8 @@
 /**
  * The path from an admin's request to an approved pipeline, and where each step stands.
  * The engine answers step 1 at once, then runs step 2 in the background while the app asks
- * where it stands. Step 3 is the admin's review of the sources. Steps 4 and 5 aren't built yet.
+ * where it stands. Step 3 is the admin's review of the sources. Once they confirm, step 4 saves a
+ * copy of each page, in the background too. Steps 5 and 6 aren't built yet.
  */
 
 /** Where a setup stands, as far as the app can know. */
@@ -10,7 +11,9 @@ export type SetupPhase =
   | "checking" // step 1: the engine checks the request is about KYC
   | "researching" // step 1 accepted it; step 2 runs in the background
   | "done" // research found the sources: the pipeline is ready for review
-  | "confirmed" // the admin confirmed the sources: the checks are drafted from them next
+  | "saving" // the admin confirmed the sources; step 4 saves a copy of each page
+  | "saved" // every page has a saved copy: the checks are drafted from them next
+  | "save_failed" // a page couldn't be saved, or the saving stopped: back to the admin's review
   | "rejected" // step 1 turned the request down: it isn't about KYC
   | "check_failed" // step 1 couldn't finish: the AI didn't answer
   | "research_failed" // step 2 failed, or the app lost track of it
@@ -41,79 +44,67 @@ export type SetupStep = {
   state: StepState;
 };
 
-const CHECK_STATES: Record<SetupPhase, StepState> = {
-  ready: "waiting",
-  checking: "running",
-  researching: "done",
-  done: "done",
-  confirmed: "done",
-  rejected: "failed",
-  check_failed: "failed",
-  research_failed: "done",
-  interrupted: "stopped",
-};
+type StepText = Omit<SetupStep, "state">;
 
-const RESEARCH_STATES: Record<SetupPhase, StepState> = {
-  ready: "waiting",
-  checking: "waiting",
-  researching: "running",
-  done: "done",
-  confirmed: "done",
-  rejected: "skipped",
-  check_failed: "skipped",
-  research_failed: "failed",
-  interrupted: "stopped",
-};
+const STEPS: StepText[] = [
+  {
+    number: 1,
+    title: "Check request",
+    description: "Make sure the request describes a KYC process.",
+  },
+  {
+    number: 2,
+    title: "Research",
+    description: "Pick the KYC areas, search official sites and choose a page for each.",
+  },
+  {
+    number: 3,
+    title: "Review sources",
+    description: "You keep, remove or add the pages the checks will cite.",
+  },
+  {
+    number: 4,
+    title: "Save pages",
+    description: "Casefile keeps a copy of each page, so every quote can be checked later.",
+  },
+  {
+    number: 5,
+    title: "Draft rules",
+    description: "Casefile drafts each check from a page and quotes it.",
+  },
+  {
+    number: 6,
+    title: "Approve",
+    description: "Nothing runs on a customer until you approve the pipeline.",
+  },
+];
 
-const REVIEW_STATES: Record<SetupPhase, StepState> = {
-  ready: "waiting",
-  checking: "waiting",
-  researching: "waiting",
-  done: "your_turn",
-  confirmed: "done",
-  rejected: "skipped",
-  check_failed: "skipped",
-  research_failed: "skipped",
-  interrupted: "stopped",
+/**
+ * Each phase's state for the steps built so far, in order: Check request, Research, Review
+ * sources and Save pages. The steps after them are for later in every phase.
+ */
+const STEP_STATES: Record<SetupPhase, StepState[]> = {
+  ready: ["waiting", "waiting", "waiting", "waiting"],
+  checking: ["running", "waiting", "waiting", "waiting"],
+  researching: ["done", "running", "waiting", "waiting"],
+  done: ["done", "done", "your_turn", "waiting"],
+  saving: ["done", "done", "done", "running"],
+  saved: ["done", "done", "done", "done"],
+  save_failed: ["done", "done", "your_turn", "failed"],
+  rejected: ["failed", "skipped", "skipped", "skipped"],
+  check_failed: ["failed", "skipped", "skipped", "skipped"],
+  research_failed: ["done", "failed", "skipped", "skipped"],
+  interrupted: ["stopped", "stopped", "stopped", "stopped"],
 };
 
 /** Whether the engine is still working on the setup, so the clock runs and the page waits. */
 export function isSetupRunning(phase: SetupPhase): boolean {
-  return phase === "checking" || phase === "researching";
+  return phase === "checking" || phase === "researching" || phase === "saving";
 }
 
-/** The five steps of setting up a pipeline, each with its state in this phase. */
+/** The six steps of setting up a pipeline, each with its state in this phase. */
 export function setupSteps(phase: SetupPhase): SetupStep[] {
-  return [
-    {
-      number: 1,
-      title: "Check request",
-      description: "Make sure the request describes a KYC process.",
-      state: CHECK_STATES[phase],
-    },
-    {
-      number: 2,
-      title: "Research",
-      description: "Pick the KYC areas, search official sites and choose a page for each.",
-      state: RESEARCH_STATES[phase],
-    },
-    {
-      number: 3,
-      title: "Review sources",
-      description: "You keep, remove or add the pages the checks will cite.",
-      state: REVIEW_STATES[phase],
-    },
-    {
-      number: 4,
-      title: "Draft rules",
-      description: "Casefile drafts each check from a page and quotes it.",
-      state: "later",
-    },
-    {
-      number: 5,
-      title: "Approve",
-      description: "Nothing runs on a customer until you approve the pipeline.",
-      state: "later",
-    },
-  ];
+  const states = STEP_STATES[phase];
+
+  return STEPS.map((step, index) => ({ ...step, state: states[index] ?? "later" }));
 }

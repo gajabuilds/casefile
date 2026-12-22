@@ -99,7 +99,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a pipeline's sources
-         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes sources_confirmed, and its sources can't be edited after.
+         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes pages_saved. Otherwise the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when the saving itself didn't finish. Pages already saved aren't read again.
          */
         post: operations["confirm_sources_api_v1_pipelines__pipeline_id__sources_post"];
         delete?: never;
@@ -118,7 +118,7 @@ export interface components {
     schemas: {
         /**
          * ConfirmSourcesResponse
-         * @description The pipeline with its sources confirmed: the checks are drafted from these pages next.
+         * @description The pipeline with its sources confirmed, saving a copy of each page in the background.
          */
         ConfirmSourcesResponse: {
             /** Pipelineid */
@@ -140,7 +140,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
         };
@@ -174,7 +174,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
         };
@@ -262,7 +262,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
         };
         /**
@@ -326,7 +326,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
         };
         /**
          * Source
@@ -351,6 +351,14 @@ export interface components {
              * @enum {string}
              */
             origin: "ai" | "admin";
+            /**
+             * Status
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "saved" | "blocked";
+            /** Problem */
+            problem?: ("unreachable" | "too_short" | "too_long") | null;
         };
         /**
          * StartResearchRequest
@@ -384,7 +392,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "sources_confirmed" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "pages_saved" | "failed";
         };
         /**
          * UpdateSourcesRequest
@@ -612,7 +620,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            201: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -28,14 +28,16 @@ type PipelineStatusProps = {
 const STATUS_ICONS: Record<Status, LucideIcon> = {
   researching: LoaderCircle,
   sources_ready: CircleCheck,
-  sources_confirmed: ListChecks,
+  saving_pages: LoaderCircle,
+  pages_saved: ListChecks,
   failed: CircleX,
 };
 
 const STATUS_CLASSES: Record<Status, string> = {
   researching: "bg-review-soft text-review",
   sources_ready: "bg-pass-soft text-pass",
-  sources_confirmed: "bg-pass-soft text-pass",
+  saving_pages: "bg-review-soft text-review",
+  pages_saved: "bg-pass-soft text-pass",
   failed: "bg-fail-soft text-fail",
 };
 
@@ -84,7 +86,7 @@ export function PipelineList({ pipelines, onOpenPipeline }: PipelineListProps) {
 
 function PipelineStatus({ status }: PipelineStatusProps) {
   const Icon = STATUS_ICONS[status];
-  const isResearching = status === "researching";
+  const isWorking = status === "researching" || status === "saving_pages";
 
   return (
     <span
@@ -93,7 +95,7 @@ function PipelineStatus({ status }: PipelineStatusProps) {
         STATUS_CLASSES[status],
       )}
     >
-      <Icon aria-hidden className={cn(isResearching && "animate-spin")} />
+      <Icon aria-hidden className={cn(isWorking && "animate-spin")} />
       {formatPipelineStatus(status)}
     </span>
   );

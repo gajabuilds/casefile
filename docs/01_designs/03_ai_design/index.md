@@ -44,7 +44,7 @@ The admin describes the KYC process they need. It runs in two phases with the ad
 |---|---|---|---|---|---|
 | 1 | Receive request | Code + AI | Accepts the request | Valid request; Scope, a small AI check that the request is about KYC | Scope accuracy |
 | 2 | Research | AI + tools | Picks the KYC areas the request needs, the country's official sites, and the searches for each area. Code runs them on Tavily's search tool, as an MCP client, on those sites first. The model picks the official pages among the results, each with a quote from its text. The admin reviews the areas and pages | Data fence; Coverage check: every area has a search, then a page the search really returned; Quote exists in the page's text | Stable, Faithful, Areas, Authority, Injection test |
-| 3 | Save pages | Code + tools | Saves a copy of each page the admin confirmed, so every quote can be checked against it later | Readable page, Size cap | |
+| 3 | Save pages | Code + tools | Reads each page the admin confirmed with Tavily's extract tool, as an MCP client, and saves a copy, so every quote can be checked against it later. A page it can't save goes back to the admin, with why | Readable page, Size cap | |
 | 4 | Extract requirements | AI call | Lists each requirement with the exact quote and page it came from | Quote exists on the saved page | Correct |
 | 5 | Reflect | AI call | Re-reads flagged requirements and lists gaps, missing areas and conflicts for the admin. It never searches | One pass | Useful flags |
 | 6 | Draft config | AI call | Turns the requirements into a versioned draft pipeline | Strict schema | Complete |
@@ -56,6 +56,7 @@ When a check fails, the flow loops back instead of failing silently:
 | Trigger | Goes to | Limit |
 |---|---|---|
 | Coverage check finds an area with no search, or no page | Step 2, told which area is missing | 1 retry; an area still with no page is kept empty, for the admin |
+| A page can't be opened, or fails Readable page or Size cap | The admin, with why: remove the page or swap in another link, then confirm again. Pages already saved aren't read again | none: a person decides |
 | A quote is not on its saved page | Step 5 | Every time |
 | Reflection finds an area no source covers | The admin, as a gap: add a page and draft again | none: a person decides |
 | The draft fails the schema | Step 6, with the validator's errors | 1 retry |
@@ -100,7 +101,7 @@ The result is one of three statuses, always with the findings and their evidence
 | **Every loop has a limit** | Each retry or reflection costs a model call. A limit keeps cost and time per request bounded. |
 | **Document text is treated as data** | Documents, web pages and search results can contain hidden instructions. Code wraps them in markers, and the schema check and the tool allowlist limit what an injection could do. In Flow 1 the model calls no tools, so an injection can't make it search or fetch anything. |
 | **No RAG in v1** | Regulations for one country and a customer's documents are small enough to read in full. |
-| **Web search over MCP** | Step 2's code calls Tavily's search tool as an MCP client, not through Tavily's own SDK. Another search provider with an MCP server can replace it with a new address and key, and no step changes. Code makes the calls, not the model, so the number of searches stays fixed. |
+| **Web search and page reading over MCP** | Step 2's code calls Tavily's search tool, and step 3's its extract tool, as an MCP client, not through Tavily's own SDK. Another provider with an MCP server can replace it with a new address and key, and no step changes. Code makes the calls, not the model, so the number of searches and reads stays fixed. |
 
 ---
 

@@ -4,7 +4,7 @@ import { confirmSources, type ConfirmSourcesResponse, pipelineKeys } from "@/api
 import type { ApiError, ApiResponse } from "@/api/client";
 
 /**
- * Confirm a pipeline's sources. The engine's answer is the pipeline with them confirmed, so its
+ * Confirm a pipeline's sources. The engine's answer is the pipeline saving its pages, so its
  * page and the list show the new status at once.
  */
 export function useConfirmSources() {

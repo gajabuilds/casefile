@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from casefile.ai.tools.web_search import SearchResult
+from casefile.ai.tools.web.web_search import SearchResult
 from casefile.errors import SearchError
 
 
@@ -15,7 +15,7 @@ class Search:
 
 
 @dataclass
-class FakeWebSearchClient:
+class FakeWebSearch:
     """Answers searches on official sites with pages, and searches of the whole web with web_pages.
 
     A search in unfound_on_sites finds nothing on the official sites, as a site with no page on

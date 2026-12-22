@@ -41,12 +41,12 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `customer` | text | the kind of customer, as the admin gave it, such as `individual` |
 | `product` | text | as the admin gave it, such as `investment account` |
 | `instruction` | text | what the admin asked for, in their words |
-| `status` | text | `researching`, `sources_ready` (waiting for the admin's review), `sources_confirmed` or `failed` |
-| `error_code` | text, nullable | why research failed: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`; set only when `status` is `failed` |
-| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages. Each page has the AI's reason and a quote from its text, which code checked is on the page (null on pages saved before research quoted them), and its `origin`: `ai`, or `admin` for a page the admin added at review, which has no reason or quote yet. The admin's review replaces it, while the status is `sources_ready`; empty until research finishes |
+| `status` | text | `researching`, `sources_ready` (waiting for the admin's review), `saving_pages` (the admin confirmed; a copy of each page is being saved), `pages_saved` or `failed` |
+| `error_code` | text, nullable | why research failed, or why saving the pages stopped: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`. Set when `status` is `failed`, or `sources_ready` when saving handed the sources back; otherwise empty |
+| `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages. Each page has the AI's reason and a quote from its text, which code checked is on the page (null on pages saved before research quoted them), and its `origin`: `ai`, or `admin` for a page the admin added at review, which has no reason or quote yet. Each page also has its `status` and `problem`, as in `sources` below: `pending` until saving reads it, then `saved`, or `blocked` with `unreachable`, `too_short` or `too_long`. The admin's review replaces it, while the status is `sources_ready`; empty until research finishes |
 | `created_at` | timestamp | |
 
-This is the pipeline as built so far: research only. Drafting and approval add their columns, such as `name`, when they're built, and the tables below come with them.
+This is the pipeline as built so far: research, the admin's review and saved pages. Drafting and approval add their columns, such as `name`, when they're built, and the tables below come with them. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, and its status sits on the page in `research`.
 
 **`pipeline_versions`**: one draft or approved set of rules for a pipeline.
 
@@ -79,7 +79,7 @@ This is the pipeline as built so far: research only. Drafting and approval add t
 | `quote` | text, nullable | words from the page that show it fits its area, checked against the page's text; empty for the admin's own pages |
 | `origin` | text | `ai` or `admin`. Researching again replaces the AI's sources and keeps the admin's |
 | `status` | text | `pending` (found by the AI or added by the admin, not saved yet), `saved`, or `blocked` when it can't be used |
-| `problem` | text, nullable | why a `blocked` page can't be used: it couldn't be read |
+| `problem` | text, nullable | why a `blocked` page can't be used: `unreachable` (it couldn't be opened), `too_short` (too few words to be a regulation, such as an error page) or `too_long` (past the size cap) |
 | `file_path` | text, nullable | the saved copy, so quotes can be checked even if the page changes; empty when `blocked` |
 | `fetched_at` | timestamp | |
 
@@ -206,7 +206,7 @@ This matches the rule in the [README](../../../README.md): Casefile never change
 
 The [System Design](../02_system_design/) shows a Draft Worker and a Check Worker. In this demo they're one worker process that runs both kinds of job.
 
-Until drafting is built, research runs without a job: the API process runs it in the background once it has answered the admin, and saves the result on the pipeline. A restart stops it, so on start the engine marks every pipeline still `researching` as `failed`, with `interrupted`, and the admin tries again. The `jobs` table and the worker come with drafting.
+Until drafting is built, research and the saving of pages run without a job: the API process runs them in the background once it has answered the admin, and saves the result on the pipeline. A restart stops them, so on start the engine marks every pipeline still `researching` as `failed`, and every pipeline still `saving_pages` back to `sources_ready`, both with `interrupted`. The admin tries again, or confirms again. The `jobs` table and the worker come with drafting.
 
 ## 6. Audit Log
 

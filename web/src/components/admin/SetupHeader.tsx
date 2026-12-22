@@ -36,10 +36,20 @@ const HEADERS: Record<SetupPhase, HeaderText> = {
     title: "Sources ready for your review",
     subtitle: "Research found the KYC areas and official pages. Check them below.",
   },
-  confirmed: {
+  saving: {
+    tone: "running",
+    title: "Saving the pages",
+    subtitle: "Usually a few seconds. It carries on if you leave this page.",
+  },
+  saved: {
     tone: "done",
-    title: "Sources confirmed",
-    subtitle: "You confirmed the KYC areas and pages the checks will cite.",
+    title: "Pages saved",
+    subtitle: "Every page you confirmed has a saved copy. The checks will quote from these.",
+  },
+  save_failed: {
+    tone: "failed",
+    title: "Pages not saved yet",
+    subtitle: "Saving stopped before every page had a copy. See why below, then confirm again.",
   },
   rejected: {
     tone: "failed",

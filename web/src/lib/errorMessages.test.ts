@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessageFor, reviewErrorMessage } from "@/lib/errorMessages";
+import { errorMessageFor, reviewErrorMessage, saveErrorMessage } from "@/lib/errorMessages";
 
 const KNOWN_CODES = [
   "request_rejected",
@@ -45,5 +45,22 @@ describe("errorMessageFor", () => {
 
   it("words any other review failure as it reads anywhere else", () => {
     expect(reviewErrorMessage("network_error")).toEqual(errorMessageFor("network_error"));
+  });
+});
+
+describe("saveErrorMessage", () => {
+  it("asks the admin to fix a page that couldn't be saved, then confirm again", () => {
+    const message = saveErrorMessage("pages_blocked");
+
+    expect(message.title).toBe("Some pages couldn't be saved");
+    expect(message.action).toMatch(/confirm the sources again/);
+  });
+
+  it("tells the admin their sources are kept when the page reader didn't answer", () => {
+    expect(saveErrorMessage("search_unavailable").action).toMatch(/as you left them/);
+  });
+
+  it("words a code it doesn't know as it reads anywhere else", () => {
+    expect(saveErrorMessage("not_found")).toEqual(errorMessageFor("not_found"));
   });
 });

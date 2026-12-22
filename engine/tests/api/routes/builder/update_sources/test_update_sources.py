@@ -57,6 +57,8 @@ async def test_returns_200_with_the_research_as_saved() -> None:
         "reason": None,
         "quote": None,
         "origin": "admin",
+        "status": "pending",
+        "problem": None,
     }
 
 

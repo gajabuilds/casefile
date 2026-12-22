@@ -2,7 +2,7 @@
 
 from http import HTTPStatus
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 
 from casefile.api.routes.builder.confirm_sources.models import ConfirmSourcesResponse
 from casefile.builder import main as builder
@@ -12,13 +12,17 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
 
 @router.post(
     "/pipelines/{pipeline_id}/sources",
-    status_code=HTTPStatus.CREATED,
+    status_code=HTTPStatus.ACCEPTED,
     summary="Confirm a pipeline's sources",
     description=(
         "The admin confirms the KYC areas and pages as they stand after their review. Every area "
         "needs at least one page: add one to an area research found none for, or remove the "
-        "area, first. The pipeline's status becomes sources_confirmed, and its sources can't "
-        "be edited after."
+        "area, first. The pipeline's status becomes saving_pages, and a copy of each page is "
+        "saved in the background: fetch the pipeline until its status changes. Each page's "
+        "status becomes saved, or blocked with its problem. When every page is saved, the "
+        "status becomes pages_saved. Otherwise the sources go back to sources_ready, for the "
+        "admin to remove or replace the blocked pages and confirm again; errorCode is set when "
+        "the saving itself didn't finish. Pages already saved aren't read again."
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No pipeline has this id"},
@@ -28,7 +32,9 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
         HTTPStatus.UNPROCESSABLE_ENTITY.value: {"description": "An area has no page"},
     },
 )
-async def confirm_sources(pipeline_id: str) -> ConfirmSourcesResponse:
-    """Ask the builder to confirm the sources, and return the pipeline with them confirmed."""
-    pipeline = await builder.confirm_sources(pipeline_id)
+async def confirm_sources(
+    pipeline_id: str, background_tasks: BackgroundTasks
+) -> ConfirmSourcesResponse:
+    """Ask the builder to confirm the sources, and return the pipeline saving its pages."""
+    pipeline = await builder.confirm_sources(pipeline_id, background_tasks)
     return ConfirmSourcesResponse.from_pipeline(pipeline)

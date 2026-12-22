@@ -1,4 +1,4 @@
-"""Tests for the builder's entry points: setting up a pipeline, researching it, reviewing it."""
+"""Tests for the builder's entry points: set up a pipeline, research it, review it, save pages."""
 
 import pytest
 from sqlalchemy import func, select
@@ -29,14 +29,16 @@ from casefile.store.repository.pipeline import (
 from tests.factories import (
     IDENTITY_PAGE,
     make_found_pages,
+    make_page_text,
     make_picks,
     make_research,
     make_research_with_an_empty_area,
     make_search_plan,
 )
 from tests.fakes.model_client import FakeModelClient
+from tests.fakes.page_reader import FakePageReader
 from tests.fakes.task_runner import FakeTaskRunner
-from tests.fakes.web_search import FakeWebSearchClient
+from tests.fakes.web_search import FakeWebSearch
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -76,7 +78,7 @@ async def test_setup_pipeline_saves_the_pipeline_when_the_request_is_kyc(
 
 
 async def test_setup_pipeline_starts_research_in_the_background_when_the_request_is_kyc(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_model.answers.append(IN_SCOPE)
     background_tasks = FakeTaskRunner()
@@ -115,7 +117,7 @@ async def test_setup_pipeline_saves_and_starts_nothing_when_the_request_is_not_k
 
 
 async def test_research_marks_the_sources_ready_when_it_finds_pages(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.pages.extend(make_found_pages())
     fake_model.answers.extend([IN_SCOPE, make_search_plan(), make_picks()])
@@ -138,7 +140,7 @@ async def test_research_saves_ai_unavailable_when_the_model_leaves_a_gap(
 
 
 async def test_research_saves_search_unavailable_when_the_web_search_fails(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.error = SearchError("the web search failed")
     fake_model.answers.extend([IN_SCOPE, make_search_plan()])
@@ -219,7 +221,7 @@ async def test_start_research_raises_conflict_while_the_research_still_runs(
 
 
 async def test_start_research_replaces_the_failure_with_what_research_finds(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     failed = await make_failed_pipeline()
     fake_search.pages.extend(make_found_pages())
@@ -234,12 +236,15 @@ async def test_start_research_replaces_the_failure_with_what_research_finds(
     assert researched.error_code is None
 
 
-# Step 3: the admin keeps the identity page and adds an address page by its link.
+# The page the admin adds for address, by its link, at review.
+ADDED_URL = "https://www.sama.gov.sa/en/address-rules"
+
+# The admin's review: they keep the identity page and add an address page by its link.
 REVIEW = UpdateSourcesRequest(
     summary="Onboard Saudi investors, checking who they are and where they live.",
     areas=[
         ReviewedArea(area="identity", source_urls=[IDENTITY_PAGE.url]),
-        ReviewedArea(area="address", source_urls=["https://www.sama.gov.sa/en/address-rules"]),
+        ReviewedArea(area="address", source_urls=[ADDED_URL]),
     ],
 )
 
@@ -264,31 +269,127 @@ async def test_update_sources_raises_conflict_while_research_still_runs() -> Non
         await builder.update_sources(researching.pipeline_id, REVIEW)
 
 
-async def test_update_sources_raises_conflict_once_the_sources_are_confirmed() -> None:
+async def test_update_sources_raises_conflict_while_the_pages_are_saving() -> None:
     ready = await make_ready_pipeline(make_research())
-    await builder.confirm_sources(ready.pipeline_id)
+    await builder.confirm_sources(ready.pipeline_id, FakeTaskRunner())
 
     with pytest.raises(ConflictError, match="aren't waiting for review"):
         await builder.update_sources(ready.pipeline_id, REVIEW)
 
 
-async def test_confirm_sources_marks_them_confirmed_once_every_area_has_a_page() -> None:
+async def test_confirm_sources_marks_the_pages_saving_and_starts_saving_them() -> None:
     ready = await make_ready_pipeline()
     await builder.update_sources(ready.pipeline_id, REVIEW)
+    background_tasks = FakeTaskRunner()
 
-    confirmed = await builder.confirm_sources(ready.pipeline_id)
+    saving = await builder.confirm_sources(ready.pipeline_id, background_tasks)
 
-    assert confirmed.status == "sources_confirmed"
-    assert await get_pipeline(ready.pipeline_id) == confirmed
+    assert saving.status == "saving_pages"
+    assert await get_pipeline(ready.pipeline_id) == saving
+    assert len(background_tasks.tasks) == 1
 
 
 async def test_confirm_sources_refuses_and_changes_nothing_while_an_area_has_no_page() -> None:
     ready = await make_ready_pipeline()
+    background_tasks = FakeTaskRunner()
 
     with pytest.raises(InputError, match="address has no page"):
-        await builder.confirm_sources(ready.pipeline_id)
+        await builder.confirm_sources(ready.pipeline_id, background_tasks)
 
     assert await get_pipeline(ready.pipeline_id) == ready
+    assert background_tasks.tasks == []
+
+
+async def test_saving_marks_the_pages_saved_once_every_page_is_saved(
+    fake_reader: FakePageReader,
+) -> None:
+    fake_reader.texts[IDENTITY_PAGE.url] = make_page_text()
+    ready = await make_ready_pipeline(make_research())
+
+    saved = await confirm_and_save(ready)
+
+    assert saved.status == "pages_saved"
+    assert saved.error_code is None
+    assert saved.research is not None
+    assert saved.research.areas[0].sources[0].status == "saved"
+
+
+async def test_saving_hands_a_page_it_could_not_save_back_for_review() -> None:
+    ready = await make_ready_pipeline(make_research())
+
+    returned = await confirm_and_save(ready)
+
+    assert returned.status == "sources_ready"
+    assert returned.error_code is None
+    assert returned.research is not None
+    assert returned.research.areas[0].sources[0].status == "blocked"
+    assert returned.research.areas[0].sources[0].problem == "unreachable"
+
+
+async def test_confirming_again_reads_only_the_pages_not_saved_yet(
+    fake_reader: FakePageReader,
+) -> None:
+    fake_reader.texts[IDENTITY_PAGE.url] = make_page_text()
+    ready = await make_ready_pipeline()
+    await builder.update_sources(ready.pipeline_id, REVIEW)
+    await confirm_and_save(ready)
+
+    # The admin's added page couldn't be opened the first time. It can now.
+    fake_reader.texts[ADDED_URL] = make_page_text()
+    saved = await confirm_and_save(ready)
+
+    assert fake_reader.reads == [[IDENTITY_PAGE.url, ADDED_URL], [ADDED_URL]]
+    assert saved.status == "pages_saved"
+
+
+async def test_saving_hands_the_sources_back_with_search_unavailable_when_the_reader_fails(
+    fake_reader: FakePageReader,
+) -> None:
+    fake_reader.error = SearchError("the page reader failed: tavily_extract returned an error")
+    ready = await make_ready_pipeline(make_research())
+
+    returned = await confirm_and_save(ready)
+
+    assert returned.status == "sources_ready"
+    assert returned.error_code == ErrorCode.SEARCH_UNAVAILABLE
+    assert returned.research == ready.research
+
+
+async def test_saving_hands_the_sources_back_with_engine_error_and_raises_when_a_bug_stops_it(
+    fake_reader: FakePageReader,
+) -> None:
+    # RuntimeError stands in for any bug.
+    fake_reader.error = RuntimeError("a bug")
+    ready = await make_ready_pipeline(make_research())
+    background_tasks = FakeTaskRunner()
+    await builder.confirm_sources(ready.pipeline_id, background_tasks)
+
+    with pytest.raises(RuntimeError):
+        await background_tasks.run_tasks()
+
+    returned = await get_pipeline(ready.pipeline_id)
+    assert returned.status == "sources_ready"
+    assert returned.error_code == ErrorCode.ENGINE_ERROR
+
+
+async def test_start_research_raises_conflict_while_the_pages_are_saving(
+    fake_model: FakeModelClient,
+) -> None:
+    ready = await make_ready_pipeline(make_research())
+    await builder.confirm_sources(ready.pipeline_id, FakeTaskRunner())
+
+    with pytest.raises(ConflictError):
+        await builder.start_research(ready.pipeline_id, CHANGED_REQUEST, FakeTaskRunner())
+
+    assert fake_model.questions == []
+
+
+async def confirm_and_save(pipeline: Pipeline) -> Pipeline:
+    """Confirm the pipeline's sources, run the saving of its pages, and return where it stands."""
+    background_tasks = FakeTaskRunner()
+    await builder.confirm_sources(pipeline.pipeline_id, background_tasks)
+    await background_tasks.run_tasks()
+    return await get_pipeline(pipeline.pipeline_id)
 
 
 async def make_ready_pipeline(research: Research | None = None) -> Pipeline:

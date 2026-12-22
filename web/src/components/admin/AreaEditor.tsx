@@ -2,6 +2,7 @@ import { Trash2, X } from "lucide-react";
 
 import type { ResearchArea } from "@/api/builder";
 import { AddPageForm } from "@/components/admin/AddPageForm";
+import { PageStatus } from "@/components/admin/PageStatus";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatAreaName, formatHost } from "@/lib/formatResearch";
@@ -14,7 +15,10 @@ type AreaEditorProps = {
   onRemoveArea: () => void;
 };
 
-/** One KYC area while the admin edits: pages to remove, a link to add, or the area to drop. */
+/**
+ * One KYC area while the admin edits: pages to remove, a link to add, or the area to drop. A
+ * page step 4 couldn't save says why, so the admin knows which to remove or replace.
+ */
 export function AreaEditor(props: AreaEditorProps) {
   const { area, checkLink, onAddPage, onRemovePage, onRemoveArea } = props;
   const name = formatAreaName(area.area);
@@ -50,6 +54,7 @@ export function AreaEditor(props: AreaEditorProps) {
                     Added by you
                   </Badge>
                 )}
+                <PageStatus page={source} />
               </div>
               <Button
                 variant="ghost"

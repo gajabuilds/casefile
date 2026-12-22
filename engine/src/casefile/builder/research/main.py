@@ -23,8 +23,8 @@ from pathlib import Path
 
 from casefile.ai import client
 from casefile.ai.client import load_prompt
-from casefile.ai.tools import web_search
-from casefile.ai.tools.web_search import SearchResult
+from casefile.ai.tools.web import web_search
+from casefile.ai.tools.web.web_search import SearchResult
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.builder.research.schema import (
     PlannedArea,

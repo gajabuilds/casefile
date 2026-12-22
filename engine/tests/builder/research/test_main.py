@@ -24,7 +24,7 @@ from tests.factories import (
     make_source,
 )
 from tests.fakes.model_client import FakeModelClient
-from tests.fakes.web_search import FakeWebSearchClient, Search
+from tests.fakes.web_search import FakeWebSearch, Search
 
 REQUEST = PipelineRequest(
     country="SA",
@@ -43,7 +43,7 @@ RESTYLED_QUOTE = "Must record the customer\u2019s national address"
 
 
 @pytest.fixture(autouse=True)
-def found_pages(fake_search: FakeWebSearchClient) -> None:
+def found_pages(fake_search: FakeWebSearch) -> None:
     """Every search in this file finds the identity page and the address page."""
     fake_search.pages.extend(make_found_pages())
 
@@ -103,7 +103,7 @@ async def test_asks_again_when_the_plan_has_no_areas(fake_model: FakeModelClient
 
 
 async def test_fails_when_the_plan_is_still_incomplete_after_the_retry(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     incomplete = make_search_plan(empty_areas=("income",))
     fake_model.answers.extend([incomplete, incomplete])
@@ -116,7 +116,7 @@ async def test_fails_when_the_plan_is_still_incomplete_after_the_retry(
 
 
 async def test_runs_each_areas_searches_up_to_the_limit(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     queries = [f"SAMA KYC identity {number}" for number in range(settings.searches_per_area + 1)]
     plan = SearchPlan(
@@ -151,7 +151,7 @@ async def test_asks_again_naming_what_is_wrong_with_the_official_sites(
 
 
 async def test_searches_only_the_official_sites_the_plan_names(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_model.answers.extend([make_search_plan(), make_picks()])
 
@@ -164,7 +164,7 @@ async def test_searches_only_the_official_sites_the_plan_names(
 
 
 async def test_searches_the_whole_web_for_an_area_the_sites_have_nothing_on(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.unfound_on_sites.append("SAMA KYC national address")
     fake_search.web_pages.append(ADDRESS_PAGE)
@@ -178,7 +178,7 @@ async def test_searches_the_whole_web_for_an_area_the_sites_have_nothing_on(
 
 
 async def test_fails_when_the_searches_find_no_page(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.pages.clear()
     fake_model.answers.append(make_search_plan())
@@ -190,7 +190,7 @@ async def test_fails_when_the_searches_find_no_page(
 
 
 async def test_gives_the_model_each_page_once_between_markers(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.pages.append(IDENTITY_PAGE)
     fake_model.answers.extend([make_search_plan(), make_picks()])
@@ -247,7 +247,7 @@ async def test_keeps_a_quote_written_with_other_case_and_punctuation(
 
 
 async def test_asks_again_naming_the_areas_left_with_no_page_after_searching_the_whole_web(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_search.web_pages.append(WEB_ADDRESS_PAGE)
     identity = make_pick("identity", url=IDENTITY_PAGE.url)
@@ -265,7 +265,7 @@ async def test_asks_again_naming_the_areas_left_with_no_page_after_searching_the
 
 
 async def test_keeps_an_area_empty_when_it_still_has_no_page_after_the_retry(
-    fake_model: FakeModelClient, fake_search: FakeWebSearchClient
+    fake_model: FakeModelClient, fake_search: FakeWebSearch
 ) -> None:
     fake_model.answers.extend([make_search_plan(), ONLY_IDENTITY_PICKED, ONLY_IDENTITY_PICKED])
 

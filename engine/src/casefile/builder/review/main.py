@@ -1,4 +1,4 @@
-"""Step 3, Review sources: apply the admin's edits to what research found, by plain rules.
+"""The admin's review of what step 2 found: apply their edits to it, by plain rules.
 
 The admin keeps or removes areas and pages, adds pages by their link, and rewrites the
 description. No AI runs in this step: code applies the rules, and the admin decides.

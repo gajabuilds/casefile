@@ -1,5 +1,7 @@
 """Every setting the engine reads, in one place, loaded from environment variables."""
 
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -51,6 +53,15 @@ class Settings(BaseSettings):
     # The fewest words a picked page's quote may have. A shorter one proves nothing: a word such as
     # "identity" is on almost every KYC page.
     quote_min_words: int = 4
+    # Step 3's guardrails on a page's text before its copy is saved. Readable page: fewer words is
+    # an error, cookie or empty page, not a regulation; a real one has thousands. Size cap: the
+    # steps after read a page in full, so a page must fit one model call. The longest official
+    # page met so far, SAMA's Account Opening Rules, has 48,000 words; the cap is about twice that.
+    page_min_words: int = 100
+    page_max_words: int = 100_000
+    # Where the engine keeps files, such as the saved copy of each page. A relative path is inside
+    # the folder the engine runs in.
+    file_store_path: Path = Path("files")
 
     # Where traces are sent, such as http://localhost:4318. Unset means tracing is off.
     otel_exporter_otlp_endpoint: str | None = None

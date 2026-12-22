@@ -1,6 +1,9 @@
 # Secrets
 .env
 
+# Files the engine saves when run outside Docker, such as copies of regulation pages
+engine/files/
+
 # Python
 .venv/
 __pycache__/

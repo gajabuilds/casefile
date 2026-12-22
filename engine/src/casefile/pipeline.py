@@ -9,14 +9,25 @@ from casefile.errors import ErrorCode
 
 # Where a pipeline stands, for the admin:
 # researching: step 1 accepted the request, and research runs in the background; wait.
-# sources_ready: research found the pages; the admin reviews them next, and may edit them.
-# sources_confirmed: the admin confirmed the pages; the checks are drafted from them next.
+# sources_ready: research found the pages; the admin reviews them next, and may edit them. Also
+#   where saving the pages hands them back, when a page can't be saved or the saving stopped.
+# saving_pages: the admin confirmed the pages, and step 3 saves a copy of each; wait.
+# pages_saved: every page has a saved copy; the checks are drafted from them next.
 # failed: research stopped; error_code says why, and the admin tries again.
 # Drafting and approval add their statuses when they're built (Data Design, section 2).
-PipelineStatus = Literal["researching", "sources_ready", "sources_confirmed", "failed"]
+PipelineStatus = Literal["researching", "sources_ready", "saving_pages", "pages_saved", "failed"]
 
 # Who put a page in the list: research, or the admin at review.
 SourceOrigin = Literal["ai", "admin"]
+
+# Whether a page's copy is saved: pending until step 3 reads it, then saved, or blocked when it
+# can't be used.
+SourceStatus = Literal["pending", "saved", "blocked"]
+
+# Why a page is blocked. unreachable: the reader couldn't open it, such as a link that answers 404.
+# too_short: too few words to be a regulation, such as an error page. too_long: more words than
+# the steps that read a page in full can take.
+PageProblem = Literal["unreachable", "too_short", "too_long"]
 
 
 class Intent(BaseModel):
@@ -46,6 +57,9 @@ class Source(BaseModel):
     quote: str | None = None
     # Pages saved before the admin could add any were all research's.
     origin: SourceOrigin = "ai"
+    # Every page starts pending; step 3 saves a copy, or blocks it with the problem.
+    status: SourceStatus = "pending"
+    problem: PageProblem | None = None
 
 
 class ResearchArea(BaseModel):

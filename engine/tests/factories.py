@@ -1,6 +1,6 @@
 """Small builders for test data. Each returns a valid object; a test changes only what it checks."""
 
-from casefile.ai.tools.web_search import SearchResult
+from casefile.ai.tools.web.web_search import SearchResult
 from casefile.builder.research.schema import PlannedArea, SearchPlan, SourcePick, SourcePicks
 from casefile.pipeline import Intent, Research, ResearchArea, Source
 
@@ -116,3 +116,8 @@ def make_research_with_an_empty_area() -> Research:
         area="address", reason="Saudi rules require a national address.", sources=[]
     )
     return Research(intent=research.intent, areas=[*research.areas, address])
+
+
+def make_page_text(word_count: int = 200) -> str:
+    """A page's text with this many words: by default, enough to pass step 3's guardrails."""
+    return " ".join(["regulation"] * word_count)

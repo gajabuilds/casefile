@@ -4,4 +4,4 @@ from casefile.api.routes.builder.fetch_pipeline.models import FetchPipelineRespo
 
 
 class ConfirmSourcesResponse(FetchPipelineResponse):
-    """The pipeline with its sources confirmed: the checks are drafted from these pages next."""
+    """The pipeline with its sources confirmed, saving a copy of each page in the background."""

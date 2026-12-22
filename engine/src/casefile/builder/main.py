@@ -3,8 +3,9 @@
 Each one runs its steps in the order of the Flow 1 diagram. Step 1 is quick, so the admin hears at
 once whether the request is accepted, and a rejected request is never saved. Research takes a
 minute or two, so it runs after the request is saved, in the background, and saves where it stands
-on the pipeline. Step 3 is the admin's review of what research found: plain rules apply their
-edits, and nothing is drafted from the sources until they confirm them.
+on the pipeline. The admin then reviews what research found: plain rules apply their edits. Once
+they confirm, step 3 saves a copy of each page, in the background too. A page it can't save goes
+back to the admin, who removes it or swaps in another link, and confirms again.
 """
 
 from collections.abc import Awaitable, Callable
@@ -15,16 +16,20 @@ from casefile.api.routes.builder.update_sources.models import UpdateSourcesReque
 from casefile.builder.receive.main import receive_request
 from casefile.builder.research.main import research_sources
 from casefile.builder.review.main import apply_review, ensure_ready_to_confirm
+from casefile.builder.save_pages.main import save_pages
 from casefile.errors import AIError, ConflictError, ErrorCode, SearchError
 from casefile.pipeline import NewPipeline, Pipeline, Research
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
-    mark_sources_confirmed,
+    mark_saving_pages,
     restart_research,
+    return_blocked_pages,
+    save_pages_failure,
     save_research,
     save_research_failure,
     save_reviewed_research,
+    save_saved_pages,
 )
 
 
@@ -62,7 +67,7 @@ async def start_research(
     The engine compares the words itself, so no caller can skip step 1 with new words.
     """
     pipeline = await get_pipeline(pipeline_id)
-    ensure_research_finished(pipeline)
+    ensure_nothing_running(pipeline)
 
     # 1. Receive request, for new words only: step 1 accepted the saved words already. Rejected
     # words raise here, and the pipeline keeps its words and research.
@@ -100,7 +105,7 @@ async def research_pipeline(pipeline: Pipeline, request: PipelineRequest) -> Non
 
 
 async def update_sources(pipeline_id: str, review: UpdateSourcesRequest) -> Research:
-    """Step 3, Review sources: apply the admin's edits to what research found, and save them."""
+    """The admin's review: apply their edits to what research found, and save them."""
     pipeline = await get_pipeline(pipeline_id)
     research = research_waiting_for_review(pipeline)
 
@@ -109,13 +114,38 @@ async def update_sources(pipeline_id: str, review: UpdateSourcesRequest) -> Rese
     return reviewed
 
 
-async def confirm_sources(pipeline_id: str) -> Pipeline:
-    """Step 3, Review sources: confirm the admin's sources, once every area has a page."""
+async def confirm_sources(pipeline_id: str, background_tasks: TaskRunner) -> Pipeline:
+    """The admin's review: confirm their sources, once every area has a page, then save them."""
     pipeline = await get_pipeline(pipeline_id)
     research = research_waiting_for_review(pipeline)
 
     ensure_ready_to_confirm(research)
-    return await mark_sources_confirmed(pipeline_id)
+    saving = await mark_saving_pages(pipeline_id)
+
+    # 3. Save pages, in the background: reading every page takes a few seconds.
+    background_tasks.add_task(save_pipeline_pages, pipeline_id, research)
+    return saving
+
+
+async def save_pipeline_pages(pipeline_id: str, research: Research) -> None:
+    """Save a copy of each page, then mark the pages saved, or hand them back to the admin."""
+    try:
+        saved = await save_pages(pipeline_id, research)
+    except SearchError:
+        await save_pages_failure(pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
+        return
+    except Exception:
+        # As in research_pipeline: hand the sources back, so the admin isn't left waiting, then
+        # raise again so the server logs the bug.
+        await save_pages_failure(pipeline_id, ErrorCode.ENGINE_ERROR)
+        raise
+
+    if is_every_page_saved(saved):
+        await save_saved_pages(pipeline_id, saved)
+        return
+
+    # A page couldn't be saved: the admin removes it or swaps in another link, then confirms again.
+    await return_blocked_pages(pipeline_id, saved)
 
 
 def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
@@ -128,11 +158,11 @@ def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
     )
 
 
-def ensure_research_finished(pipeline: Pipeline) -> None:
-    """Raise ConflictError while the pipeline's research still runs: one research at a time."""
-    is_researching = pipeline.status == "researching"
-    if is_researching:
-        message = f"pipeline {pipeline.pipeline_id}: its research is still running"
+def ensure_nothing_running(pipeline: Pipeline) -> None:
+    """Raise ConflictError while the pipeline's research or page saving runs: one at a time."""
+    is_running = pipeline.status in ("researching", "saving_pages")
+    if is_running:
+        message = f"pipeline {pipeline.pipeline_id}: its research or page saving is still running"
         raise ConflictError(message)
 
 
@@ -145,3 +175,14 @@ def research_waiting_for_review(pipeline: Pipeline) -> Research:
 
     message = f"pipeline {pipeline.pipeline_id}: its sources aren't waiting for review"
     raise ConflictError(message)
+
+
+def is_every_page_saved(research: Research) -> bool:
+    """Whether every page of every area has its copy saved."""
+    for area in research.areas:
+        for source in area.sources:
+            is_unsaved = source.status != "saved"
+            if is_unsaved:
+                return False
+
+    return True

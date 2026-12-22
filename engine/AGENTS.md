@@ -26,13 +26,17 @@ engine/
 │       ├── pipeline.py        # what a pipeline is: its statuses and its research; shared by every layer
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
-│       │   └── tools/         # tools a step's code calls, such as web search
-│       │       └── web_search.py  # the only code that searches the web: an MCP client of Tavily
+│       │   └── tools/         # tools a step's code calls, grouped by kind
+│       │       └── web/       # the web tools, both on Tavily
+│       │           ├── mcp.py         # our MCP client: the only code that calls Tavily, with its key
+│       │           ├── web_search.py  # the only code that searches the web: Tavily's search tool
+│       │           └── page_reader.py # the only code that reads a page's text: Tavily's extract tool
 │       ├── builder/           # description of a KYC process → pipeline of checks
 │       │   ├── main.py        # the entry points, from setup_pipeline() to confirm_sources(): run the steps in order
 │       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
 │       │   ├── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
-│       │   └── review/        # step 3: main.py, the plain rules for the admin's review; no AI
+│       │   ├── review/        # the admin's review of step 2's sources: main.py, plain rules; no AI
+│       │   └── save_pages/    # step 3: main.py, saves a copy of each confirmed page; no AI
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step
@@ -41,7 +45,8 @@ engine/
 │       │   ├── database/      # Postgres
 │       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
 │       │   │   └── tables/    # one module per table, named after it: pipelines.py
-│       │   └── repository/    # saves and reads records, one module per record: pipeline.py
+│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py
+│       │   └── file_store.py  # FileStore: saves files, such as each page's copy, in a folder
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it, except request models
 │           ├── app.py         # creates the FastAPI app and registers routers
@@ -82,7 +87,7 @@ A file that fails `make check` is not done.
 | An API route | `api/routes/<part>/<route>/route.py` | its request and response models in `models.py` next to it, test in `tests/api/routes/<part>/<route>/` |
 | An AI step | `<part>/<step>/main.py`, called from `<part>/main.py` | its schema in `schema.py` next to it, its guardrails in its `main.py`, tests in `tests/<part>/<step>/`, eval in `evals/<part>/<step>/` |
 | A prompt | `<part>/<step>/prompt.md`, or `<part>/<step>/prompts/<name>.md` when the step has more than one | nothing else; the step reads it from its own folder |
-| A tool a step uses | `ai/tools/<tool>.py`, behind a `Protocol` | its fake in `tests/fakes/`, its test in `tests/ai/tools/`, its key and address in `config.py` |
+| A tool a step uses | `ai/tools/<kind>/<tool>.py`, such as `ai/tools/web/web_search.py`, behind a `Protocol` | its fake in `tests/fakes/`, its test in `tests/ai/tools/<kind>/`, its key and address in `config.py` |
 | A rule operator | `rules/<operator>.py` | entry in `rules/registry.py`, test in `tests/rules/test_<operator>.py`, a row in the Data Design's operator table |
 | A database table | `store/database/tables/<table>.py` | the functions that save and read it in `store/repository/<record>.py`, its section in the [Data Design](../docs/01_designs/05_data_design/); tables are created on start, no migrations |
 | A setting or limit | `config.py` | `.env.example`, with a comment |
@@ -310,7 +315,9 @@ engine/tests/
 ├── fakes/
 │   ├── model_client.py   # FakeModelClient
 │   ├── task_runner.py    # FakeTaskRunner: keeps background work until the test runs it
-│   └── web_search.py     # FakeWebSearchClient
+│   ├── web_search.py     # FakeWebSearch: canned pages for each search
+│   ├── page_reader.py    # FakePageReader: gives each link the text a test sets, or fails
+│   └── tavily.py         # FakeTavily: stands in for call_tavily in the web tools' own tests
 ├── ai/                   # mirrors src/casefile/ai/
 ├── rules/                # mirrors src/casefile/rules/
 ├── builder/              # mirrors src/casefile/builder/

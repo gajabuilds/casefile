@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POLL_INTERVAL_MS } from "@/hooks/usePipeline";
 import { PipelinePage } from "@/pages/PipelinePage";
 import {
+  BLOCKED_PIPELINE,
+  pagesSavedOnceConfirmed,
   PIPELINE_ID,
   pipelineAnswers,
   pipelineFailed,
@@ -224,13 +226,32 @@ describe("PipelinePage", () => {
     ]);
   });
 
-  it("confirms the sources, and shows them confirmed", async () => {
+  it("confirms the sources, follows the saving, and shows the pages saved", async () => {
+    // Only the polling interval is faked, so the next ask comes without waiting two seconds.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    server.use(...pagesSavedOnceConfirmed());
     const { user } = renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Confirm sources" }));
+    expect(await screen.findByRole("heading", { name: "Saving the pages" })).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
 
-    expect(await screen.findByRole("heading", { name: "Sources confirmed" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pages saved" })).toBeInTheDocument();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
+  });
+
+  it("hands back a page that couldn't be saved, saying why, to confirm again", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    server.use(...pagesSavedOnceConfirmed(BLOCKED_PIPELINE));
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Confirm sources" }));
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+
+    expect(await screen.findByRole("heading", { name: "Pages not saved yet" })).toBeInTheDocument();
+    expect(screen.getByText("Couldn't save")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm sources" })).toBeEnabled();
   });
 
   it("sets up another pipeline, or goes back to the list, from a finished setup", async () => {

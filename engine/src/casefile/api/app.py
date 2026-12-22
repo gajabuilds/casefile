@@ -19,7 +19,7 @@ from casefile.api.routes.builder.start_research import route as start_research
 from casefile.api.routes.builder.update_sources import route as update_sources
 from casefile.store.database import connection
 from casefile.store.database.connection import engine
-from casefile.store.repository.pipeline import fail_unfinished_research
+from casefile.store.repository.pipeline import stop_unfinished_work
 from casefile.tracing import (
     current_trace_id,
     default_exporter,
@@ -57,11 +57,11 @@ def create_app(tracer_provider: TracerProvider | None = None) -> FastAPI:
 
 @asynccontextmanager
 async def prepare_database(app: FastAPI) -> AsyncGenerator[None]:
-    """On start, create the tables, and fail any research that the last stop cut short."""
+    """On start, create the tables, and stop any work that the last stop of the engine cut short."""
     del app  # FastAPI passes it; the database doesn't need it.
     # The repository imports its tables, which registers them with create_tables().
     await connection.create_tables()
-    await fail_unfinished_research()
+    await stop_unfinished_work()
     yield
 
 

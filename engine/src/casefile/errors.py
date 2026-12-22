@@ -8,7 +8,7 @@ class ErrorCode(StrEnum):
 
     # The model gave no usable answer, even after its retries.
     AI_UNAVAILABLE = "ai_unavailable"
-    # The web search failed, or found no page.
+    # The web search or the page reader failed, or the search found no page.
     SEARCH_UNAVAILABLE = "search_unavailable"
     # The engine stopped before the work finished, such as for a restart.
     INTERRUPTED = "interrupted"

@@ -44,7 +44,7 @@ export type UpdateSourcesRequest = components["schemas"]["UpdateSourcesRequest"]
 /** The research as saved with the admin's edits, still waiting for them to confirm it. */
 export type UpdateSourcesResponse = components["schemas"]["UpdateSourcesResponse"];
 
-/** The pipeline with its sources confirmed. */
+/** The pipeline with its sources confirmed, saving a copy of each page in the background. */
 export type ConfirmSourcesResponse = components["schemas"]["ConfirmSourcesResponse"];
 
 export const pipelineKeys = {

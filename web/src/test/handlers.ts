@@ -2,7 +2,7 @@
 
 import { delay, http, HttpResponse, type JsonBodyType } from "msw";
 
-import type { FetchPipelineResponse, PipelineItem, Research } from "@/api/builder";
+import type { FetchPipelineResponse, PipelineItem, Research, Source } from "@/api/builder";
 
 export const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 export const PIPELINE_ID = "pip_01JFSYNTHETICSPECIMEN0000";
@@ -34,6 +34,8 @@ export const SPECIMEN_RESEARCH: Research = {
           reason: "SAMA's official rule on source of funds checks.",
           quote: "Banks shall establish the source of funds of each investor.",
           origin: "ai",
+          status: "pending",
+          problem: null,
         },
       ],
     },
@@ -87,7 +89,33 @@ export const SPECIMEN_PIPELINE_ITEMS: PipelineItem[] = [
 
 const ACCEPTED = { pipelineId: PIPELINE_ID, status: "researching" };
 const RESEARCHING = { ...SPECIMEN_PIPELINE, status: "researching", research: null };
-const CONFIRMED = { ...SPECIMEN_PIPELINE, status: "sources_confirmed" };
+const SAVING = { ...SPECIMEN_PIPELINE, status: "saving_pages" };
+
+/** The test pipeline once step 4 saved a copy of its page. */
+export const SAVED_PIPELINE: FetchPipelineResponse = {
+  ...SPECIMEN_PIPELINE,
+  status: "pages_saved",
+  research: researchWithPage("saved", null),
+};
+
+/** The test pipeline handed back for review: step 4 couldn't open its page. */
+export const BLOCKED_PIPELINE: FetchPipelineResponse = {
+  ...SPECIMEN_PIPELINE,
+  research: researchWithPage("blocked", "unreachable"),
+};
+
+/** The specimen research, with its page as step 4 left it. */
+function researchWithPage(
+  status: Source["status"],
+  problem: Exclude<Source["problem"], undefined>,
+): Research {
+  const areas = SPECIMEN_RESEARCH.areas.map((area) => ({
+    ...area,
+    sources: area.sources.map((source) => ({ ...source, status, problem })),
+  }));
+
+  return { ...SPECIMEN_RESEARCH, areas };
+}
 
 /**
  * The engine is up, there are no pipelines yet, every setup is accepted, and its research has
@@ -113,7 +141,7 @@ export const handlers = [
     return HttpResponse.json(SPECIMEN_RESEARCH, { headers: TRACE_HEADERS });
   }),
   http.post(SOURCES_PATH, () => {
-    return HttpResponse.json(CONFIRMED, { status: 201, headers: TRACE_HEADERS });
+    return HttpResponse.json(SAVING, { status: 202, headers: TRACE_HEADERS });
   }),
 ];
 
@@ -282,4 +310,22 @@ export function confirmAnswers(status: number, body: JsonBodyType) {
   return http.post(SOURCES_PATH, () => {
     return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
   });
+}
+
+/**
+ * The pipeline's sources wait for review until the app confirms them. The confirm route answers
+ * saving_pages, and from then on the pipeline is `saved`: its pages saved, or handed back.
+ */
+export function pagesSavedOnceConfirmed(saved: FetchPipelineResponse = SAVED_PIPELINE) {
+  let isConfirmed = false;
+
+  return [
+    http.get(PIPELINE_PATH, () => {
+      return HttpResponse.json(isConfirmed ? saved : SPECIMEN_PIPELINE, { headers: TRACE_HEADERS });
+    }),
+    http.post(SOURCES_PATH, () => {
+      isConfirmed = true;
+      return HttpResponse.json(SAVING, { status: 202, headers: TRACE_HEADERS });
+    }),
+  ];
 }

@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -10,11 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from casefile.ai import client
-from casefile.ai.tools import web_search
+from casefile.ai.tools.web import page_reader, web_search
 from casefile.config import settings
+from casefile.store import file_store
 from casefile.store.database import connection
+from casefile.store.file_store import LocalFileStore
 from tests.fakes.model_client import FakeModelClient
-from tests.fakes.web_search import FakeWebSearchClient
+from tests.fakes.page_reader import FakePageReader
+from tests.fakes.web_search import FakeWebSearch
 
 # Tests never send traces to a real backend, even inside the dev container where one is set.
 os.environ.pop("OTEL_EXPORTER_OTLP_ENDPOINT", None)
@@ -35,14 +39,32 @@ def fake_model(monkeypatch: pytest.MonkeyPatch) -> FakeModelClient:
 
 
 @pytest.fixture(autouse=True)
-def fake_search(monkeypatch: pytest.MonkeyPatch) -> FakeWebSearchClient:
+def fake_search(monkeypatch: pytest.MonkeyPatch) -> FakeWebSearch:
     """Swap the real web search for a fake in every test, so no test ever reaches the web.
 
     A test that needs pages gives them: fake_search.pages.extend(...).
     """
-    fake = FakeWebSearchClient(pages=[])
+    fake = FakeWebSearch(pages=[])
     monkeypatch.setattr(web_search, "search_client", fake)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def fake_reader(monkeypatch: pytest.MonkeyPatch) -> FakePageReader:
+    """Swap the real page reader for a fake in every test, so no test ever reaches the web.
+
+    A test that needs a page read gives its text: fake_reader.texts[url] = make_page_text().
+    """
+    fake = FakePageReader()
+    monkeypatch.setattr(page_reader, "reader_client", fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def saved_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Keep every file a test saves in its own empty folder, never the engine's real one."""
+    monkeypatch.setattr(file_store, "files", LocalFileStore(tmp_path))
+    return tmp_path
 
 
 @pytest.fixture

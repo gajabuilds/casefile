@@ -17,7 +17,7 @@ from casefile.store.repository.pipeline import (
 )
 from tests.factories import make_found_pages, make_picks, make_search_plan
 from tests.fakes.model_client import FakeModelClient
-from tests.fakes.web_search import FakeWebSearchClient
+from tests.fakes.web_search import FakeWebSearch
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -35,7 +35,7 @@ OUT_OF_SCOPE = ScopeVerdict(reason="It asks for a marketing plan, not KYC.", in_
 
 
 @pytest.fixture
-def researchable(fake_model: FakeModelClient, fake_search: FakeWebSearchClient) -> None:
+def researchable(fake_model: FakeModelClient, fake_search: FakeWebSearch) -> None:
     """Research finds pages for the saved words, with no step 1 answer needed."""
     fake_search.pages.extend(make_found_pages())
     fake_model.answers.extend([make_search_plan(), make_picks()])

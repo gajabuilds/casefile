@@ -12,6 +12,8 @@ const PAGE = {
   reason: "SAMA's rule on identity checks.",
   quote: "Banks shall verify the identity of every customer.",
   origin: "ai" as const,
+  status: "pending" as const,
+  problem: null,
 };
 
 function researchWith(changes: Partial<Research["intent"]>, extraArea = false): Research {
@@ -118,7 +120,15 @@ describe("ResearchFindings", () => {
 
   it("marks a page the admin added, with no reason or quote", () => {
     const link = "https://www.sama.gov.sa/en/address-rules";
-    const added = { url: link, title: link, reason: null, quote: null, origin: "admin" as const };
+    const added = {
+      url: link,
+      title: link,
+      reason: null,
+      quote: null,
+      origin: "admin" as const,
+      status: "pending" as const,
+      problem: null,
+    };
     const address = { area: "address", reason: "Where investors live.", sources: [added] };
     const research = { intent: SPECIMEN_RESEARCH.intent, areas: [address] };
 
@@ -127,5 +137,23 @@ describe("ResearchFindings", () => {
     const pages = screen.getByRole("list", { name: "Official pages for Address" });
     expect(within(pages).getByText("Added by you")).toBeInTheDocument();
     expect(within(pages).queryByRole("blockquote")).not.toBeInTheDocument();
+  });
+
+  it("says whether each page's copy was saved, and why one couldn't be", () => {
+    const saved = { ...PAGE, status: "saved" as const };
+    const blocked = {
+      ...PAGE,
+      url: "https://laws.moj.gov.sa/en/specimen-law",
+      status: "blocked" as const,
+      problem: "unreachable" as const,
+    };
+    const research = researchWith({});
+    const area = { area: "identity", reason: "Who they are.", sources: [saved, blocked] };
+
+    renderWithProviders(<ResearchFindings research={{ ...research, areas: [area] }} />);
+
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't save")).toBeInTheDocument();
+    expect(screen.getByText(/couldn't be opened/)).toBeInTheDocument();
   });
 });

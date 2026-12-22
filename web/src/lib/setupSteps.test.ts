@@ -7,13 +7,14 @@ function statesIn(phase: SetupPhase) {
 }
 
 describe("setupSteps", () => {
-  it("lists the five steps in order", () => {
+  it("lists the six steps in order", () => {
     const titles = setupSteps("ready").map((step) => step.title);
 
     expect(titles).toEqual([
       "Check request",
       "Research",
       "Review sources",
+      "Save pages",
       "Draft rules",
       "Approve",
     ]);
@@ -48,11 +49,19 @@ describe("setupSteps", () => {
   });
 
   it("waits for the admin's review once research is done, with the last two steps for later", () => {
-    expect(statesIn("done").slice(2)).toEqual(["your_turn", "later", "later"]);
+    expect(statesIn("done").slice(2)).toEqual(["your_turn", "waiting", "later", "later"]);
   });
 
-  it("marks the review done once the admin confirms the sources", () => {
-    expect(statesIn("confirmed")).toEqual(["done", "done", "done", "later", "later"]);
+  it("marks the review done and runs the saving once the admin confirms the sources", () => {
+    expect(statesIn("saving").slice(2, 4)).toEqual(["done", "running"]);
+  });
+
+  it("marks every step built so far done once the pages are saved", () => {
+    expect(statesIn("saved")).toEqual(["done", "done", "done", "done", "later", "later"]);
+  });
+
+  it("fails the saving and hands the review back when a page can't be saved", () => {
+    expect(statesIn("save_failed").slice(2, 4)).toEqual(["your_turn", "failed"]);
   });
 
   it("skips the review when research fails", () => {
@@ -61,9 +70,10 @@ describe("setupSteps", () => {
 });
 
 describe("isSetupRunning", () => {
-  it("is running while the engine checks or researches", () => {
+  it("is running while the engine checks, researches or saves the pages", () => {
     expect(isSetupRunning("checking")).toBe(true);
     expect(isSetupRunning("researching")).toBe(true);
+    expect(isSetupRunning("saving")).toBe(true);
   });
 
   it("is not running before anything is sent, or once the setup has ended", () => {

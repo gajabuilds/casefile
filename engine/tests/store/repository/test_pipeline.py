@@ -4,19 +4,22 @@ import pytest
 from sqlalchemy import update
 
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
-from casefile.pipeline import NewPipeline
+from casefile.pipeline import NewPipeline, PageProblem, Research, SourceStatus
 from casefile.store.database import connection
 from casefile.store.database.tables.pipelines import pipelines
 from casefile.store.repository.pipeline import (
     create_pipeline,
-    fail_unfinished_research,
     get_pipeline,
     get_pipelines,
-    mark_sources_confirmed,
+    mark_saving_pages,
     restart_research,
+    return_blocked_pages,
+    save_pages_failure,
     save_research,
     save_research_failure,
     save_reviewed_research,
+    save_saved_pages,
+    stop_unfinished_work,
 )
 from tests.factories import make_research, make_research_with_an_empty_area
 
@@ -24,6 +27,9 @@ pytestmark = pytest.mark.usefixtures("test_database")
 
 # Leaves out the quote of every page in every area, when a research record is dumped.
 EVERY_QUOTE = {"areas": {"__all__": {"sources": {"__all__": {"quote"}}}}}
+
+# Leaves out whether each page is saved, and why not, when a research record is dumped.
+EVERY_PAGE_STATUS = {"areas": {"__all__": {"sources": {"__all__": {"status", "problem"}}}}}
 
 NEW_PIPELINE = NewPipeline(
     country="SA",
@@ -149,24 +155,38 @@ async def test_save_research_failure_marks_the_pipeline_failed_with_the_code() -
     assert fetched.error_code == ErrorCode.AI_UNAVAILABLE
 
 
-async def test_fail_unfinished_research_marks_researching_pipelines_interrupted() -> None:
+async def test_stop_unfinished_work_marks_research_still_running_failed_and_interrupted() -> None:
     created = await create_pipeline(NEW_PIPELINE)
 
-    await fail_unfinished_research()
+    await stop_unfinished_work()
 
     fetched = await get_pipeline(created.pipeline_id)
     assert fetched.status == "failed"
     assert fetched.error_code == ErrorCode.INTERRUPTED
 
 
-async def test_fail_unfinished_research_leaves_finished_research_alone() -> None:
+async def test_stop_unfinished_work_hands_pages_still_saving_back_for_review() -> None:
     created = await create_pipeline(NEW_PIPELINE)
     await save_research(created.pipeline_id, make_research())
+    await mark_saving_pages(created.pipeline_id)
 
-    await fail_unfinished_research()
+    await stop_unfinished_work()
 
     fetched = await get_pipeline(created.pipeline_id)
     assert fetched.status == "sources_ready"
+    assert fetched.error_code == ErrorCode.INTERRUPTED
+    assert fetched.research == make_research()
+
+
+async def test_stop_unfinished_work_leaves_finished_work_alone() -> None:
+    created = await create_pipeline(NEW_PIPELINE)
+    await save_research(created.pipeline_id, make_research())
+
+    await stop_unfinished_work()
+
+    fetched = await get_pipeline(created.pipeline_id)
+    assert fetched.status == "sources_ready"
+    assert fetched.error_code is None
 
 
 async def test_save_reviewed_research_saves_it_while_the_sources_wait_for_review() -> None:
@@ -187,20 +207,83 @@ async def test_save_reviewed_research_raises_conflict_while_research_still_runs(
         await save_reviewed_research(pipeline.pipeline_id, make_research())
 
 
-async def test_mark_sources_confirmed_confirms_sources_waiting_for_review() -> None:
+async def test_mark_saving_pages_marks_sources_waiting_for_review_saving() -> None:
     pipeline = await create_pipeline(NEW_PIPELINE)
     await save_research(pipeline.pipeline_id, make_research())
 
-    confirmed = await mark_sources_confirmed(pipeline.pipeline_id)
+    saving = await mark_saving_pages(pipeline.pipeline_id)
 
-    assert confirmed.status == "sources_confirmed"
-    assert confirmed.research == make_research()
+    assert saving.status == "saving_pages"
+    assert saving.research == make_research()
 
 
-async def test_mark_sources_confirmed_raises_conflict_once_they_are_confirmed() -> None:
+async def test_mark_saving_pages_clears_why_an_earlier_saving_did_not_finish() -> None:
     pipeline = await create_pipeline(NEW_PIPELINE)
     await save_research(pipeline.pipeline_id, make_research())
-    await mark_sources_confirmed(pipeline.pipeline_id)
+    await save_pages_failure(pipeline.pipeline_id, ErrorCode.SEARCH_UNAVAILABLE)
+
+    saving = await mark_saving_pages(pipeline.pipeline_id)
+
+    assert saving.error_code is None
+
+
+async def test_mark_saving_pages_raises_conflict_once_the_pages_are_saving() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research())
+    await mark_saving_pages(pipeline.pipeline_id)
 
     with pytest.raises(ConflictError):
-        await mark_sources_confirmed(pipeline.pipeline_id)
+        await mark_saving_pages(pipeline.pipeline_id)
+
+
+async def test_save_saved_pages_saves_the_research_and_marks_the_pages_saved() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research())
+    saved_research = make_research_with_every_page("saved")
+
+    await save_saved_pages(pipeline.pipeline_id, saved_research)
+
+    fetched = await get_pipeline(pipeline.pipeline_id)
+    assert fetched.status == "pages_saved"
+    assert fetched.research == saved_research
+
+
+async def test_return_blocked_pages_saves_the_research_and_hands_it_back_for_review() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research())
+    blocked_research = make_research_with_every_page("blocked")
+
+    await return_blocked_pages(pipeline.pipeline_id, blocked_research)
+
+    fetched = await get_pipeline(pipeline.pipeline_id)
+    assert fetched.status == "sources_ready"
+    assert fetched.research == blocked_research
+
+
+async def test_get_pipeline_reads_research_saved_before_pages_had_a_status() -> None:
+    created = await create_pipeline(NEW_PIPELINE)
+    saved_without_status = make_research().model_dump(mode="json", exclude=EVERY_PAGE_STATUS)
+
+    # Written straight to the table, as research was saved before step 3 marked its pages.
+    statement = (
+        update(pipelines)
+        .where(pipelines.c.id == created.pipeline_id)
+        .values(status="sources_ready", research=saved_without_status)
+    )
+    async with connection.engine.begin() as database:
+        await database.execute(statement)
+
+    fetched = await get_pipeline(created.pipeline_id)
+
+    assert fetched.research is not None
+    assert fetched.research.areas[0].sources[0].status == "pending"
+    assert fetched.research.areas[0].sources[0].problem is None
+
+
+def make_research_with_every_page(status: SourceStatus) -> Research:
+    """make_research(), with every page marked saved, or blocked as unreachable."""
+    research = make_research()
+    problem: PageProblem | None = "unreachable" if status == "blocked" else None
+    page = research.areas[0].sources[0].model_copy(update={"status": status, "problem": problem})
+    area = research.areas[0].model_copy(update={"sources": [page]})
+    return research.model_copy(update={"areas": [area]})

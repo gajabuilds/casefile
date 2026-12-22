@@ -16,8 +16,8 @@ from typing import Any
 import litellm
 from litellm.integrations.custom_logger import CustomLogger
 
-from casefile.ai.tools import web_search
-from casefile.ai.tools.web_search import SearchResult, WebSearchClient
+from casefile.ai.tools.web import web_search
+from casefile.ai.tools.web.web_search import SearchResult, WebSearch
 from casefile.builder.research.main import plan_searches, research_sources
 from casefile.builder.research.schema import SearchPlan
 from casefile.errors import AIError, SearchError
@@ -62,7 +62,7 @@ class CostCounter(CustomLogger):
 class SearchCounter:
     """Counts the web searches, one Tavily credit each, and passes them on to the real client."""
 
-    def __init__(self, client: WebSearchClient) -> None:
+    def __init__(self, client: WebSearch) -> None:
         """Start at zero."""
         self.client = client
         self.total = 0

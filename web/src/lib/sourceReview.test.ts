@@ -4,6 +4,7 @@ import {
   addedPage,
   areasWithoutPage,
   checkAddedLink,
+  hasBlockedPage,
   toReviewRequest,
   withoutArea,
   withoutPage,
@@ -44,6 +45,8 @@ describe("sourceReview", () => {
       reason: null,
       quote: null,
       origin: "admin",
+      status: "pending",
+      problem: null,
     });
   });
 
@@ -81,5 +84,13 @@ describe("sourceReview", () => {
 
   it("names the areas with no page", () => {
     expect(areasWithoutPage(AREAS)).toEqual(["address"]);
+  });
+
+  it("finds a page step 4 couldn't save, in any area", () => {
+    const saved = { sources: [{ status: "saved" }] };
+    const blocked = { sources: [{ status: "saved" }, { status: "blocked" }] };
+
+    expect(hasBlockedPage([saved, blocked])).toBe(true);
+    expect(hasBlockedPage([saved, { sources: [] }])).toBe(false);
   });
 });

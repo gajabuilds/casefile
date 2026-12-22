@@ -2,6 +2,7 @@ import type { FetchPipelineResponse } from "@/api/builder";
 import type { ApiError } from "@/api/client";
 import { usePipeline } from "@/hooks/usePipeline";
 import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
+import { hasBlockedPage } from "@/lib/sourceReview";
 
 /** What the app knows about an opened pipeline: its last answer, and the last read's failure. */
 export type PipelineState = {
@@ -10,8 +11,8 @@ export type PipelineState = {
 };
 
 /**
- * An opened pipeline and how far its setup got, followed until its research ends. A saved
- * pipeline has passed step 1, so `phase` starts at research.
+ * An opened pipeline and how far its setup got, followed until its research or the saving of its
+ * pages ends. A saved pipeline has passed step 1, so `phase` starts at research.
  */
 export function usePipelineProgress(pipelineId: string) {
   const query = usePipeline(pipelineId);
@@ -36,11 +37,16 @@ export function pipelinePhaseOf(state: PipelineState): SetupPhase {
   const { pipeline, pipelineError } = state;
 
   if (pipeline?.status === "sources_ready") {
-    return "done";
+    const hasSaveFailed = saveFailureOf(pipeline) !== null;
+    return hasSaveFailed ? "save_failed" : "done";
   }
 
-  if (pipeline?.status === "sources_confirmed") {
-    return "confirmed";
+  if (pipeline?.status === "saving_pages") {
+    return "saving";
+  }
+
+  if (pipeline?.status === "pages_saved") {
+    return "saved";
   }
 
   const hasResearchFailed = pipeline?.status === "failed" || pipelineError !== null;
@@ -55,8 +61,29 @@ export function pipelineFailureOf(state: PipelineState): SetupFailure | null {
     return { code: pipeline.errorCode ?? "engine_error", reason: null };
   }
 
+  if (pipeline?.status === "sources_ready") {
+    return saveFailureOf(pipeline);
+  }
+
   if (pipelineError !== null) {
     return { code: pipelineError.code, reason: null };
+  }
+
+  return null;
+}
+
+/**
+ * Why saving the pages handed the sources back: the engine's code when the saving itself stopped,
+ * or pages_blocked when a page couldn't be saved. Null when nothing went wrong.
+ */
+function saveFailureOf(pipeline: FetchPipelineResponse): SetupFailure | null {
+  if (pipeline.errorCode !== null) {
+    return { code: pipeline.errorCode, reason: null };
+  }
+
+  const areas = pipeline.research?.areas ?? [];
+  if (hasBlockedPage(areas)) {
+    return { code: "pages_blocked", reason: null };
   }
 
   return null;
