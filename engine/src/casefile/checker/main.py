@@ -1,24 +1,34 @@
 """The checker's entry points: every action the API can ask the checker for.
 
-So far a customer can start a case and upload their documents, which is step 1 of the Flow 2
-diagram. Step 2, Confirm document, then looks at each file in the background, so the customer
-hears within seconds when it is the wrong one. Reading the documents' facts, the step after it,
-comes next. Like the builder, each step has its own folder.
+A customer starts a case and uploads their documents, which is step 1 of the Flow 2 diagram.
+Step 2, Confirm document, looks at each file in the background, so the customer hears within
+seconds when it is the wrong one. Once every document is confirmed they submit them, and step 3,
+Extract facts, reads what the rules need from each. Checking the rules, the step after it, comes
+next. Like the builder, each step has its own folder.
 """
+
+import asyncio
 
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
 from casefile.background import TaskRunner
 from casefile.case import Case, DocumentCheck, NewCase, NewDocument, UploadedDocument
 from casefile.checker.confirm_document.main import confirm_document
+from casefile.checker.extract_facts.main import extract_facts
 from casefile.checker.receive.main import receive_file
-from casefile.errors import AIError, ConflictError, InputError
+from casefile.errors import AIError, ConflictError, ErrorCode, InputError
 from casefile.pipeline import Pipeline
 from casefile.rules.rule import DocumentType
 from casefile.store import file_store
 from casefile.store.file_store import upload_path
-from casefile.store.repository.case import create_case, get_case
-from casefile.store.repository.document import create_document, save_document_check
+from casefile.store.repository.case import (
+    create_case,
+    get_case,
+    mark_checking,
+    mark_in_review,
+    return_check_failure,
+)
+from casefile.store.repository.document import create_document, save_document_check, save_facts
 from casefile.store.repository.pipeline import get_pipeline
 from casefile.tracing import log
 
@@ -46,6 +56,7 @@ async def upload_document(
     """
     # 1. Receive request: the customer must be asked for the document, and the file must be safe.
     case = await get_case(case_id)
+    ensure_not_submitted(case)
     pipeline = await get_pipeline(case.pipeline_id)
     asked_for = documents_of(case, approved_documents(pipeline))
     ensure_asked_for(request.type, case, asked_for)
@@ -88,6 +99,52 @@ async def check_document(document: UploadedDocument, asked_for: list[DocumentTyp
         raise
 
     await save_document_check(document_id, check)
+
+
+async def start_checks(case_id: str, background_tasks: TaskRunner) -> Case:
+    """The customer submits their documents, once all are confirmed: read them, in the background.
+
+    From then on no file can be replaced, so what is checked is what they submitted.
+    """
+    case = await get_case(case_id)
+    pipeline = await get_pipeline(case.pipeline_id)
+    asked_for = documents_of(case, approved_documents(pipeline))
+    ensure_every_one_confirmed(case, asked_for)
+    submitted = await mark_checking(case_id)
+
+    background_tasks.add_task(check_case, submitted, asked_for)
+    return submitted
+
+
+async def check_case(case: Case, asked_for: list[DocumentType]) -> None:
+    """Read a submitted case's documents, or hand them back to the customer to submit again."""
+    try:
+        # 3. Extract facts: one model call per document, all at once.
+        await read_documents(case, asked_for)
+    except AIError as error:
+        log.warning("checker.extract_failed", case_id=case.case_id, reason=str(error))
+        await return_check_failure(case.case_id, ErrorCode.AI_UNAVAILABLE)
+        return
+    except Exception:
+        # As in check_document: hand the documents back, then raise so the server logs the bug.
+        await return_check_failure(case.case_id, ErrorCode.ENGINE_ERROR)
+        raise
+
+    await mark_in_review(case.case_id)
+
+
+async def read_documents(case: Case, asked_for: list[DocumentType]) -> None:
+    """Read and save each document's facts. One read before a check stopped isn't read again."""
+    types_by_name = {document_type.name: document_type for document_type in asked_for}
+    unread = [document for document in case.documents if document.facts is None]
+    reads = [read_document(document, types_by_name[document.type]) for document in unread]
+    await asyncio.gather(*reads)
+
+
+async def read_document(document: UploadedDocument, document_type: DocumentType) -> None:
+    """Read one document's facts, and save them."""
+    facts = await extract_facts(document, document_type)
+    await save_facts(document.document_id, facts)
 
 
 def approved_documents(pipeline: Pipeline) -> list[DocumentType]:
@@ -137,6 +194,23 @@ def ensure_asked_for(document_type: str, case: Case, asked_for: list[DocumentTyp
     if document_type not in names:
         message = f"case {case.case_id}: this customer isn't asked for a document {document_type}"
         raise InputError(message)
+
+
+def ensure_not_submitted(case: Case) -> None:
+    """Raise ConflictError once the customer submitted: their files can't change under a check."""
+    if case.status != "collecting":
+        message = f"case {case.case_id}: its documents were submitted, so none can be replaced"
+        raise ConflictError(message)
+
+
+def ensure_every_one_confirmed(case: Case, asked_for: list[DocumentType]) -> None:
+    """Raise ConflictError unless each document the customer is asked for is confirmed."""
+    confirmed = [document.type for document in case.documents if document.status == "confirmed"]
+    missing = [document.name for document in asked_for if document.name not in confirmed]
+
+    if missing:
+        message = f"case {case.case_id}: not confirmed yet: {', '.join(missing)}"
+        raise ConflictError(message)
 
 
 def is_uploaded_by(document: DocumentType, customer_groups: list[str]) -> bool:

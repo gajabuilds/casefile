@@ -17,6 +17,8 @@ export const NOT_OPEN_MESSAGE: ErrorMessage = {
   action: "Try the link again later, or ask the company that sent it to you.",
 };
 
+const NO_CONNECTION = "We can't connect. Check your connection, then try again.";
+
 const MESSAGES: Record<string, ErrorMessage> = {
   not_found: {
     title: "This link doesn't work",
@@ -52,9 +54,12 @@ export function uploadErrorMessage(code: string, reason: string | null): string 
     return reason;
   }
 
-  if (code === "network_error") {
-    return "We can't connect. Check your connection, then try again.";
-  }
+  return code === "network_error"
+    ? NO_CONNECTION
+    : "The upload didn't work. Try again in a minute.";
+}
 
-  return "The upload didn't work. Try again in a minute.";
+/** What the customer reads under Submit documents when they couldn't be sent, in one line. */
+export function submitErrorMessage(code: string): string {
+  return code === "network_error" ? NO_CONNECTION : "That didn't work. Try again in a minute.";
 }

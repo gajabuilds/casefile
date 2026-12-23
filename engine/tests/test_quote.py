@@ -1,6 +1,6 @@
 """Tests for the Quote exists guardrail: whether the model's quoted words are in a text."""
 
-from casefile.quote import is_quoted, stops_before_list
+from casefile.quote import has_words, is_quoted, stops_before_list
 
 # The page writes a curly apostrophe, as many do; a model often copies it as a straight one.
 CURLY_APOSTROPHE = "\u2019"
@@ -30,6 +30,12 @@ def test_is_quoted_fails_words_the_text_does_not_have() -> None:
 
 def test_is_quoted_fails_a_quote_that_matches_only_part_of_a_word() -> None:
     assert not is_quoted("anks shall verify the", TEXT)
+
+
+def test_has_words_takes_a_quote_of_any_length_but_not_an_empty_one() -> None:
+    assert has_words("address", TEXT)
+    assert not has_words("passport", TEXT)
+    assert not has_words("", "")
 
 
 def test_is_quoted_fails_a_quote_too_short_to_prove_anything() -> None:

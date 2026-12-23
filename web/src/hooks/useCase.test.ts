@@ -10,6 +10,13 @@ describe("casePollInterval", () => {
     expect(casePollInterval({ ...SPECIMEN_CASE, documents })).toBe(2000);
   });
 
+  it("keeps asking while the submitted documents are being read", () => {
+    const submitted = { ...SPECIMEN_CASE, status: "checking" as const };
+
+    expect(casePollInterval({ ...submitted, documents: [UPLOADED_IQAMA] })).toBe(2000);
+    expect(casePollInterval({ ...submitted, status: "in_review" })).toBe(false);
+  });
+
   it("stops once every upload has its result, whatever it is", () => {
     const failed = { ...UPLOADED_IQAMA, type: "bank_statement", status: "check_failed" as const };
 

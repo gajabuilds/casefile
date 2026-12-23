@@ -1,11 +1,14 @@
-"""Pipelines saved in the test database for a case to start on, and a case started on one."""
+"""Pipelines saved in the test database for a case to start on, and a case with its uploads."""
 
-from casefile.case import Case, NewCase
+from casefile.case import Case, DocumentCheck, NewCase, UploadedDocument
 from casefile.pipeline import NewPipeline, Pipeline, RuleSet
 from casefile.rules.rule import DocumentType
+from casefile.store import file_store
 from casefile.store.repository.case import create_case
+from casefile.store.repository.document import create_document, save_document_check
 from casefile.store.repository.pipeline import create_pipeline, mark_approved, save_draft
 from tests.factories import PASSPORT, make_rule_set
+from tests.uploads import PNG, make_new_document
 
 NEW_PIPELINE = NewPipeline(
     country="SA",
@@ -43,3 +46,17 @@ async def save_case(*customer_groups: str) -> Case:
     pipeline = await save_approved_pipeline(GROUPED_DOCUMENTS)
     new_case = NewCase(pipeline_id=pipeline.pipeline_id, customer_groups=list(customer_groups))
     return await create_case(new_case)
+
+
+async def save_confirmed_document(case_id: str, document_type: str) -> UploadedDocument:
+    """A photo the customer uploaded for this document, saved and confirmed."""
+    new_document = make_new_document(case_id, document_type)
+    photo = new_document.model_copy(
+        update={"content_type": "image/png", "file_path": f"uploads/{case_id}/{document_type}.png"}
+    )
+    await file_store.files.save_bytes(photo.file_path, PNG)
+
+    document = await create_document(photo)
+    confirmed = DocumentCheck(status="confirmed")
+    await save_document_check(document.document_id, confirmed)
+    return document.model_copy(update=confirmed.model_dump())

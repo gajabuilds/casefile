@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import insert, select, update
 
-from casefile.case import DocumentCheck, DocumentStatus, NewDocument, UploadedDocument
+from casefile.case import DocumentCheck, DocumentStatus, Fact, NewDocument, UploadedDocument
 from casefile.store.database import connection
 from casefile.store.database.tables.documents import documents
 
@@ -25,6 +25,7 @@ DOCUMENT_COLUMNS = (
     documents.c.uploaded_at,
     documents.c.status,
     documents.c.looks_like,
+    documents.c.facts,
 )
 
 
@@ -75,6 +76,15 @@ async def save_document_check(document_id: str, check: DocumentCheck) -> None:
 
     async with connection.engine.begin() as database:
         await database.execute(save_check)
+
+
+async def save_facts(document_id: str, facts: list[Fact]) -> None:
+    """Save the facts read from an upload."""
+    rows = [fact.model_dump(mode="json") for fact in facts]
+    save_read = update(documents).where(documents.c.id == document_id).values(facts=rows)
+
+    async with connection.engine.begin() as database:
+        await database.execute(save_read)
 
 
 async def stop_unfinished_checks() -> None:

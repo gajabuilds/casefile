@@ -1,6 +1,6 @@
 """The documents table: every file a customer uploaded, and where the file store keeps it."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Table
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Table
 
 from casefile.store.database.connection import metadata
 from casefile.store.database.tables.cases import cases
@@ -23,4 +23,6 @@ documents = Table(
     # Where Confirm document stands on it, and which other document a wrong one looks like.
     Column("status", String, nullable=False),
     Column("looks_like", String),
+    # The facts the rules need, as read from it: empty until the customer submits.
+    Column("facts", JSON),
 )

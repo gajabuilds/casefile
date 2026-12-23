@@ -216,6 +216,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a case's documents
+         * @description The customer submits their documents, once every one of them is confirmed. From then on no file can be replaced. The case becomes checking, and the facts its rules need are read from each document in the background: fetch the case until its status changes. Then it is in_review, and each document has its facts, each with its page and exact words, or not_found. If the reading doesn't finish, the case goes back to collecting, with errorCode saying why, and the customer submits again.
+         */
+        post: operations["start_checks_api_v1_cases__case_id__checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -283,6 +303,32 @@ export interface components {
             status: "checking" | "confirmed" | "wrong_document" | "unreadable" | "incomplete" | "check_failed";
             /** Lookslike */
             looksLike: string | null;
+            /** Facts */
+            facts: components["schemas"]["CaseFact"][] | null;
+        };
+        /**
+         * CaseFact
+         * @description One fact read from a document, with the words that show it.
+         */
+        CaseFact: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "date" | "number" | "text";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "unverified" | "not_found";
+            /** Value */
+            value: string | null;
+            /** Page */
+            page: number | null;
+            /** Quote */
+            quote: string | null;
         };
         /**
          * ConfirmSourcesResponse
@@ -399,9 +445,10 @@ export interface components {
             customerGroups: string[];
             /**
              * Status
-             * @constant
+             * @enum {string}
              */
-            status: "collecting";
+            status: "collecting" | "checking" | "in_review";
+            errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
              * Format: date-time
@@ -757,9 +804,35 @@ export interface components {
             customerGroups: string[];
             /**
              * Status
-             * @constant
+             * @enum {string}
              */
-            status: "collecting";
+            status: "collecting" | "checking" | "in_review";
+            errorCode: components["schemas"]["ErrorCode"] | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Documents */
+            documents: components["schemas"]["CaseDocument"][];
+        };
+        /**
+         * StartChecksResponse
+         * @description The case, its documents being read in the background.
+         */
+        StartChecksResponse: {
+            /** Caseid */
+            caseId: string;
+            /** Pipelineid */
+            pipelineId: string;
+            /** Customergroups */
+            customerGroups: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "collecting" | "checking" | "in_review";
+            errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
              * Format: date-time
@@ -939,6 +1012,8 @@ export interface components {
             status: "checking" | "confirmed" | "wrong_document" | "unreadable" | "incomplete" | "check_failed";
             /** Lookslike */
             looksLike: string | null;
+            /** Facts */
+            facts: components["schemas"]["CaseFact"][] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1471,12 +1546,64 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The case was already submitted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The file isn't one we accept, or this customer isn't asked for it */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    start_checks_api_v1_cases__case_id__checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartChecksResponse"];
+                };
+            };
+            /** @description No case has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A document isn't confirmed yet, or the case was already submitted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

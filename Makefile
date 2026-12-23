@@ -46,6 +46,7 @@ eval: ## Run the AI evals on the real model; costs a few cents
 	$(COMPOSE) exec engine python -m evals.builder.reflect.run
 	$(COMPOSE) exec engine python -m evals.builder.draft_rules.run
 	$(COMPOSE) exec engine python -m evals.checker.confirm_document.run
+	$(COMPOSE) exec engine python -m evals.checker.extract_facts.run
 
 reset: ## Delete the database and its data, then start everything fresh
 	$(COMPOSE) down --volumes

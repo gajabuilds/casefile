@@ -6,9 +6,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
-from casefile.case import DocumentCheck, NewCase
+from casefile.case import DocumentCheck, Fact, NewCase
 from casefile.store.repository.case import create_case
-from casefile.store.repository.document import create_document, save_document_check
+from casefile.store.repository.document import create_document, save_document_check, save_facts
 from tests.saved_pipelines import GROUPED_DOCUMENTS, save_approved_pipeline, save_case
 from tests.uploads import make_new_document
 
@@ -36,6 +36,7 @@ async def test_returns_200_with_the_case_as_it_was_started() -> None:
         "pipelineId": pipeline.pipeline_id,
         "customerGroups": ["Employees"],
         "status": "collecting",
+        "errorCode": None,
         "createdAt": created_at,
         "documents": [],
     }
@@ -61,7 +62,44 @@ async def test_lists_each_upload_and_its_check_without_where_the_file_is_kept() 
             "uploadedAt": uploaded_at,
             "status": "wrong_document",
             "looksLike": "iqama",
+            "facts": None,
         }
+    ]
+
+
+async def test_lists_each_fact_read_with_its_page_and_words() -> None:
+    case = await save_case()
+    document = await create_document(make_new_document(case.case_id, "passport"))
+    name = Fact(
+        name="full_name",
+        kind="text",
+        status="unverified",
+        value="Ahmed Samir Hassan",
+        page=1,
+        quote="Full name Ahmed Samir Hassan",
+    )
+    missing = Fact(name="expiry_date", kind="date", status="not_found")
+    await save_facts(document.document_id, [name, missing])
+
+    response = await get_case_response(case.case_id)
+
+    assert response.json()["documents"][0]["facts"] == [
+        {
+            "name": "full_name",
+            "kind": "text",
+            "status": "unverified",
+            "value": "Ahmed Samir Hassan",
+            "page": 1,
+            "quote": "Full name Ahmed Samir Hassan",
+        },
+        {
+            "name": "expiry_date",
+            "kind": "date",
+            "status": "not_found",
+            "value": None,
+            "page": None,
+            "quote": None,
+        },
     ]
 
 

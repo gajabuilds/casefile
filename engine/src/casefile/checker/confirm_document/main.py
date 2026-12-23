@@ -6,20 +6,17 @@ such as its expiry date, aren't read here: that is the step after this one.
 """
 
 import asyncio
-from io import BytesIO
 from pathlib import Path
-
-from pypdf import PdfReader, PdfWriter
 
 from casefile.ai import client
 from casefile.ai.client import load_prompt
 from casefile.ai.file_question import FileQuestion
 from casefile.case import DocumentCheck, UploadedDocument
 from casefile.checker.confirm_document.schema import DocumentVerdict
+from casefile.checker.customer_file import read_file
 from casefile.config import settings
 from casefile.errors import AIError
 from casefile.rules.rule import DocumentType
-from casefile.store import file_store
 from casefile.tracing import log
 
 PROMPT = load_prompt("confirm_document", Path(__file__).parent / "prompt.md")
@@ -50,32 +47,6 @@ def describe_what_we_asked_for(document_type: str, asked_for: list[DocumentType]
     document_list = "\n".join(documents)
 
     return f"Document asked for: {document_type}\n\nThis customer's documents:\n{document_list}"
-
-
-async def read_file(document: UploadedDocument) -> bytes:
-    """The customer's file, ready for the model: a protected PDF as an open copy."""
-    content = await file_store.files.read_bytes(document.file_path)
-
-    if document.content_type != "application/pdf":
-        return content
-
-    # Opening a PDF is slow work that blocks, so it runs in a thread.
-    return await asyncio.to_thread(open_copy, content)
-
-
-def open_copy(pdf: bytes) -> bytes:
-    """The PDF without its protection, or as it is when it has none.
-
-    Many banks lock a statement against changes. It opens without a password, so File safety
-    accepts it, but Claude reads no protected PDF. The customer's own file stays as it was.
-    """
-    reader = PdfReader(BytesIO(pdf))
-    if not reader.is_encrypted:
-        return pdf
-
-    copy = BytesIO()
-    PdfWriter(clone_from=reader).write(copy)
-    return copy.getvalue()
 
 
 async def ask_about_file(question: FileQuestion) -> DocumentVerdict:

@@ -17,8 +17,9 @@ export const CASE_ID = "case_01JFSYNTHETICSPECIMEN0000";
 
 const CASES_PATH = "/api/v1/cases";
 const CASE_PATH = "/api/v1/cases/:caseId";
-const DOCUMENTS_PATH = "/api/v1/cases/:caseId/documents";
-const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
+export const DOCUMENTS_PATH = "/api/v1/cases/:caseId/documents";
+export const CHECKS_PATH = "/api/v1/cases/:caseId/checks";
+export const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
 
 /** The test case: a foreign resident on the test pipeline, collecting their documents. */
 export const SPECIMEN_CASE: FetchCaseResponse = {
@@ -26,6 +27,7 @@ export const SPECIMEN_CASE: FetchCaseResponse = {
   pipelineId: PIPELINE_ID,
   customerGroups: ["Foreign residents"],
   status: "collecting",
+  errorCode: null,
   createdAt: "2026-12-22T09:30:00Z",
   documents: [],
 };
@@ -41,6 +43,7 @@ export const UPLOADED_IQAMA: CaseDocument = {
   uploadedAt: "2026-12-23T09:30:00Z",
   status: "confirmed",
   looksLike: null,
+  facts: null,
 };
 
 /** The same upload while the engine still looks at it, as uploading answers. */
@@ -95,6 +98,10 @@ export const caseHandlers = [
   http.post(DOCUMENTS_PATH, () => {
     return HttpResponse.json(CHECKING_IQAMA, { status: 202, headers: TRACE_HEADERS });
   }),
+  http.post(CHECKS_PATH, () => {
+    const submitted = { ...SPECIMEN_CASE, status: "checking" };
+    return HttpResponse.json(submitted, { status: 202, headers: TRACE_HEADERS });
+  }),
 ];
 
 /** The pipeline route answers with a pipeline customers can start on, asking who they are. */
@@ -135,28 +142,4 @@ export function caseAnswers(status: number, body: JsonBodyType) {
 /** The case route answers with the test case and these uploads. */
 export function caseWithUploads(...documents: CaseDocument[]) {
   return caseAnswers(200, { ...SPECIMEN_CASE, documents });
-}
-
-/** Uploading hands its form to onRequest, a file as its name, then works as usual. */
-export function uploadRecords(onRequest: (form: Record<string, string>) => void) {
-  return http.post(DOCUMENTS_PATH, async ({ request }) => {
-    const fields = new URLSearchParams(await request.text());
-    onRequest(Object.fromEntries(fields));
-    return HttpResponse.json(CHECKING_IQAMA, { status: 202, headers: TRACE_HEADERS });
-  });
-}
-
-/** Uploading answers with this status and body. */
-export function uploadAnswers(status: number, body: JsonBodyType) {
-  return http.post(DOCUMENTS_PATH, () => {
-    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
-  });
-}
-
-/** Uploading never answers, so the row stays on "Uploading…". */
-export function uploadNeverAnswers() {
-  return http.post(DOCUMENTS_PATH, async () => {
-    await delay("infinite");
-    return HttpResponse.json(CHECKING_IQAMA);
-  });
 }

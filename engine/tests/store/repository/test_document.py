@@ -2,11 +2,12 @@
 
 import pytest
 
-from casefile.case import DocumentCheck
+from casefile.case import DocumentCheck, Fact
 from casefile.store.repository.document import (
     create_document,
     list_documents,
     save_document_check,
+    save_facts,
     stop_unfinished_checks,
 )
 from tests.saved_pipelines import save_case
@@ -56,6 +57,26 @@ async def test_save_document_check_saves_it_on_that_upload_only() -> None:
 
     checked = passport.model_copy(update=check.model_dump())
     assert await list_documents(case.case_id) == [checked, iqama]
+
+
+async def test_save_facts_saves_them_on_that_upload_only() -> None:
+    case = await save_case()
+    passport = await create_document(make_new_document(case.case_id, "passport"))
+    iqama = await create_document(make_new_document(case.case_id, "iqama"))
+    expiry = Fact(
+        name="expiry_date",
+        kind="date",
+        status="verified",
+        value="2027-11-30",
+        page=1,
+        quote="Expiry date 30 November 2027",
+    )
+    facts = [expiry, Fact(name="full_name", kind="text", status="not_found")]
+
+    await save_facts(passport.document_id, facts)
+
+    read = passport.model_copy(update={"facts": facts})
+    assert await list_documents(case.case_id) == [read, iqama]
 
 
 async def test_stop_unfinished_checks_fails_only_those_still_running() -> None:

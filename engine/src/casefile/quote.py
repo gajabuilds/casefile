@@ -2,7 +2,7 @@
 
 Quote exists: every step that keeps the model's evidence uses it, with its own text. Research
 checks a page's quote against the search's piece of that page, step 4 checks a requirement's quote
-against the saved page, and the checker will check a fact's quote against the customer's document.
+against the saved page, and the checker checks a fact's quote against the customer's document.
 
 Quote holds its list: step 4 also checks that a quote doesn't stop at a colon, just before the
 list that says what the rule is about.
@@ -29,15 +29,26 @@ def is_quoted(quote: str, text: str) -> bool:
     Case, spacing and punctuation don't count, so a model that writes a curly quote mark as a
     straight one, or drops a page's markdown, still quotes the text.
     """
+    has_enough_words = len(words_of(quote)) >= settings.quote_min_words
+    return has_enough_words and has_words(quote, text)
+
+
+def has_words(quote: str, text: str) -> bool:
+    """Whether the quote's words are in the text, next to each other and in order.
+
+    Without is_quoted's fewest words: a fact on a customer's document, such as "Egyptian", can be
+    a single one.
+    """
     quote_words = words_of(quote)
-    has_enough_words = len(quote_words) >= settings.quote_min_words
+    is_empty = len(quote_words) == 0
+
+    if is_empty:
+        return False
 
     # Spaces around both, so the quote matches whole words only: "ank must" is not in "bank must".
     padded_quote = f" {' '.join(quote_words)} "
     padded_text = f" {' '.join(words_of(text))} "
-    is_in_text = padded_quote in padded_text
-
-    return has_enough_words and is_in_text
+    return padded_quote in padded_text
 
 
 def words_of(text: str) -> list[str]:

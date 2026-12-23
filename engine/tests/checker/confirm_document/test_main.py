@@ -126,20 +126,6 @@ async def test_confirm_document_sends_an_open_copy_of_a_pdf_locked_against_chang
     assert await file_store.files.read_bytes(document.file_path) == locked
 
 
-async def test_confirm_document_sends_a_pdf_with_no_lock_unchanged(
-    fake_model: FakeModelClient,
-) -> None:
-    fake_model.answers.append(RIGHT_DOCUMENT)
-    content = make_pdf()
-    document = await save_iqama(content, "application/pdf")
-
-    await confirm_document(document, ASKED_FOR)
-
-    question = fake_model.questions[0].about_file
-    assert question is not None
-    assert question.file == content
-
-
 async def test_confirm_document_raises_ai_error_when_the_model_does_not_answer_in_time(
     fake_model: FakeModelClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { caseErrorMessage, NOT_OPEN_MESSAGE, uploadErrorMessage } from "@/lib/caseErrorMessages";
+import {
+  caseErrorMessage,
+  NOT_OPEN_MESSAGE,
+  submitErrorMessage,
+  uploadErrorMessage,
+} from "@/lib/caseErrorMessages";
 
 describe("caseErrorMessage", () => {
   it("says a pipeline that isn't approved isn't open yet", () => {
@@ -28,5 +33,15 @@ describe("uploadErrorMessage", () => {
 
   it("tells the customer to try again for any other failure", () => {
     expect(uploadErrorMessage("engine_error", null)).toContain("Try again");
+  });
+});
+
+describe("submitErrorMessage", () => {
+  it("tells the customer to check their connection when the engine can't be reached", () => {
+    expect(submitErrorMessage("network_error")).toContain("Check your connection");
+  });
+
+  it("tells the customer to try again for any other failure", () => {
+    expect(submitErrorMessage("engine_error")).toContain("Try again");
   });
 });

@@ -84,6 +84,18 @@ class Settings(BaseSettings):
     # How long Confirm document may take to look at a file, while the customer watches its row. It
     # is one small model call; past this the check has failed, and they upload the file again.
     confirm_timeout_seconds: float = 60
+
+    # How long Extract facts may take to read one document, once the customer submitted. It copies
+    # more than Confirm document's yes or no: past this the check has failed, and they submit again.
+    facts_timeout_seconds: float = 120
+    # How many times Extract facts asks again for facts whose quote isn't on their page. The model
+    # is told why. Each retry is a model call, so one keeps the cost bounded. A fact still not
+    # proven counts as not found.
+    facts_retries: int = 1
+    # The most words a scanned page's text can have. A scan is a picture with no text, but a
+    # scanner app often stamps its name on it. A real page has far more.
+    scan_max_words: int = 10
+
     # Where the engine keeps files: the saved copy of each page, and what customers upload. A
     # relative path is inside the folder the engine runs in.
     file_store_path: Path = Path("files")

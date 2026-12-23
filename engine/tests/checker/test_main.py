@@ -1,6 +1,6 @@
-"""Tests for the checker's entry points: a customer starts a case, and uploads documents.
+"""Tests for the checker's entry points: a customer starts a case, uploads documents, submits.
 
-No test calls a model: each upload's check gets a canned answer.
+No test calls a model: each upload's check, and each reading of one, gets a canned answer.
 """
 
 from pathlib import Path
@@ -9,9 +9,11 @@ import pytest
 
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
-from casefile.checker.main import start_case, upload_document
-from casefile.errors import AIError, ConflictError, InputError, NotFoundError
+from casefile.checker.extract_facts.schema import FoundFacts
+from casefile.checker.main import start_case, start_checks, upload_document
+from casefile.errors import AIError, ConflictError, ErrorCode, InputError, NotFoundError
 from casefile.store.repository.case import get_case
+from casefile.store.repository.document import save_facts
 from tests.factories import PASSPORT
 from tests.fakes.model_client import FakeModelClient
 from tests.fakes.task_runner import FakeTaskRunner
@@ -21,11 +23,17 @@ from tests.saved_pipelines import (
     SALARY_LETTER,
     save_approved_pipeline,
     save_case,
+    save_confirmed_document,
     save_drafted_pipeline,
 )
-from tests.uploads import PNG, RIGHT_DOCUMENT, make_file, make_pdf
+from tests.uploads import PNG, RIGHT_DOCUMENT, make_file, make_found_fact, make_pdf
 
 pytestmark = pytest.mark.usefixtures("test_database")
+
+# What the model reads on a passport: its first fact, the full name.
+PASSPORT_NAME = FoundFacts(
+    facts=[make_found_fact(1, "Ahmed Samir Hassan", "Full name Ahmed Samir Hassan")]
+)
 
 
 async def test_start_case_saves_a_case_collecting_documents_for_the_groups_chosen() -> None:
@@ -228,6 +236,97 @@ async def test_a_check_a_bug_stops_is_saved_as_failed_and_raised(
 
     [passport] = (await get_case(case.case_id)).documents
     assert passport.status == "check_failed"
+
+
+async def test_start_checks_reads_each_document_after_the_customer_has_an_answer(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(PASSPORT_NAME)
+    case = await save_case("Foreign residents")
+    await save_confirmed_document(case.case_id, "passport")
+    await save_confirmed_document(case.case_id, "iqama")
+    background_tasks = FakeTaskRunner()
+
+    submitted = await start_checks(case.case_id, background_tasks)
+
+    assert submitted.status == "checking"
+    assert fake_model.questions == []
+
+    await background_tasks.run_tasks()
+
+    checked = await get_case(case.case_id)
+    facts = {document.type: document.facts for document in checked.documents}
+    assert checked.status == "in_review"
+    assert facts["passport"] is not None
+    assert [fact.status for fact in facts["passport"]] == ["unverified", "not_found"]
+    # The rules need no fact from the test pipeline's iqama, so there was nothing to ask.
+    assert facts["iqama"] == []
+
+
+async def test_start_checks_refuses_a_case_with_a_document_missing_or_not_confirmed() -> None:
+    case = await save_case("Foreign residents")
+    await save_confirmed_document(case.case_id, "passport")
+    await upload_document(case.case_id, make_upload("iqama", PNG), FakeTaskRunner())
+
+    with pytest.raises(ConflictError, match="not confirmed yet: iqama"):
+        await start_checks(case.case_id, FakeTaskRunner())
+
+    assert (await get_case(case.case_id)).status == "collecting"
+
+
+async def test_a_submitted_case_takes_no_file_and_no_second_submit() -> None:
+    case = await save_case()
+    await save_confirmed_document(case.case_id, "passport")
+    await start_checks(case.case_id, FakeTaskRunner())
+
+    with pytest.raises(ConflictError, match="were submitted"):
+        await upload_document(case.case_id, make_upload("passport", PNG), FakeTaskRunner())
+    with pytest.raises(ConflictError, match="already submitted"):
+        await start_checks(case.case_id, FakeTaskRunner())
+
+
+@pytest.mark.parametrize(
+    ("error", "error_code"),
+    [
+        pytest.param(AIError("no answer"), ErrorCode.AI_UNAVAILABLE, id="no-answer"),
+        # RuntimeError stands in for any bug.
+        pytest.param(RuntimeError("a bug"), ErrorCode.ENGINE_ERROR, id="bug"),
+    ],
+)
+async def test_a_check_that_stops_hands_the_documents_back_with_why(
+    fake_model: FakeModelClient, error: Exception, error_code: ErrorCode
+) -> None:
+    fake_model.error = error
+    case = await save_case()
+    await save_confirmed_document(case.case_id, "passport")
+    background_tasks = FakeTaskRunner()
+    await start_checks(case.case_id, background_tasks)
+
+    # A bug is raised again, so the server logs it.
+    if isinstance(error, RuntimeError):
+        with pytest.raises(RuntimeError):
+            await background_tasks.run_tasks()
+    else:
+        await background_tasks.run_tasks()
+
+    returned = await get_case(case.case_id)
+    assert (returned.status, returned.error_code) == ("collecting", error_code)
+
+
+async def test_submitting_again_reads_only_what_was_not_read_before(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(PASSPORT_NAME)
+    case = await save_case()
+    passport = await save_confirmed_document(case.case_id, "passport")
+    await save_facts(passport.document_id, [])
+    background_tasks = FakeTaskRunner()
+
+    await start_checks(case.case_id, background_tasks)
+    await background_tasks.run_tasks()
+
+    assert (await get_case(case.case_id)).status == "in_review"
+    assert fake_model.questions == []
 
 
 def make_upload(document_type: str, content: bytes) -> UploadDocumentRequest:

@@ -6,7 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
-from casefile.store.repository.case import get_case
+from casefile.store.repository.case import get_case, mark_checking
 from tests.fakes.model_client import FakeModelClient
 from tests.saved_pipelines import save_case
 from tests.uploads import RIGHT_DOCUMENT, make_pdf
@@ -43,6 +43,7 @@ async def test_returns_202_with_the_upload_being_checked_then_checks_it(
         "uploadedAt": saved.uploaded_at.isoformat().replace("+00:00", "Z"),
         "status": "checking",
         "looksLike": None,
+        "facts": None,
     }
     assert saved.status == "confirmed"
 
@@ -73,6 +74,15 @@ async def test_returns_422_when_no_file_is_sent_or_a_field_is_unknown() -> None:
 
     assert without_file.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert with_unknown_field.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+async def test_returns_409_once_the_customer_submitted() -> None:
+    case = await save_case("Foreign residents")
+    await mark_checking(case.case_id)
+
+    response = await post_document(case.case_id, {"type": "iqama"}, make_pdf())
+
+    assert response.status_code == HTTPStatus.CONFLICT
 
 
 async def test_returns_404_when_no_case_has_the_id() -> None:

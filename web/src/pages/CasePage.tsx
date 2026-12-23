@@ -4,6 +4,7 @@ import { LoadingCard } from "@/components/LoadingCard";
 import { PageHeader } from "@/components/PageHeader";
 import { useCase } from "@/hooks/useCase";
 import { usePipeline } from "@/hooks/usePipeline";
+import { useStartChecks } from "@/hooks/useStartChecks";
 import { useUploadDocuments } from "@/hooks/useUploadDocuments";
 import { documentsFor } from "@/lib/customerGuide";
 
@@ -14,12 +15,13 @@ type CasePageProps = {
 // While the page loads: about as many rows as a customer has documents.
 const LOADING_ROWS = 3;
 
-/** One customer's case: the documents they need, and the uploads they make for each. */
+/** One customer's case: the documents they need, their uploads, and what was read on each. */
 export function CasePage({ caseId }: CasePageProps) {
   const caseQuery = useCase(caseId);
   // The case says which pipeline it is on, and the pipeline has the documents.
   const pipelineQuery = usePipeline(caseQuery.data?.pipelineId ?? null);
   const uploads = useUploadDocuments(caseId);
+  const submission = useStartChecks(caseId);
   const customerCase = caseQuery.data;
   const pipeline = pipelineQuery.data;
   const failedQuery = [caseQuery, pipelineQuery].find((query) => query.isLoadingError);
@@ -39,9 +41,10 @@ export function CasePage({ caseId }: CasePageProps) {
 
       <CaseDocuments
         documents={documentsFor(pipeline.ruleSet, customerCase.customerGroups)}
-        uploaded={customerCase.documents}
+        customerCase={customerCase}
         states={uploads.states}
         onUpload={uploads.upload}
+        submission={submission}
       />
 
       <p className="text-caption font-normal text-faint">

@@ -15,5 +15,7 @@ cases = Table(
     # Which of the pipeline's kinds of customer this one is, as a list of its documents' words.
     Column("customer_groups", JSON, nullable=False),
     Column("status", String, nullable=False),
+    # Why the last check didn't finish; empty when none failed.
+    Column("error_code", String),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )

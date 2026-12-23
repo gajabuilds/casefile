@@ -1,15 +1,17 @@
 """Files a customer might upload, made in memory: real PDFs, and the start of a JPG and a PNG.
 
-Also what the model answers about a file that is the right one, whole and readable.
+Also what the model answers about a file that is the right one, whole and readable, and a fact.
 """
 
 from io import BytesIO
 
 from fastapi import UploadFile
 from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from casefile.case import NewDocument
 from casefile.checker.confirm_document.schema import DocumentVerdict
+from casefile.checker.extract_facts.schema import FoundFact
 
 PAGE_SIZE = 200
 
@@ -38,6 +40,35 @@ def make_pdf(pages: int = 1, *, user_password: str = "", owner_password: str = "
     file = BytesIO()
     writer.write(file)
     return file.getvalue()
+
+
+def make_text_pdf(*page_texts: str) -> bytes:
+    """A PDF with one line of text on each page, which code can read back."""
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    fonts = DictionaryObject({NameObject("/F1"): font})
+    writer = PdfWriter()
+
+    for text in page_texts:
+        line = DecodedStreamObject()
+        line.set_data(f"BT /F1 12 Tf 10 100 Td ({text}) Tj ET".encode())
+        page = writer.add_blank_page(width=PAGE_SIZE, height=PAGE_SIZE)
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): fonts})
+        page[NameObject("/Contents")] = line
+
+    file = BytesIO()
+    writer.write(file)
+    return file.getvalue()
+
+
+def make_found_fact(fact: int, value: str, quote: str, page: int = 1) -> FoundFact:
+    """The model's answer for one fact on its list, which counts from 1."""
+    return FoundFact(fact=fact, value=value, page=page, quote=quote)
 
 
 def make_file(content: bytes, file_name: str = "scan.pdf") -> UploadFile:

@@ -1,37 +1,40 @@
-import type { CaseDocument } from "@/api/checker";
-import { Callout } from "@/components/Callout";
+import type { FetchCaseResponse } from "@/api/checker";
+import { CaseNextStep } from "@/components/customer/CaseNextStep";
+import { DocumentFacts } from "@/components/customer/DocumentFacts";
 import { DocumentUpload } from "@/components/customer/DocumentUpload";
+import { UploadedFile } from "@/components/customer/UploadedFile";
 import { DocumentToUpload } from "@/components/DocumentToUpload";
+import { caseStage, countConfirmed, type Submission } from "@/lib/caseProgress";
 import type { GuideDocument } from "@/lib/customerGuide";
-import { NOT_UPLOADING, UPLOAD_LIMITS, type UploadState } from "@/lib/uploads";
+import { NOT_UPLOADING, type UploadState } from "@/lib/uploads";
 
 type CaseDocumentsProps = {
   /** The documents this customer needs. */
   documents: GuideDocument[];
-  /** What they uploaded so far: the newest file for each. */
-  uploaded: CaseDocument[];
+  /** Their case, with the newest file they sent for each document. */
+  customerCase: FetchCaseResponse;
   /** Where each document's upload stands, by its type. */
   states: Record<string, UploadState>;
   onUpload: (type: string, file: File) => void;
+  submission: Submission;
 };
 
-/** The documents a customer needs, each with what it must be or show, and its upload. */
-export function CaseDocuments({ documents, uploaded, states, onUpload }: CaseDocumentsProps) {
-  // A file counts once the check confirms it: a wrong or blurry one still has to be replaced.
-  const confirmed = uploaded.filter((file) => file.status === "confirmed");
-  const isComplete = confirmed.length === documents.length;
+/** The documents a customer needs, each with its upload, and what to do next above them. */
+export function CaseDocuments(props: CaseDocumentsProps) {
+  const { documents, customerCase, states, onUpload, submission } = props;
+  const stage = caseStage(customerCase, documents);
+  const isUploading = Object.values(states).some((state) => state.isUploading);
 
   return (
     <div className="flex flex-col gap-6">
-      {isComplete ? (
-        <Callout tone="pass" title="We have all your documents">
-          <p>There&apos;s nothing more to do for now. You can still replace one.</p>
-        </Callout>
-      ) : (
-        <Callout tone="info" title="Upload each document below">
-          <p>{UPLOAD_LIMITS} Save this page&apos;s link to come back later.</p>
-        </Callout>
-      )}
+      <div aria-live="polite">
+        <CaseNextStep
+          stage={stage}
+          errorCode={customerCase.errorCode}
+          isUploading={isUploading}
+          submission={submission}
+        />
+      </div>
 
       <section
         aria-labelledby="your-documents"
@@ -42,16 +45,16 @@ export function CaseDocuments({ documents, uploaded, states, onUpload }: CaseDoc
             Your documents
           </h2>
           <p aria-live="polite" className="text-small text-muted">
-            {confirmed.length} of {documents.length} confirmed
+            {countConfirmed(customerCase)} of {documents.length} confirmed
           </p>
         </div>
 
         <ol aria-labelledby="your-documents" className="flex flex-col">
           {documents.map((document) => (
             <DocumentToUpload key={document.type} document={document}>
-              <DocumentUpload
-                name={document.name}
-                uploaded={uploaded.find((file) => file.type === document.type) ?? null}
+              <DocumentRow
+                document={document}
+                customerCase={customerCase}
                 state={states[document.type] ?? NOT_UPLOADING}
                 onUpload={(file) => {
                   onUpload(document.type, file);
@@ -61,6 +64,32 @@ export function CaseDocuments({ documents, uploaded, states, onUpload }: CaseDoc
           ))}
         </ol>
       </section>
+    </div>
+  );
+}
+
+type DocumentRowProps = {
+  document: GuideDocument;
+  customerCase: FetchCaseResponse;
+  state: UploadState;
+  onUpload: (file: File) => void;
+};
+
+/** One document's file: with its upload until the customer submits, then with what was read. */
+function DocumentRow({ document, customerCase, state, onUpload }: DocumentRowProps) {
+  const uploaded = customerCase.documents.find((file) => file.type === document.type) ?? null;
+  const isSubmitted = customerCase.status !== "collecting";
+
+  if (uploaded === null || !isSubmitted) {
+    return (
+      <DocumentUpload name={document.name} uploaded={uploaded} state={state} onUpload={onUpload} />
+    );
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <UploadedFile document={uploaded} />
+      <DocumentFacts name={document.name} facts={uploaded.facts} />
     </div>
   );
 }

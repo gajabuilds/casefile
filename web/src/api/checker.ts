@@ -15,8 +15,14 @@ export type FetchCaseResponse = components["schemas"]["FetchCaseResponse"];
 /** One file the customer uploaded: which document it is, and what they called the file. */
 export type CaseDocument = components["schemas"]["CaseDocument"];
 
+/** One fact read from a document, with its page and exact words. */
+export type CaseFact = components["schemas"]["CaseFact"];
+
 /** The upload as the engine saved it. */
 export type UploadDocumentResponse = components["schemas"]["UploadDocumentResponse"];
+
+/** The case with its documents being read. */
+export type StartChecksResponse = components["schemas"]["StartChecksResponse"];
 
 export const caseKeys = {
   detail: (caseId: string) => ["cases", caseId] as const,
@@ -53,4 +59,10 @@ export async function uploadDocument(
   // No Content-Type header: the browser sets the multipart one, with its boundary.
   const path = `/api/v1/cases/${encodeURIComponent(caseId)}/documents`;
   return requestJson<UploadDocumentResponse>(path, { method: "POST", body: form });
+}
+
+/** Submit a case's documents, once all are confirmed, so the engine reads them. */
+export async function startChecks(caseId: string): Promise<ApiResponse<StartChecksResponse>> {
+  const path = `/api/v1/cases/${encodeURIComponent(caseId)}/checks`;
+  return requestJson<StartChecksResponse>(path, { method: "POST" });
 }

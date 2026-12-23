@@ -31,6 +31,7 @@ router = APIRouter(prefix="/api/v1", tags=["checker"])
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No case has this id"},
+        HTTPStatus.CONFLICT.value: {"description": "The case was already submitted"},
         HTTPStatus.UNPROCESSABLE_ENTITY.value: {
             "description": "The file isn't one we accept, or this customer isn't asked for it"
         },

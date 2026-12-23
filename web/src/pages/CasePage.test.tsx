@@ -8,17 +8,25 @@ import {
   caseWithUploads,
   CHECKING_IQAMA,
   pipelineOpenToCustomers,
-  uploadAnswers,
+  SPECIMEN_CASE,
   UPLOADED_IQAMA,
-  uploadNeverAnswers,
-  uploadRecords,
 } from "@/test/caseHandlers";
+import { EXPIRY_DATE } from "@/test/facts";
 import { pipelineNeverAnswers } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 import { server } from "@/test/server";
+import {
+  checksAnswer,
+  checksNeverAnswer,
+  uploadAnswers,
+  uploadNeverAnswers,
+  uploadRecords,
+} from "@/test/uploadHandlers";
 
 const FILE = new File(["%PDF-1.7 specimen"], "iqama.pdf", { type: "application/pdf" });
 const UPLOADED_STATEMENT = { ...UPLOADED_IQAMA, documentId: "doc_2", type: "bank_statement" };
+const COMPLETE_CASE = { ...SPECIMEN_CASE, documents: [UPLOADED_IQAMA, UPLOADED_STATEMENT] };
+const SUBMITTED_CASE = { ...COMPLETE_CASE, status: "checking" as const };
 
 function openCase() {
   return renderWithProviders(<CasePage caseId={CASE_ID} />);
@@ -122,6 +130,71 @@ describe("CasePage", () => {
     expect(await screen.findByText("We have all your documents")).toBeInTheDocument();
     expect(screen.getByText("2 of 2 confirmed")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Replace/ })).toHaveLength(2);
+  });
+
+  it("submits the documents, then reads them with no file left to replace", async () => {
+    server.use(caseWithUploads(UPLOADED_IQAMA, UPLOADED_STATEMENT));
+    const { user } = openCase();
+    const submit = await screen.findByRole("button", { name: "Submit documents" });
+    server.use(checksAnswer(202, SUBMITTED_CASE), caseAnswers(200, SUBMITTED_CASE));
+
+    await user.click(submit);
+
+    expect(await screen.findByText("Reading your documents…")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByText("iqama.pdf")).toHaveLength(2);
+  });
+
+  it("can't be submitted while a file is on its way", async () => {
+    server.use(caseAnswers(200, COMPLETE_CASE), uploadNeverAnswers());
+    const { user } = openCase();
+    const submit = await screen.findByRole("button", { name: "Submit documents" });
+    const row = await findRow("Iqama");
+
+    await user.upload(within(row).getByLabelText("File for Iqama"), FILE);
+
+    expect(submit).toBeDisabled();
+  });
+
+  it("stays on Submitting until the engine answers", async () => {
+    server.use(caseAnswers(200, COMPLETE_CASE), checksNeverAnswer());
+    const { user } = openCase();
+
+    await user.click(await screen.findByRole("button", { name: "Submit documents" }));
+
+    expect(await screen.findByRole("button", { name: "Submitting…" })).toBeDisabled();
+  });
+
+  it("says when the documents couldn't be sent, and lets the customer try again", async () => {
+    server.use(caseAnswers(200, COMPLETE_CASE), checksAnswer(500, { detail: "boom" }));
+    const { user } = openCase();
+
+    await user.click(await screen.findByRole("button", { name: "Submit documents" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work");
+    expect(screen.getByRole("button", { name: "Submit documents" })).toBeEnabled();
+  });
+
+  it("asks the customer to submit again when the reading stopped", async () => {
+    server.use(caseAnswers(200, { ...COMPLETE_CASE, errorCode: "ai_unavailable" }));
+
+    openCase();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't read your documents");
+    expect(screen.getByRole("button", { name: "Submit documents" })).toBeEnabled();
+  });
+
+  it("shows what was read on each document once all are read", async () => {
+    const read = { ...UPLOADED_IQAMA, facts: [EXPIRY_DATE] };
+    const documents = [read, { ...UPLOADED_STATEMENT, facts: [] }];
+    server.use(caseAnswers(200, { ...COMPLETE_CASE, status: "in_review", documents }));
+
+    openCase();
+
+    const row = await findRow("Iqama");
+    expect(screen.getByText("We've read your documents")).toBeInTheDocument();
+    expect(within(row).getByText("What we read")).toBeInTheDocument();
+    expect(screen.getAllByText("What we read")).toHaveLength(1);
   });
 
   it("says the link doesn't work when the case is missing, with no Retry", async () => {
