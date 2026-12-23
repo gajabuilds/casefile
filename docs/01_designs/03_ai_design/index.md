@@ -75,7 +75,7 @@ The customer uploads a document. The AI reads it, the Rules Engine checks the fa
 
 | # | Step | Type | What it does | Guardrails (live) | Evals (offline) |
 |---|---|---|---|---|---|
-| 1 | Receive request | Code | Accepts the request and the file | Valid request, File safety | None |
+| 1 | Receive request | Code | Accepts the request and the file | Valid request; File safety: a PDF, JPG or PNG by its content, within the size and page limits, that opens without a password | None |
 | 2 | Confirm document | AI call | Identifies the document type and whether it is complete and readable | Wrong or unreadable document stops here | Classification |
 | 3 | Read and extract | AI + tools | Reads the text layer, or uses a vision model for scans, then extracts each fact with its quote, page and confidence | Data fence, Strict schema, Quote exists | Correct, Injection test |
 | 4 | Check rules | AI + tools | Calls the Rules Engine with the facts. Code returns pass, fixable or fail for each check | Code decides: the model cannot change or skip a finding | Right findings |

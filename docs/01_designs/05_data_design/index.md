@@ -47,7 +47,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `created_at` | timestamp | |
 | `approved_at` | timestamp, nullable | when the admin approved the pipeline; empty until they do |
 
-This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
+This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases` and `documents`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
 
 The `rule_set` holds three lists:
 
@@ -85,7 +85,7 @@ The `rule_set` holds three lists:
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
 
-A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`; `check_count`, `updated_at` and the other statuses come with uploading and checking.
+A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents; `check_count`, `updated_at` and the other statuses come with checking.
 
 **`documents`**: one uploaded file.
 
@@ -93,11 +93,14 @@ A case starts only on an approved pipeline, so its rules never change under it. 
 |---|---|---|
 | `id` | text | `doc_…` |
 | `case_id` | text | |
-| `type` | text | one of the types the case's pipeline accepts, such as `passport` or `proof_of_address` |
-| `file_path` | text | where the `FileStore` keeps the file |
+| `type` | text | which of the pipeline's documents it is, by name, such as `passport` or `proof_of_address`. It must be one this customer is asked for |
+| `file_name` | text | what the customer called the file, only to show it back to them |
+| `file_path` | text | where the `FileStore` keeps the file: `uploads/{case_id}/{a new id}.pdf`, never the customer's own name for it |
 | `content_type` | text | `application/pdf`, `image/jpeg` or `image/png` |
-| `size_bytes`, `page_count` | integer | |
+| `size_bytes`, `page_count` | integer | a photo is one page |
 | `uploaded_at` | timestamp | |
+
+A customer who picked the wrong file uploads the right one, and the newest file of each type counts. The older ones are kept, so a finding can always point at the file it was made from.
 
 **`findings`**: the result of one rule on one case.
 

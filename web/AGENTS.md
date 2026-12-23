@@ -48,11 +48,11 @@ web/
     ├── main.tsx              # mounts the app inside its providers
     ├── App.tsx               # picks the admin's or the customer's app, by the name it is opened at
     ├── AdminApp.tsx          # the admin's layout and page switcher
-    ├── CustomerApp.tsx       # the customer's layout around their page
-    ├── pages/                # one file per page: Admin, Pipeline, Customer, Results
+    ├── CustomerApp.tsx       # the customer's layout and page switcher
+    ├── pages/                # one file per page: Admin, Pipeline, Customer, Case, Results
     ├── components/           # components used by more than one page: the shell, the theme, the error and loading cards
     │   ├── admin/            # components only the admin's pages use: Admin and Pipeline
-    │   ├── customer/         # components only the Customer page uses
+    │   ├── customer/         # components only the customer's pages use: Customer and Case
     │   ├── results/          # components only the Results page uses
     │   └── ui/               # shadcn/ui components, left as generated
     ├── api/
@@ -79,7 +79,7 @@ web/
 
 `api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The builder's rules and approval routes are in `api/rules.ts`, which keeps both files under the size limit.
 
-`pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. `CustomerPage.tsx` is the customer's one page: it starts their case, then shows it. `results/` comes with its page.
+`pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. It also holds the customer's two: `CustomerPage.tsx`, where the link they were sent starts their case, and `CasePage.tsx`, the documents they need and their uploads. Both use `components/customer/`. `results/` comes with its page.
 
 ## Addresses
 
@@ -88,11 +88,11 @@ One web app serves both people, each at their own address:
 | Address | Who | Pages |
 |---|---|---|
 | http://admin.casefile.localhost | the admin | Admin, Pipeline |
-| http://customer.casefile.localhost | the customer | Customer |
+| http://customer.casefile.localhost | the customer | Customer, Case |
 
 On the admin's address, `?pipeline=pip_…` opens that pipeline's page, so a refresh, a failure or a shared link keeps it open. `AdminApp.tsx` reads the address through `hooks/usePipelineAddress.ts`, and the browser's Back button follows it.
 
-On the customer's address, `?pipeline=pip_…` is the link the admin sends, the same for every customer. Once a customer starts, `?case=case_…` is their own case. `CustomerPage.tsx` reads both through `hooks/useCustomerAddress.ts`. The customer never sees the admin's sidebar or pages, and reads errors in their own words, from `lib/caseErrorMessages.ts`.
+On the customer's address, `?pipeline=pip_…` is the link the admin sends, the same for every customer. Once a customer starts, `?case=case_…` is their own case. `CustomerApp.tsx` reads both through `hooks/useCustomerAddress.ts`, and shows the page for it. The customer never sees the admin's sidebar or pages, and reads errors in their own words, from `lib/caseErrorMessages.ts`.
 
 Caddy sends both names to the same `web` service. `App.tsx` picks the app from `window.location.hostname`: a name that starts with `customer.` shows the customer's, and any other shows the admin's.
 
