@@ -13,11 +13,11 @@ export function useCase(caseId: string) {
   });
 }
 
-/** Keep asking while the engine looks at an upload, or reads the documents once submitted. */
+/** Keep asking while the engine looks at an upload, or checks the documents once submitted. */
 export function casePollInterval(customerCase: FetchCaseResponse | undefined): number | false {
   const documents = customerCase?.documents ?? [];
   const isUploadChecking = documents.some((document) => document.status === "checking");
-  const isReading = customerCase?.status === "checking";
+  const isCaseChecking = customerCase?.status === "checking";
 
-  return isUploadChecking || isReading ? POLL_INTERVAL_MS : false;
+  return isUploadChecking || isCaseChecking ? POLL_INTERVAL_MS : false;
 }

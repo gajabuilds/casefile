@@ -2,7 +2,7 @@
 
 from casefile.case import Case, DocumentCheck, NewCase, UploadedDocument
 from casefile.pipeline import NewPipeline, Pipeline, RuleSet
-from casefile.rules.rule import DocumentType
+from casefile.rules.rule import DocumentType, Rule
 from casefile.store import file_store
 from casefile.store.repository.case import create_case
 from casefile.store.repository.document import create_document, save_document_check
@@ -27,17 +27,21 @@ SALARY_LETTER = DocumentType(
 GROUPED_DOCUMENTS = [PASSPORT, IQAMA, SALARY_LETTER]
 
 
-async def save_drafted_pipeline(documents: list[DocumentType]) -> Pipeline:
-    """A pipeline that asks for these documents, its rules waiting for the admin's approval."""
-    rule_set = RuleSet(documents=documents, rules=make_rule_set().rules, unchecked=[])
+async def save_drafted_pipeline(documents: list[DocumentType], *rules: Rule) -> Pipeline:
+    """A pipeline that asks for these documents, its rules waiting for the admin's approval.
+
+    Without rules of its own, it has make_rule_set()'s, which only asks for a passport.
+    """
+    pipeline_rules = list(rules) or make_rule_set().rules
+    rule_set = RuleSet(documents=documents, rules=pipeline_rules, unchecked=[])
     pipeline = await create_pipeline(NEW_PIPELINE)
     await save_draft(pipeline.pipeline_id, rule_set)
     return pipeline
 
 
-async def save_approved_pipeline(documents: list[DocumentType]) -> Pipeline:
+async def save_approved_pipeline(documents: list[DocumentType], *rules: Rule) -> Pipeline:
     """A pipeline that asks for these documents, approved, so customers can start on it."""
-    drafted = await save_drafted_pipeline(documents)
+    drafted = await save_drafted_pipeline(documents, *rules)
     return await mark_approved(drafted.pipeline_id)
 
 

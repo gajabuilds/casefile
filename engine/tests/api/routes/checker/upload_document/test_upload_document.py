@@ -44,6 +44,7 @@ async def test_returns_202_with_the_upload_being_checked_then_checks_it(
         "status": "checking",
         "looksLike": None,
         "facts": None,
+        "canReplace": True,
     }
     assert saved.status == "confirmed"
 

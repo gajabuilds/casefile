@@ -12,6 +12,7 @@ import {
   UPLOADED_IQAMA,
 } from "@/test/caseHandlers";
 import { EXPIRY_DATE } from "@/test/facts";
+import { EXPIRED_IQAMA } from "@/test/findings";
 import { pipelineNeverAnswers } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 import { server } from "@/test/server";
@@ -26,7 +27,12 @@ import {
 const FILE = new File(["%PDF-1.7 specimen"], "iqama.pdf", { type: "application/pdf" });
 const UPLOADED_STATEMENT = { ...UPLOADED_IQAMA, documentId: "doc_2", type: "bank_statement" };
 const COMPLETE_CASE = { ...SPECIMEN_CASE, documents: [UPLOADED_IQAMA, UPLOADED_STATEMENT] };
-const SUBMITTED_CASE = { ...COMPLETE_CASE, status: "checking" as const };
+const LOCKED_DOCUMENTS = COMPLETE_CASE.documents.map((file) => ({ ...file, canReplace: false }));
+const SUBMITTED_CASE = {
+  ...COMPLETE_CASE,
+  status: "checking" as const,
+  documents: LOCKED_DOCUMENTS,
+};
 
 function openCase() {
   return renderWithProviders(<CasePage caseId={CASE_ID} />);
@@ -132,7 +138,7 @@ describe("CasePage", () => {
     expect(screen.getAllByRole("button", { name: /^Replace/ })).toHaveLength(2);
   });
 
-  it("submits the documents, then reads them with no file left to replace", async () => {
+  it("submits the documents, then checks them with no file left to replace", async () => {
     server.use(caseWithUploads(UPLOADED_IQAMA, UPLOADED_STATEMENT));
     const { user } = openCase();
     const submit = await screen.findByRole("button", { name: "Submit documents" });
@@ -140,7 +146,7 @@ describe("CasePage", () => {
 
     await user.click(submit);
 
-    expect(await screen.findByText("Reading your documents…")).toBeInTheDocument();
+    expect(await screen.findByText("Checking your documents…")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getAllByText("iqama.pdf")).toHaveLength(2);
   });
@@ -175,7 +181,7 @@ describe("CasePage", () => {
     expect(screen.getByRole("button", { name: "Submit documents" })).toBeEnabled();
   });
 
-  it("asks the customer to submit again when the reading stopped", async () => {
+  it("asks the customer to submit again when the check stopped", async () => {
     server.use(caseAnswers(200, { ...COMPLETE_CASE, errorCode: "ai_unavailable" }));
 
     openCase();
@@ -184,15 +190,45 @@ describe("CasePage", () => {
     expect(screen.getByRole("button", { name: "Submit documents" })).toBeEnabled();
   });
 
-  it("shows what was read on each document once all are read", async () => {
-    const read = { ...UPLOADED_IQAMA, facts: [EXPIRY_DATE] };
-    const documents = [read, { ...UPLOADED_STATEMENT, facts: [] }];
+  it("marks the document to fix, and lets only that one be replaced", async () => {
+    const [iqama, statement] = [UPLOADED_IQAMA, { ...UPLOADED_STATEMENT, canReplace: false }];
+    const needsFix = {
+      ...SPECIMEN_CASE,
+      status: "needs_fix",
+      documents: [iqama, statement],
+      findings: [EXPIRED_IQAMA],
+    };
+    server.use(caseAnswers(200, needsFix));
+
+    openCase();
+
+    const row = await findRow("Iqama");
+    expect(screen.getByText("Something needs fixing")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 confirmed")).toBeInTheDocument();
+    expect(within(row).getByText(/^The iqama expired on 30 Nov 2025/)).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Replace Iqama" })).toBeEnabled();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("offers to submit again once the document to fix is replaced", async () => {
+    const replaced = { ...COMPLETE_CASE, status: "needs_fix" };
+    server.use(caseAnswers(200, replaced));
+
+    openCase();
+
+    expect(await screen.findByRole("button", { name: "Submit documents" })).toBeEnabled();
+    expect(screen.queryByText("Something needs fixing")).not.toBeInTheDocument();
+  });
+
+  it("shows what was read on each document while a person reviews them", async () => {
+    const read = { ...UPLOADED_IQAMA, facts: [EXPIRY_DATE], canReplace: false };
+    const documents = [read, { ...UPLOADED_STATEMENT, facts: [], canReplace: false }];
     server.use(caseAnswers(200, { ...COMPLETE_CASE, status: "in_review", documents }));
 
     openCase();
 
     const row = await findRow("Iqama");
-    expect(screen.getByText("We've read your documents")).toBeInTheDocument();
+    expect(screen.getByText("Your documents are being reviewed")).toBeInTheDocument();
     expect(within(row).getByText("What we read")).toBeInTheDocument();
     expect(screen.getAllByText("What we read")).toHaveLength(1);
   });

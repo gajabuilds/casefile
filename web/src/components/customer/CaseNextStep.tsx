@@ -6,14 +6,14 @@ import { UPLOAD_LIMITS } from "@/lib/uploads";
 
 type CaseNextStepProps = {
   stage: CaseStage;
-  /** Why the last reading didn't finish, or null. */
+  /** Why the last check didn't finish, or null. */
   errorCode: FetchCaseResponse["errorCode"];
   /** Whether a file is on its way: submitting would leave it behind. */
   isUploading: boolean;
   submission: Submission;
 };
 
-/** What the customer does next, above their documents: upload, submit, wait, or nothing more. */
+/** What the customer does next, above their documents: upload, submit, wait, fix, or nothing. */
 export function CaseNextStep(props: CaseNextStepProps) {
   const { stage, errorCode, isUploading, submission } = props;
 
@@ -32,15 +32,21 @@ export function CaseNextStep(props: CaseNextStepProps) {
           submission={submission}
         />
       );
-    case "reading":
+    case "checking":
       return (
-        <Callout tone="info" title="Reading your documents…">
+        <Callout tone="info" title="Checking your documents…">
           <p>This usually takes under a minute. You can close this page and come back.</p>
+        </Callout>
+      );
+    case "fixing":
+      return (
+        <Callout tone="fix" title="Something needs fixing">
+          <p>Replace each document marked below, then submit again.</p>
         </Callout>
       );
     case "done":
       return (
-        <Callout tone="pass" title="We've read your documents">
+        <Callout tone="pass" title="Your documents are being reviewed">
           <p>There&apos;s nothing more to do for now. Open What we read to see what we found.</p>
         </Callout>
       );

@@ -30,6 +30,7 @@ export const SPECIMEN_CASE: FetchCaseResponse = {
   errorCode: null,
   createdAt: "2026-12-22T09:30:00Z",
   documents: [],
+  findings: [],
 };
 
 /** The test customer's Iqama, uploaded as a two-page PDF and confirmed. */
@@ -44,6 +45,7 @@ export const UPLOADED_IQAMA: CaseDocument = {
   status: "confirmed",
   looksLike: null,
   facts: null,
+  canReplace: true,
 };
 
 /** The same upload while the engine still looks at it, as uploading answers. */

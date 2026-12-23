@@ -6,13 +6,19 @@ from casefile.case import NewCase
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
 from casefile.store.repository.case import (
     create_case,
+    finish_check,
     get_case,
     mark_checking,
-    mark_in_review,
     return_check_failure,
     stop_unfinished_cases,
 )
-from tests.saved_pipelines import GROUPED_DOCUMENTS, save_approved_pipeline, save_case
+from tests.findings import make_evidence, make_finding
+from tests.saved_pipelines import (
+    GROUPED_DOCUMENTS,
+    save_approved_pipeline,
+    save_case,
+    save_confirmed_document,
+)
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -70,12 +76,51 @@ async def test_a_check_that_failed_can_be_submitted_again_and_clears_why() -> No
     assert (submitted.status, submitted.error_code) == ("checking", None)
 
 
+async def test_finish_check_saves_the_findings_and_where_the_case_goes_next() -> None:
+    case = await save_case()
+    evidence = make_evidence(await save_confirmed_document(case.case_id, "passport"))
+    findings = [
+        make_finding("pass", evidence, rule_id="z_first_rule"),
+        make_finding("fix", evidence, rule_id="a_second_rule"),
+    ]
+    await mark_checking(case.case_id)
+
+    await finish_check(case.case_id, findings, "needs_fix")
+
+    checked = await get_case(case.case_id)
+    assert checked.status == "needs_fix"
+    assert checked.findings == findings
+
+
+async def test_a_case_shows_only_the_findings_of_its_last_check() -> None:
+    case = await save_case()
+    evidence = make_evidence(await save_confirmed_document(case.case_id, "passport"))
+    await finish_check(case.case_id, [make_finding("fix", evidence)], "needs_fix")
+    passed = make_finding("pass", evidence)
+
+    submitted = await mark_checking(case.case_id)
+    await finish_check(case.case_id, [passed], "in_review")
+
+    assert submitted.status == "checking"
+    assert (await get_case(case.case_id)).findings == [passed]
+
+
+async def test_each_case_has_its_own_findings() -> None:
+    checked = await save_case()
+    other = await save_case()
+    evidence = make_evidence(await save_confirmed_document(checked.case_id, "passport"))
+
+    await finish_check(checked.case_id, [make_finding("fix", evidence)], "needs_fix")
+
+    assert (await get_case(other.case_id)).findings == []
+
+
 async def test_stop_unfinished_cases_hands_back_only_those_being_checked() -> None:
     checking = await save_case()
     reviewed = await save_case()
     await mark_checking(checking.case_id)
     await mark_checking(reviewed.case_id)
-    await mark_in_review(reviewed.case_id)
+    await finish_check(reviewed.case_id, [], "in_review")
 
     await stop_unfinished_cases()
 

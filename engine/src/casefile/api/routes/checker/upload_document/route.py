@@ -27,11 +27,14 @@ router = APIRouter(prefix="/api/v1", tags=["checker"])
         "judged by its content, not its name. When it is refused, detail says why, in words the "
         "customer can read. An accepted file is then checked in the background: is it the "
         "document asked for, whole and readable? Fetch the case until the document's status is "
-        "no longer checking."
+        "no longer checking. Once the case is submitted, only a document with canReplace can be "
+        "replaced: one the rules found something to fix on."
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No case has this id"},
-        HTTPStatus.CONFLICT.value: {"description": "The case was already submitted"},
+        HTTPStatus.CONFLICT.value: {
+            "description": "The case was submitted, and this document has nothing to fix"
+        },
         HTTPStatus.UNPROCESSABLE_ENTITY.value: {
             "description": "The file isn't one we accept, or this customer isn't asked for it"
         },
@@ -44,4 +47,5 @@ async def upload_document(
 ) -> UploadDocumentResponse:
     """Ask the checker to save the file and start checking it, and return the upload."""
     document = await checker.upload_document(case_id, request, background_tasks)
-    return UploadDocumentResponse.from_document(document)
+    # It was accepted a moment ago, so another file still is.
+    return UploadDocumentResponse.from_document(document, can_replace=True)

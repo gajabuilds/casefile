@@ -207,7 +207,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a document
-         * @description A customer uploads the file for one of the documents their case asks for, named by its type. Uploading the same type again replaces it. The file is a PDF of at most 10 MB and 20 pages, with no password, or a JPG or PNG of at most 7 MB. A file is judged by its content, not its name. When it is refused, detail says why, in words the customer can read. An accepted file is then checked in the background: is it the document asked for, whole and readable? Fetch the case until the document's status is no longer checking.
+         * @description A customer uploads the file for one of the documents their case asks for, named by its type. Uploading the same type again replaces it. The file is a PDF of at most 10 MB and 20 pages, with no password, or a JPG or PNG of at most 7 MB. A file is judged by its content, not its name. When it is refused, detail says why, in words the customer can read. An accepted file is then checked in the background: is it the document asked for, whole and readable? Fetch the case until the document's status is no longer checking. Once the case is submitted, only a document with canReplace can be replaced: one the rules found something to fix on.
          */
         post: operations["upload_document_api_v1_cases__case_id__documents_post"];
         delete?: never;
@@ -227,7 +227,7 @@ export interface paths {
         put?: never;
         /**
          * Submit a case's documents
-         * @description The customer submits their documents, once every one of them is confirmed. From then on no file can be replaced. The case becomes checking, and the facts its rules need are read from each document in the background: fetch the case until its status changes. Then it is in_review, and each document has its facts, each with its page and exact words, or not_found. If the reading doesn't finish, the case goes back to collecting, with errorCode saying why, and the customer submits again.
+         * @description The customer submits their documents, once every one of them is confirmed. The case becomes checking, and in the background the facts its rules need are read from each document, then the rules are checked: fetch the case until its status changes. It is needs_fix when findings lists something the customer can put right: they replace those documents, then submit again. Otherwise it is in_review, for the admin. If the check doesn't finish, the case goes back to collecting, with errorCode saying why, and the customer submits again.
          */
         post: operations["start_checks_api_v1_cases__case_id__checks_post"];
         delete?: never;
@@ -305,6 +305,22 @@ export interface components {
             looksLike: string | null;
             /** Facts */
             facts: components["schemas"]["CaseFact"][] | null;
+            /** Canreplace */
+            canReplace: boolean;
+        };
+        /**
+         * CaseEvidence
+         * @description One document a rule read, and the words on it that show the fact.
+         */
+        CaseEvidence: {
+            /** Document */
+            document: string;
+            /** Documentid */
+            documentId: string;
+            /** Page */
+            page: number | null;
+            /** Quote */
+            quote: string | null;
         };
         /**
          * CaseFact
@@ -329,6 +345,18 @@ export interface components {
             page: number | null;
             /** Quote */
             quote: string | null;
+        };
+        /**
+         * CaseFinding
+         * @description One thing the customer has to fix, with its evidence.
+         */
+        CaseFinding: {
+            /** Ruleid */
+            ruleId: string;
+            /** Message */
+            message: string;
+            /** Evidence */
+            evidence: components["schemas"]["CaseEvidence"][];
         };
         /**
          * ConfirmSourcesResponse
@@ -434,7 +462,7 @@ export interface components {
         ErrorCode: "ai_unavailable" | "search_unavailable" | "interrupted" | "engine_error";
         /**
          * FetchCaseResponse
-         * @description Who the customer is, their pipeline, where their case stands, and what they uploaded.
+         * @description Who the customer is, their pipeline, their case's status, their uploads and what to fix.
          */
         FetchCaseResponse: {
             /** Caseid */
@@ -447,7 +475,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "collecting" | "checking" | "in_review";
+            status: "collecting" | "checking" | "needs_fix" | "in_review";
             errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
@@ -456,6 +484,8 @@ export interface components {
             createdAt: string;
             /** Documents */
             documents: components["schemas"]["CaseDocument"][];
+            /** Findings */
+            findings: components["schemas"]["CaseFinding"][];
         };
         /**
          * FetchPipelineResponse
@@ -806,7 +836,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "collecting" | "checking" | "in_review";
+            status: "collecting" | "checking" | "needs_fix" | "in_review";
             errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
@@ -815,6 +845,8 @@ export interface components {
             createdAt: string;
             /** Documents */
             documents: components["schemas"]["CaseDocument"][];
+            /** Findings */
+            findings: components["schemas"]["CaseFinding"][];
         };
         /**
          * StartChecksResponse
@@ -831,7 +863,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "collecting" | "checking" | "in_review";
+            status: "collecting" | "checking" | "needs_fix" | "in_review";
             errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
@@ -840,6 +872,8 @@ export interface components {
             createdAt: string;
             /** Documents */
             documents: components["schemas"]["CaseDocument"][];
+            /** Findings */
+            findings: components["schemas"]["CaseFinding"][];
         };
         /**
          * StartDraftingResponse
@@ -1014,6 +1048,8 @@ export interface components {
             looksLike: string | null;
             /** Facts */
             facts: components["schemas"]["CaseFact"][] | null;
+            /** Canreplace */
+            canReplace: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1546,7 +1582,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The case was already submitted */
+            /** @description The case was submitted, and this document has nothing to fix */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1589,7 +1625,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A document isn't confirmed yet, or the case was already submitted */
+            /** @description A document isn't confirmed or still needs fixing, or the case was already submitted */
             409: {
                 headers: {
                     [name: string]: unknown;

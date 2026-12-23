@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DocumentUpload } from "@/components/customer/DocumentUpload";
 import { NOT_UPLOADING } from "@/lib/uploads";
 import { UPLOADED_IQAMA } from "@/test/caseHandlers";
+import { EXPIRED_IQAMA } from "@/test/findings";
 import { renderWithProviders } from "@/test/render";
 
 const FILE = new File(["%PDF-1.7 specimen"], "iqama.pdf", { type: "application/pdf" });
@@ -12,7 +13,13 @@ describe("DocumentUpload", () => {
   it("hands over the file the customer picks, and the same file picked again", async () => {
     const onUpload = vi.fn();
     const { user } = renderWithProviders(
-      <DocumentUpload name="Iqama" uploaded={null} state={NOT_UPLOADING} onUpload={onUpload} />,
+      <DocumentUpload
+        name="Iqama"
+        uploaded={null}
+        problems={[]}
+        state={NOT_UPLOADING}
+        onUpload={onUpload}
+      />,
     );
     const input = screen.getByLabelText("File for Iqama");
 
@@ -25,7 +32,13 @@ describe("DocumentUpload", () => {
 
   it("opens the file picker from its button", async () => {
     const { user } = renderWithProviders(
-      <DocumentUpload name="Iqama" uploaded={null} state={NOT_UPLOADING} onUpload={vi.fn()} />,
+      <DocumentUpload
+        name="Iqama"
+        uploaded={null}
+        problems={[]}
+        state={NOT_UPLOADING}
+        onUpload={vi.fn()}
+      />,
     );
     const onPickerOpened = vi.fn();
     screen.getByLabelText("File for Iqama").addEventListener("click", onPickerOpened);
@@ -40,6 +53,7 @@ describe("DocumentUpload", () => {
       <DocumentUpload
         name="Iqama"
         uploaded={UPLOADED_IQAMA}
+        problems={[]}
         state={NOT_UPLOADING}
         onUpload={vi.fn()}
       />,
@@ -58,6 +72,7 @@ describe("DocumentUpload", () => {
       <DocumentUpload
         name="Iqama"
         uploaded={unreadable}
+        problems={[]}
         state={NOT_UPLOADING}
         onUpload={vi.fn()}
       />,
@@ -68,17 +83,56 @@ describe("DocumentUpload", () => {
 
     const state = { isUploading: true, failure: null };
     rerender(
-      <DocumentUpload name="Iqama" uploaded={unreadable} state={state} onUpload={vi.fn()} />,
+      <DocumentUpload
+        name="Iqama"
+        uploaded={unreadable}
+        problems={[]}
+        state={state}
+        onUpload={vi.fn()}
+      />,
     );
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("marks a file the rules found a problem on, until another is sent", () => {
+    const { rerender } = renderWithProviders(
+      <DocumentUpload
+        name="Iqama"
+        uploaded={UPLOADED_IQAMA}
+        problems={[EXPIRED_IQAMA.message]}
+        state={NOT_UPLOADING}
+        onUpload={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/^The iqama expired on 30 Nov 2025/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Needs another file")).toBeInTheDocument();
+
+    rerender(
+      <DocumentUpload
+        name="Iqama"
+        uploaded={UPLOADED_IQAMA}
+        problems={[EXPIRED_IQAMA.message]}
+        state={{ isUploading: true, failure: null }}
+        onUpload={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText(/^The iqama expired/)).not.toBeInTheDocument();
   });
 
   it("can't be sent twice while a file is on its way", () => {
     const state = { isUploading: true, failure: null };
 
     renderWithProviders(
-      <DocumentUpload name="Iqama" uploaded={null} state={state} onUpload={vi.fn()} />,
+      <DocumentUpload
+        name="Iqama"
+        uploaded={null}
+        problems={[]}
+        state={state}
+        onUpload={vi.fn()}
+      />,
     );
 
     expect(screen.getByRole("button", { name: "Uploading… Iqama" })).toBeDisabled();
@@ -89,7 +143,13 @@ describe("DocumentUpload", () => {
     const unreadable = { ...UPLOADED_IQAMA, status: "unreadable" as const };
 
     renderWithProviders(
-      <DocumentUpload name="Iqama" uploaded={unreadable} state={state} onUpload={vi.fn()} />,
+      <DocumentUpload
+        name="Iqama"
+        uploaded={unreadable}
+        problems={[]}
+        state={state}
+        onUpload={vi.fn()}
+      />,
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("This file is empty");

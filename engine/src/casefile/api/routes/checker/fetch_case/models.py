@@ -11,9 +11,13 @@ from casefile.case import (
     CaseStatus,
     ContentType,
     DocumentStatus,
+    Evidence,
     Fact,
     FactStatus,
+    Finding,
     UploadedDocument,
+    can_replace,
+    findings_to_fix,
 )
 from casefile.errors import ErrorCode
 from casefile.rules.registry import FactKind
@@ -65,9 +69,11 @@ class CaseDocument(BaseModel):
     looks_like: str | None
     # What the AI read on it. Null until the customer submits their documents.
     facts: list[CaseFact] | None
+    # Whether another file for this document is accepted now.
+    can_replace: bool
 
     @classmethod
-    def from_document(cls, document: UploadedDocument) -> Self:
+    def from_document(cls, document: UploadedDocument, *, can_replace: bool) -> Self:
         """The upload as the API shows it: without where the engine keeps the file."""
         facts = document.facts
         return cls(
@@ -81,11 +87,53 @@ class CaseDocument(BaseModel):
             status=document.status,
             looks_like=document.looks_like,
             facts=None if facts is None else [CaseFact.from_fact(fact) for fact in facts],
+            can_replace=can_replace,
+        )
+
+
+class CaseEvidence(BaseModel):
+    """One document a rule read, and the words on it that show the fact."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    # The document's name in the pipeline's rule set, such as "iqama", and the upload of it.
+    document: str
+    document_id: str
+    # Null when the rule reads no fact, or the fact wasn't found.
+    page: int | None
+    quote: str | None
+
+    @classmethod
+    def from_evidence(cls, evidence: Evidence) -> Self:
+        """The evidence as the API shows it."""
+        return cls(**evidence.model_dump())
+
+
+class CaseFinding(BaseModel):
+    """One thing the customer has to fix, with its evidence."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    # The rule's id in the pipeline's rule set.
+    rule_id: str
+    # What is wrong, such as "The iqama expired on 30 Nov 2025."
+    message: str
+    # Each document the rule read. Replacing any one of them settles the finding until the next
+    # check.
+    evidence: list[CaseEvidence]
+
+    @classmethod
+    def from_finding(cls, finding: Finding) -> Self:
+        """The finding as the customer sees it."""
+        return cls(
+            rule_id=finding.rule_id,
+            message=finding.message,
+            evidence=[CaseEvidence.from_evidence(evidence) for evidence in finding.evidence],
         )
 
 
 class FetchCaseResponse(BaseModel):
-    """Who the customer is, their pipeline, where their case stands, and what they uploaded."""
+    """Who the customer is, their pipeline, their case's status, their uploads and what to fix."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -101,6 +149,9 @@ class FetchCaseResponse(BaseModel):
     created_at: datetime
     # The newest upload of each document the customer uploaded so far.
     documents: list[CaseDocument]
+    # What the customer still has to fix, and nothing else: what is for the admin to decide, such
+    # as a name that differs on two documents, isn't shown to the customer.
+    findings: list[CaseFinding]
 
     @classmethod
     def from_case(cls, case: Case) -> Self:
@@ -112,5 +163,9 @@ class FetchCaseResponse(BaseModel):
             status=case.status,
             error_code=case.error_code,
             created_at=case.created_at,
-            documents=[CaseDocument.from_document(document) for document in case.documents],
+            documents=[
+                CaseDocument.from_document(document, can_replace=can_replace(case, document.type))
+                for document in case.documents
+            ],
+            findings=[CaseFinding.from_finding(finding) for finding in findings_to_fix(case)],
         )

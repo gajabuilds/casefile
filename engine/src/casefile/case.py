@@ -1,4 +1,8 @@
-"""What a case is: one customer going through one approved pipeline, with what they uploaded."""
+"""What a case is: one customer going through one approved pipeline, with what they uploaded.
+
+findings_to_fix() and can_replace() say what the customer can still do on it, so the checker and
+the API can't disagree.
+"""
 
 from datetime import datetime
 from typing import Literal
@@ -11,9 +15,12 @@ from casefile.rules.registry import FactKind
 # Where a case stands:
 # collecting: the customer uploads their documents, then submits them. Also where a check that
 #   didn't finish hands them back; error_code says why, and the customer submits again.
-# checking: the customer submitted, and the facts the rules need are read from each document; wait.
-# in_review: every document is read. Nothing more for the customer to do.
-CaseStatus = Literal["collecting", "checking", "in_review"]
+# checking: the customer submitted. The facts the rules need are read from each document, then
+#   the rules are checked; wait.
+# needs_fix: a rule found something the customer can put right. They replace that document, then
+#   submit again.
+# in_review: nothing for the customer to fix. The rest is for the admin.
+CaseStatus = Literal["collecting", "checking", "needs_fix", "in_review"]
 
 # The kinds of file a customer can upload.
 ContentType = Literal["application/pdf", "image/jpeg", "image/png"]
@@ -37,6 +44,13 @@ DocumentStatus = Literal[
 # unverified: read from a photo or a scan, which has no text for code to look in.
 # not_found: the document doesn't show it, or the model couldn't prove it.
 FactStatus = Literal["verified", "unverified", "not_found"]
+
+# What one rule says about the customer's documents:
+# pass: the documents do what the rule asks.
+# fix: they don't, and the customer can put it right, such as by uploading a newer bill.
+# fail: they don't, and the admin must look, such as a name that differs on two documents.
+# review: nobody can tell, as a fact the rule compares wasn't found. The admin looks at it.
+FindingStatus = Literal["pass", "fix", "fail", "review"]
 
 
 class NewDocument(BaseModel):
@@ -92,6 +106,33 @@ class UploadedDocument(NewDocument, DocumentCheck):
     facts: list[Fact] | None = None
 
 
+class Evidence(BaseModel):
+    """One document a rule read, and the words on it that show the fact."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Which of the pipeline's documents it is, by name, and the upload the rule read.
+    document: str
+    document_id: str
+    # None when the rule reads no fact, or the fact wasn't found.
+    page: int | None
+    quote: str | None
+
+
+class Finding(BaseModel):
+    """What one rule says about the customer's documents, with its evidence."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # The rule's id in the pipeline's rule set.
+    rule_id: str
+    status: FindingStatus
+    # What a person reads, such as "The iqama expired on 30 Nov 2025."
+    message: str
+    # Each document the rule read: two when it compares them.
+    evidence: list[Evidence]
+
+
 class NewCase(BaseModel):
     """A customer ready to start: the pipeline they go through, and which customers they are."""
 
@@ -118,3 +159,37 @@ class Case(BaseModel):
     created_at: datetime
     # The newest upload of each document. A replaced one is kept in the store, but isn't here.
     documents: list[UploadedDocument]
+    # What each rule said the last time they were checked. Empty until then.
+    findings: list[Finding]
+
+
+def findings_to_fix(case: Case) -> list[Finding]:
+    """What the customer still has to fix.
+
+    A finding is settled once a document it read is replaced, until the rules are checked again.
+    """
+    current_ids = [document.document_id for document in case.documents]
+    to_fix = [finding for finding in case.findings if finding.status == "fix"]
+    return [finding for finding in to_fix if is_about(finding, current_ids)]
+
+
+def is_about(finding: Finding, document_ids: list[str]) -> bool:
+    """Whether every document the finding read is one of these."""
+    return all(evidence.document_id in document_ids for evidence in finding.evidence)
+
+
+def can_replace(case: Case, document_type: str) -> bool:
+    """Whether the customer can upload another file for this document now.
+
+    Any document until they submit. After that, only one a rule asked them to fix, as often as
+    they need until they submit again.
+    """
+    if case.status == "collecting":
+        return True
+
+    if case.status != "needs_fix":
+        return False
+
+    to_fix = [finding for finding in case.findings if finding.status == "fix"]
+    named = [evidence.document for finding in to_fix for evidence in finding.evidence]
+    return document_type in named

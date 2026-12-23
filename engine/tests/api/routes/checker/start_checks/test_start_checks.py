@@ -7,8 +7,9 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
 from casefile.checker.extract_facts.schema import FoundFacts
-from casefile.store.repository.case import get_case
+from casefile.store.repository.case import finish_check, get_case
 from tests.fakes.model_client import FakeModelClient
+from tests.findings import make_evidence, make_finding
 from tests.saved_pipelines import save_case, save_confirmed_document
 from tests.uploads import make_found_fact
 
@@ -43,6 +44,17 @@ async def test_returns_202_with_the_case_being_checked_then_reads_its_documents(
 
 async def test_returns_409_when_a_document_is_not_confirmed() -> None:
     case = await save_case()
+
+    response = await post_checks(case.case_id)
+
+    assert response.status_code == HTTPStatus.CONFLICT
+
+
+async def test_returns_409_when_a_document_still_needs_fixing() -> None:
+    case = await save_case()
+    passport = await save_confirmed_document(case.case_id, "passport")
+    finding = make_finding("fix", make_evidence(passport))
+    await finish_check(case.case_id, [finding], "needs_fix")
 
     response = await post_checks(case.case_id)
 

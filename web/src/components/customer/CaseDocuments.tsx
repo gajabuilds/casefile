@@ -4,7 +4,7 @@ import { DocumentFacts } from "@/components/customer/DocumentFacts";
 import { DocumentUpload } from "@/components/customer/DocumentUpload";
 import { UploadedFile } from "@/components/customer/UploadedFile";
 import { DocumentToUpload } from "@/components/DocumentToUpload";
-import { caseStage, countConfirmed, type Submission } from "@/lib/caseProgress";
+import { caseStage, countConfirmed, problemsOf, type Submission } from "@/lib/caseProgress";
 import type { GuideDocument } from "@/lib/customerGuide";
 import { NOT_UPLOADING, type UploadState } from "@/lib/uploads";
 
@@ -75,21 +75,26 @@ type DocumentRowProps = {
   onUpload: (file: File) => void;
 };
 
-/** One document's file: with its upload until the customer submits, then with what was read. */
+/** One document's file, with its upload while another file is accepted, and what was read. */
 function DocumentRow({ document, customerCase, state, onUpload }: DocumentRowProps) {
   const uploaded = customerCase.documents.find((file) => file.type === document.type) ?? null;
-  const isSubmitted = customerCase.status !== "collecting";
-
-  if (uploaded === null || !isSubmitted) {
-    return (
-      <DocumentUpload name={document.name} uploaded={uploaded} state={state} onUpload={onUpload} />
-    );
-  }
+  const canUpload = uploaded === null || uploaded.canReplace;
 
   return (
     <div className="mt-2 flex flex-col gap-2">
-      <UploadedFile document={uploaded} />
-      <DocumentFacts name={document.name} facts={uploaded.facts} />
+      {canUpload ? (
+        <DocumentUpload
+          name={document.name}
+          uploaded={uploaded}
+          problems={problemsOf(customerCase, document.type)}
+          state={state}
+          onUpload={onUpload}
+        />
+      ) : (
+        <UploadedFile document={uploaded} needsFixing={false} />
+      )}
+
+      {uploaded !== null && <DocumentFacts name={document.name} facts={uploaded.facts} />}
     </div>
   );
 }

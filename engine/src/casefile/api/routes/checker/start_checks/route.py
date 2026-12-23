@@ -15,17 +15,19 @@ router = APIRouter(prefix="/api/v1", tags=["checker"])
     status_code=HTTPStatus.ACCEPTED,
     summary="Submit a case's documents",
     description=(
-        "The customer submits their documents, once every one of them is confirmed. From then on "
-        "no file can be replaced. The case becomes checking, and the facts its rules need are "
-        "read from each document in the background: fetch the case until its status changes. "
-        "Then it is in_review, and each document has its facts, each with its page and exact "
-        "words, or not_found. If the reading doesn't finish, the case goes back to collecting, "
-        "with errorCode saying why, and the customer submits again."
+        "The customer submits their documents, once every one of them is confirmed. The case "
+        "becomes checking, and in the background the facts its rules need are read from each "
+        "document, then the rules are checked: fetch the case until its status changes. It is "
+        "needs_fix when findings lists something the customer can put right: they replace those "
+        "documents, then submit again. Otherwise it is in_review, for the admin. If the check "
+        "doesn't finish, the case goes back to collecting, with errorCode saying why, and the "
+        "customer submits again."
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No case has this id"},
         HTTPStatus.CONFLICT.value: {
-            "description": "A document isn't confirmed yet, or the case was already submitted"
+            "description": "A document isn't confirmed or still needs fixing, or the case was "
+            "already submitted"
         },
     },
 )

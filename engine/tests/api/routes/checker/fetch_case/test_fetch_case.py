@@ -7,8 +7,9 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
 from casefile.case import DocumentCheck, Fact, NewCase
-from casefile.store.repository.case import create_case
+from casefile.store.repository.case import create_case, finish_check
 from casefile.store.repository.document import create_document, save_document_check, save_facts
+from tests.findings import make_evidence, make_finding
 from tests.saved_pipelines import GROUPED_DOCUMENTS, save_approved_pipeline, save_case
 from tests.uploads import make_new_document
 
@@ -39,6 +40,7 @@ async def test_returns_200_with_the_case_as_it_was_started() -> None:
         "errorCode": None,
         "createdAt": created_at,
         "documents": [],
+        "findings": [],
     }
 
 
@@ -63,6 +65,7 @@ async def test_lists_each_upload_and_its_check_without_where_the_file_is_kept() 
             "status": "wrong_document",
             "looksLike": "iqama",
             "facts": None,
+            "canReplace": True,
         }
     ]
 
@@ -100,6 +103,38 @@ async def test_lists_each_fact_read_with_its_page_and_words() -> None:
             "page": None,
             "quote": None,
         },
+    ]
+
+
+async def test_lists_what_the_customer_has_to_fix_and_nothing_that_is_for_the_admin() -> None:
+    case = await save_case()
+    document = await create_document(make_new_document(case.case_id, "passport"))
+    evidence = make_evidence(document)
+    findings = [
+        make_finding("fix", evidence, message="The passport expired on 30 Nov 2025."),
+        make_finding("fail", evidence, rule_id="name_matches"),
+        make_finding("review", evidence, rule_id="is_recent"),
+        make_finding("pass", evidence, rule_id="is_uploaded"),
+    ]
+    await finish_check(case.case_id, findings, "needs_fix")
+
+    response = await get_case_response(case.case_id)
+
+    assert response.json()["status"] == "needs_fix"
+    assert response.json()["documents"][0]["canReplace"] is True
+    assert response.json()["findings"] == [
+        {
+            "ruleId": "not_expired_check",
+            "message": "The passport expired on 30 Nov 2025.",
+            "evidence": [
+                {
+                    "document": "passport",
+                    "documentId": document.document_id,
+                    "page": 1,
+                    "quote": "Expiry date 30 November 2025",
+                }
+            ],
+        }
     ]
 
 

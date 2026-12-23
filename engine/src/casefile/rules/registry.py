@@ -1,7 +1,8 @@
 """The checks a rule can use, and what each one reads from a customer's documents.
 
-Each check's code is a pure function that comes with the checker, one module per check. This lists
-only their names and needs, so a drafted rule is validated before any customer document exists.
+Each check's code is a pure function in the module named after it, such as rules/not_expired.py.
+This lists only their names and needs, so a drafted rule is validated before any customer document
+exists.
 """
 
 from typing import Literal
@@ -43,7 +44,7 @@ class OperatorNeeds(BaseModel):
 OPERATORS: dict[Operator, OperatorNeeds] = {
     # A document of this type was uploaded, such as a passport.
     "required_document": OperatorNeeds(fact_kinds=[], is_compared=False, value=None),
-    # A date is still in the future, such as a passport's expiry date.
+    # A date hasn't passed, such as a passport's expiry date.
     "not_expired": OperatorNeeds(fact_kinds=["date"], is_compared=False, value=None),
     # A date is recent enough, such as a utility bill issued in the last 90 days.
     "max_age": OperatorNeeds(fact_kinds=["date"], is_compared=False, value="max_age_days"),

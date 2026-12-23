@@ -1,23 +1,24 @@
 """Saves and reads cases: each customer going through an approved pipeline."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlalchemy import insert, select, update
 
-from casefile.case import Case, CaseStatus, NewCase
+from casefile.case import Case, CaseStatus, Finding, NewCase
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
 from casefile.store.database import connection
 from casefile.store.database.tables.cases import cases
 from casefile.store.repository.document import list_documents
+from casefile.store.repository.finding import add_findings, list_findings
 
 COLLECTING: CaseStatus = "collecting"
 CHECKING: CaseStatus = "checking"
-IN_REVIEW: CaseStatus = "in_review"
+NEEDS_FIX: CaseStatus = "needs_fix"
 
-# Every column a Case is read from, under the names its fields have. Its documents are in their
-# own table.
+# Every column a Case is read from, under the names its fields have. Its documents and findings are
+# in their own tables.
 CASE_COLUMNS = (
     cases.c.id.label("case_id"),
     cases.c.pipeline_id,
@@ -37,6 +38,7 @@ async def create_case(new_case: NewCase) -> Case:
         error_code=None,
         created_at=datetime.now(UTC),
         documents=[],
+        findings=[],
     )
     row = {
         **new_case.model_dump(),
@@ -52,7 +54,7 @@ async def create_case(new_case: NewCase) -> Case:
 
 
 async def get_case(case_id: str) -> Case:
-    """Return the case with this id and its documents, or raise NotFoundError."""
+    """Return the case with this id, its documents and findings, or raise NotFoundError."""
     query = select(*CASE_COLUMNS).where(cases.c.id == case_id)
 
     async with connection.engine.connect() as database:
@@ -64,18 +66,19 @@ async def get_case(case_id: str) -> Case:
         raise NotFoundError(message)
 
     documents = await list_documents(case_id)
-    return Case.model_validate({**row, "documents": documents})
+    findings = await list_findings(case_id)
+    return Case.model_validate({**row, "documents": documents, "findings": findings})
 
 
 async def mark_checking(case_id: str) -> Case:
-    """Mark the case submitted, its documents being read, and clear why an earlier check stopped.
+    """Mark the case submitted, being checked, and clear why an earlier check stopped.
 
-    Raises ConflictError unless it was collecting. Checking and changing in one statement means
+    Raises ConflictError unless the customer had it. Checking and changing in one statement means
     two clicks at once can't both start the work.
     """
     submit = (
         update(cases)
-        .where(cases.c.id == case_id, cases.c.status == COLLECTING)
+        .where(cases.c.id == case_id, cases.c.status.in_([COLLECTING, NEEDS_FIX]))
         .values(status=CHECKING, error_code=None)
         .returning(cases.c.id)
     )
@@ -91,9 +94,13 @@ async def mark_checking(case_id: str) -> Case:
     return await get_case(case_id)
 
 
-async def mark_in_review(case_id: str) -> None:
-    """Every document is read: nothing more for the customer to do."""
-    await _update_case(case_id, {"status": IN_REVIEW})
+async def finish_check(case_id: str, findings: Sequence[Finding], status: CaseStatus) -> None:
+    """Save what the rules found, and where the case goes next, both or neither."""
+    move_on = update(cases).where(cases.c.id == case_id).values(status=status)
+
+    async with connection.engine.begin() as database:
+        await add_findings(database, case_id, findings)
+        await database.execute(move_on)
 
 
 async def return_check_failure(case_id: str, error_code: ErrorCode) -> None:

@@ -18,10 +18,13 @@ export type CaseDocument = components["schemas"]["CaseDocument"];
 /** One fact read from a document, with its page and exact words. */
 export type CaseFact = components["schemas"]["CaseFact"];
 
+/** One thing the customer has to fix, with the documents it is about. */
+export type CaseFinding = components["schemas"]["CaseFinding"];
+
 /** The upload as the engine saved it. */
 export type UploadDocumentResponse = components["schemas"]["UploadDocumentResponse"];
 
-/** The case with its documents being read. */
+/** The case with its documents being read, then checked. */
 export type StartChecksResponse = components["schemas"]["StartChecksResponse"];
 
 export const caseKeys = {
@@ -61,7 +64,7 @@ export async function uploadDocument(
   return requestJson<UploadDocumentResponse>(path, { method: "POST", body: form });
 }
 
-/** Submit a case's documents, once all are confirmed, so the engine reads them. */
+/** Submit a case's documents, once all are confirmed, so the engine checks them. */
 export async function startChecks(caseId: string): Promise<ApiResponse<StartChecksResponse>> {
   const path = `/api/v1/cases/${encodeURIComponent(caseId)}/checks`;
   return requestJson<StartChecksResponse>(path, { method: "POST" });

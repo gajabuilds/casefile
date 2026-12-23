@@ -2,6 +2,7 @@ import { Upload } from "lucide-react";
 import { type ChangeEvent, useRef } from "react";
 
 import type { CaseDocument } from "@/api/checker";
+import { DocumentProblems } from "@/components/customer/DocumentProblems";
 import { UploadedFile } from "@/components/customer/UploadedFile";
 import { Button } from "@/components/ui/button";
 import { ACCEPTED_FILES, uploadProblem, type UploadState } from "@/lib/uploads";
@@ -11,12 +12,15 @@ type DocumentUploadProps = {
   name: string;
   /** The file that counts now, or null before the first upload. */
   uploaded: CaseDocument | null;
+  /** What the rules found to fix on that file. Empty when nothing, or before they are checked. */
+  problems: string[];
   state: UploadState;
   onUpload: (file: File) => void;
 };
 
 /** The upload on one document's row: the file sent so far, Upload or Replace, and what to fix. */
-export function DocumentUpload({ name, uploaded, state, onUpload }: DocumentUploadProps) {
+export function DocumentUpload(props: DocumentUploadProps) {
+  const { name, uploaded, problems, state, onUpload } = props;
   const fileInput = useRef<HTMLInputElement>(null);
   const action = uploaded === null ? "Upload" : "Replace";
   const buttonText = state.isUploading ? "Uploading…" : action;
@@ -24,6 +28,7 @@ export function DocumentUpload({ name, uploaded, state, onUpload }: DocumentUplo
   // What to fix in the file sent earlier matters only until another one is on its way or refused.
   const isNewFileSent = state.isUploading || state.failure !== null;
   const problem = isNewFileSent || uploaded === null ? null : uploadProblem(uploaded);
+  const hasProblems = problems.length > 0;
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -37,9 +42,9 @@ export function DocumentUpload({ name, uploaded, state, onUpload }: DocumentUplo
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
-        {uploaded !== null && <UploadedFile document={uploaded} />}
+        {uploaded !== null && <UploadedFile document={uploaded} needsFixing={hasProblems} />}
 
         <input
           ref={fileInput}
@@ -72,6 +77,8 @@ export function DocumentUpload({ name, uploaded, state, onUpload }: DocumentUplo
           {problem}
         </p>
       )}
+
+      {hasProblems && !isNewFileSent && <DocumentProblems problems={problems} />}
     </div>
   );
 }

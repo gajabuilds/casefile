@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import type { Submission } from "@/lib/caseProgress";
 
 type SubmitDocumentsProps = {
-  /** Whether an earlier reading of these documents stopped before it finished. */
+  /** Whether an earlier check of these documents stopped before it finished. */
   hasFailedBefore: boolean;
   /** Whether a file is on its way: submitting would leave it behind. */
   isUploading: boolean;
@@ -18,7 +18,7 @@ export function SubmitDocuments(props: SubmitDocumentsProps) {
   const title = hasFailedBefore ? "We couldn't read your documents" : "We have all your documents";
   const advice = hasFailedBefore
     ? "Your files are safe. Submit them again."
-    : "Submit them when you're ready. You can't replace a file after that.";
+    : "Submit them when you're ready. After that, you can only replace one that needs fixing.";
 
   return (
     <Callout tone={tone} title={title}>

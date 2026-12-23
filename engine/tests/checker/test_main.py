@@ -9,14 +9,16 @@ import pytest
 
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
+from casefile.case import Case, NewCase
 from casefile.checker.extract_facts.schema import FoundFacts
 from casefile.checker.main import start_case, start_checks, upload_document
 from casefile.errors import AIError, ConflictError, ErrorCode, InputError, NotFoundError
-from casefile.store.repository.case import get_case
+from casefile.store.repository.case import create_case, get_case
 from casefile.store.repository.document import save_facts
-from tests.factories import PASSPORT
+from tests.factories import PASSPORT, UTILITY_BILL, make_rule
 from tests.fakes.model_client import FakeModelClient
 from tests.fakes.task_runner import FakeTaskRunner
+from tests.findings import make_fact
 from tests.saved_pipelines import (
     GROUPED_DOCUMENTS,
     IQAMA,
@@ -279,7 +281,7 @@ async def test_a_submitted_case_takes_no_file_and_no_second_submit() -> None:
     await save_confirmed_document(case.case_id, "passport")
     await start_checks(case.case_id, FakeTaskRunner())
 
-    with pytest.raises(ConflictError, match="were submitted"):
+    with pytest.raises(ConflictError, match="was submitted"):
         await upload_document(case.case_id, make_upload("passport", PNG), FakeTaskRunner())
     with pytest.raises(ConflictError, match="already submitted"):
         await start_checks(case.case_id, FakeTaskRunner())
@@ -327,6 +329,86 @@ async def test_submitting_again_reads_only_what_was_not_read_before(
 
     assert (await get_case(case.case_id)).status == "in_review"
     assert fake_model.questions == []
+
+
+async def test_start_checks_hands_back_only_the_document_with_something_to_fix() -> None:
+    case = await save_read_case(passport_expires="1990-11-30", bill_name="Ahmed Samir Hassan")
+
+    await run_checks(case)
+
+    checked = await get_case(case.case_id)
+    assert checked.status == "needs_fix"
+    assert [finding.status for finding in checked.findings] == ["fix", "pass"]
+    assert checked.findings[0].message == "The passport expired on 30 Nov 1990."
+    with pytest.raises(ConflictError, match="nothing to fix"):
+        await upload_document(case.case_id, make_upload("utility_bill", PNG), FakeTaskRunner())
+
+
+async def test_a_case_with_something_to_fix_is_not_checked_again_until_it_is_replaced() -> None:
+    case = await save_read_case(passport_expires="1990-11-30", bill_name="Ahmed Samir Hassan")
+    await run_checks(case)
+
+    with pytest.raises(ConflictError, match="not fixed yet: not_expired_check"):
+        await start_checks(case.case_id, FakeTaskRunner())
+
+
+async def test_replacing_the_document_and_submitting_again_checks_every_rule_again(
+    fake_model: FakeModelClient,
+) -> None:
+    case = await save_read_case(passport_expires="1990-11-30", bill_name="Ahmed Samir Hassan")
+    await run_checks(case)
+    renewed = [
+        make_found_fact(1, "Ahmed Samir Hassan", "Full name Ahmed Samir Hassan"),
+        make_found_fact(2, "2990-11-30", "Expiry date 30 November 2990"),
+    ]
+    fake_model.answers.extend([RIGHT_DOCUMENT, FoundFacts(facts=renewed)])
+    upload_check = FakeTaskRunner()
+
+    await upload_document(case.case_id, make_upload("passport", PNG), upload_check)
+    await upload_check.run_tasks()
+    await run_checks(case)
+
+    checked = await get_case(case.case_id)
+    assert checked.status == "in_review"
+    assert [finding.status for finding in checked.findings] == ["pass", "pass"]
+    # One look at the new file and one reading of it: the bill isn't read twice.
+    assert len(fake_model.questions) == len(renewed)
+
+
+async def test_what_only_the_admin_can_settle_goes_to_review_not_to_the_customer() -> None:
+    case = await save_read_case(passport_expires="2990-11-30", bill_name="Omar Khalid Ali")
+
+    await run_checks(case)
+
+    checked = await get_case(case.case_id)
+    assert checked.status == "in_review"
+    assert [finding.status for finding in checked.findings] == ["pass", "fail"]
+
+
+async def save_read_case(*, passport_expires: str, bill_name: str) -> Case:
+    """A case with a passport and a bill, confirmed and read, so checking it asks no model.
+
+    The customer fixes an expired passport. The admin settles two names that differ.
+    """
+    names_differ = make_rule("matches_across").model_copy(update={"severity": "fail"})
+    rules = [make_rule("not_expired"), names_differ]
+    pipeline = await save_approved_pipeline([PASSPORT, UTILITY_BILL], *rules)
+    case = await create_case(NewCase(pipeline_id=pipeline.pipeline_id, customer_groups=[]))
+
+    passport = await save_confirmed_document(case.case_id, "passport")
+    bill = await save_confirmed_document(case.case_id, "utility_bill")
+    expiry_date = make_fact("expiry_date", passport_expires, "date")
+    passport_name = make_fact("full_name", "Ahmed Samir Hassan")
+    await save_facts(passport.document_id, [passport_name, expiry_date])
+    await save_facts(bill.document_id, [make_fact("full_name", bill_name)])
+    return case
+
+
+async def run_checks(case: Case) -> None:
+    """Submit the case, and run the check to its end."""
+    background_tasks = FakeTaskRunner()
+    await start_checks(case.case_id, background_tasks)
+    await background_tasks.run_tasks()
 
 
 def make_upload(document_type: str, content: bytes) -> UploadDocumentRequest:
