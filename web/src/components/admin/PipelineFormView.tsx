@@ -1,6 +1,6 @@
-import { BackLink } from "@/components/admin/BackLink";
 import { PipelineForm } from "@/components/admin/PipelineForm";
 import { SetupSteps } from "@/components/admin/SetupSteps";
+import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
 import type { PipelineFormErrors, PipelineFormValues } from "@/lib/pipelineForm";
 import { setupSteps } from "@/lib/setupSteps";

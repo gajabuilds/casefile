@@ -32,6 +32,8 @@ describe("caseStage", () => {
 
     expect(caseStage({ ...submitted, status: "checking" }, [IQAMA])).toBe("checking");
     expect(caseStage({ ...submitted, status: "in_review" }, [IQAMA])).toBe("done");
+    expect(caseStage({ ...submitted, status: "approved" }, [IQAMA])).toBe("approved");
+    expect(caseStage({ ...submitted, status: "rejected" }, [IQAMA])).toBe("rejected");
   });
 });
 

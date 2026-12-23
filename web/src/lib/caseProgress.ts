@@ -9,8 +9,10 @@ import type { GuideDocument } from "@/lib/customerGuide";
  * checking: they submitted, and the engine reads and checks the documents; wait.
  * fixing: the checks found something to fix, and some document isn't replaced and confirmed yet.
  * done: a person reviews the case, and there is nothing more for the customer to do.
+ * approved, rejected: that person decided, for good.
  */
-export type CaseStage = "uploading" | "ready" | "checking" | "fixing" | "done";
+export type CaseStage =
+  "uploading" | "ready" | "checking" | "fixing" | "done" | "approved" | "rejected";
 
 /** Submitting the documents: whether it is on its way, why it failed, and how to start it. */
 export type Submission = {
@@ -22,19 +24,20 @@ export type Submission = {
 
 /** Where the customer is, from their case and the documents they need. */
 export function caseStage(customerCase: FetchCaseResponse, documents: GuideDocument[]): CaseStage {
-  if (customerCase.status === "checking") {
-    return "checking";
-  }
+  const isEveryOneConfirmed = countConfirmed(customerCase) === documents.length;
 
-  if (customerCase.status === "in_review") {
-    return "done";
+  switch (customerCase.status) {
+    case "checking":
+    case "approved":
+    case "rejected":
+      return customerCase.status;
+    case "in_review":
+      return "done";
+    case "collecting":
+      return isEveryOneConfirmed ? "ready" : "uploading";
+    case "needs_fix":
+      return isEveryOneConfirmed ? "ready" : "fixing";
   }
-
-  if (countConfirmed(customerCase) === documents.length) {
-    return "ready";
-  }
-
-  return customerCase.status === "needs_fix" ? "fixing" : "uploading";
 }
 
 /** How many files count so far: a blurry one, or one with something to fix, must be replaced. */

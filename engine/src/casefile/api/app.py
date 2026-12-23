@@ -20,7 +20,10 @@ from casefile.api.routes.builder.start_drafting import route as start_drafting
 from casefile.api.routes.builder.start_research import route as start_research
 from casefile.api.routes.builder.update_rules import route as update_rules
 from casefile.api.routes.builder.update_sources import route as update_sources
+from casefile.api.routes.checker.decide_case import route as decide_case
 from casefile.api.routes.checker.fetch_case import route as fetch_case
+from casefile.api.routes.checker.list_cases import route as list_cases
+from casefile.api.routes.checker.list_findings import route as list_findings
 from casefile.api.routes.checker.start_case import route as start_case
 from casefile.api.routes.checker.start_checks import route as start_checks
 from casefile.api.routes.checker.upload_document import route as upload_document
@@ -62,6 +65,9 @@ def create_app(tracer_provider: TracerProvider | None = None) -> FastAPI:
     app.include_router(fetch_case.router)
     app.include_router(upload_document.router)
     app.include_router(start_checks.router)
+    app.include_router(list_cases.router)
+    app.include_router(list_findings.router)
+    app.include_router(decide_case.router)
 
     add_error_handlers(app)
     app.middleware("http")(add_trace_id_header)

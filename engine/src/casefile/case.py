@@ -20,7 +20,8 @@ from casefile.rules.registry import FactKind
 # needs_fix: a rule found something the customer can put right. They replace that document, then
 #   submit again.
 # in_review: nothing for the customer to fix. The rest is for the admin.
-CaseStatus = Literal["collecting", "checking", "needs_fix", "in_review"]
+# approved, rejected: the admin decided, for good.
+CaseStatus = Literal["collecting", "checking", "needs_fix", "in_review", "approved", "rejected"]
 
 # The kinds of file a customer can upload.
 ContentType = Literal["application/pdf", "image/jpeg", "image/png"]
@@ -51,6 +52,9 @@ FactStatus = Literal["verified", "unverified", "not_found"]
 # fail: they don't, and the admin must look, such as a name that differs on two documents.
 # review: nobody can tell, as a fact the rule compares wasn't found. The admin looks at it.
 FindingStatus = Literal["pass", "fix", "fail", "review"]
+
+# The admin's two answers to a case. The case's status becomes the same word.
+DecisionOutcome = Literal["approved", "rejected"]
 
 
 class NewDocument(BaseModel):
@@ -133,6 +137,18 @@ class Finding(BaseModel):
     evidence: list[Evidence]
 
 
+class Decision(BaseModel):
+    """The admin's final call on a case, with why."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision_id: str
+    outcome: DecisionOutcome
+    # For the business's own records. The customer never sees it.
+    reason: str
+    decided_at: datetime
+
+
 class NewCase(BaseModel):
     """A customer ready to start: the pipeline they go through, and which customers they are."""
 
@@ -161,6 +177,22 @@ class Case(BaseModel):
     documents: list[UploadedDocument]
     # What each rule said the last time they were checked. Empty until then.
     findings: list[Finding]
+    # None until the admin decides.
+    decision: Decision | None
+
+
+class CaseSummary(BaseModel):
+    """A case in the admin's list: what it is for, who the customer is, and where it stands."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    case_id: str
+    # The pipeline's own country and product.
+    country: str
+    product: str
+    customer_groups: list[str]
+    status: CaseStatus
+    created_at: datetime
 
 
 def findings_to_fix(case: Case) -> list[Finding]:

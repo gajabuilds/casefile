@@ -1,5 +1,5 @@
 import type { ApiError } from "@/api/client";
-import { BackLink } from "@/components/admin/BackLink";
+import { BackLink } from "@/components/BackLink";
 import { LoadFailed } from "@/components/LoadFailed";
 import { LoadingCard } from "@/components/LoadingCard";
 import { PageHeader } from "@/components/PageHeader";

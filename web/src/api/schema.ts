@@ -163,7 +163,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List cases
+         * @description Every customer's case, newest first, with what it is for and where it stands. One that is in_review waits for the admin's decision. No pages: a demo has a handful of cases.
+         */
+        get: operations["list_cases_api_v1_cases_get"];
         put?: never;
         /**
          * Start a case
@@ -236,6 +240,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a case's findings
+         * @description For the admin: what every rule found the last time the case was checked, each with the document, page and exact words it is based on, and the decision once there is one. Fetching the case, as the customer does, gives only what they can fix.
+         */
+        get: operations["list_findings_api_v1_cases__case_id__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide a case
+         * @description The admin approves or rejects a case that is in_review, and says why. The case's status becomes the outcome, for good: a case is decided once. The reason is only for the admin.
+         */
+        post: operations["decide_case_api_v1_cases__case_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -270,6 +314,26 @@ export interface components {
             ruleSet: components["schemas"]["RuleSet"] | null;
             /** Approvedat */
             approvedAt: string | null;
+        };
+        /**
+         * CaseDecision
+         * @description The admin's decision on a case, as saved.
+         */
+        CaseDecision: {
+            /** Decisionid */
+            decisionId: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "rejected";
+            /** Reason */
+            reason: string;
+            /**
+             * Decidedat
+             * Format: date-time
+             */
+            decidedAt: string;
         };
         /**
          * CaseDocument
@@ -359,6 +423,32 @@ export interface components {
             evidence: components["schemas"]["CaseEvidence"][];
         };
         /**
+         * CaseItem
+         * @description One case in the list: what it is for, and where it stands.
+         *
+         *     Its documents and findings are left out: fetch the case by its id for those.
+         */
+        CaseItem: {
+            /** Caseid */
+            caseId: string;
+            /** Country */
+            country: string;
+            /** Product */
+            product: string;
+            /** Customergroups */
+            customerGroups: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "collecting" | "checking" | "needs_fix" | "in_review" | "approved" | "rejected";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
          * ConfirmSourcesResponse
          * @description The pipeline with its sources confirmed, saving a copy of each page in the background.
          */
@@ -388,6 +478,39 @@ export interface components {
             ruleSet: components["schemas"]["RuleSet"] | null;
             /** Approvedat */
             approvedAt: string | null;
+        };
+        /**
+         * DecideCaseRequest
+         * @description The admin's answer to a case, and why. The customer never sees the reason.
+         */
+        DecideCaseRequest: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "rejected";
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * DecideCaseResponse
+         * @description The new decision. The case's status is now its outcome.
+         */
+        DecideCaseResponse: {
+            /** Decisionid */
+            decisionId: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "rejected";
+            /** Reason */
+            reason: string;
+            /**
+             * Decidedat
+             * Format: date-time
+             */
+            decidedAt: string;
         };
         /**
          * DocumentFact
@@ -475,7 +598,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "collecting" | "checking" | "needs_fix" | "in_review";
+            status: "collecting" | "checking" | "needs_fix" | "in_review" | "approved" | "rejected";
             errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
@@ -517,6 +640,23 @@ export interface components {
             ruleSet: components["schemas"]["RuleSet"] | null;
             /** Approvedat */
             approvedAt: string | null;
+        };
+        /**
+         * FindingItem
+         * @description What one rule found, with its evidence.
+         */
+        FindingItem: {
+            /** Ruleid */
+            ruleId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fix" | "fail" | "review";
+            /** Message */
+            message: string;
+            /** Evidence */
+            evidence: components["schemas"]["CaseEvidence"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -569,6 +709,23 @@ export interface components {
              * @description One sentence: what the admin wants.
              */
             summary: string;
+        };
+        /**
+         * ListCasesResponse
+         * @description Every case, newest first. A list is an object with items, so fields can be added.
+         */
+        ListCasesResponse: {
+            /** Items */
+            items: components["schemas"]["CaseItem"][];
+        };
+        /**
+         * ListFindingsResponse
+         * @description Every finding of the case's last check, and what the admin decided on them.
+         */
+        ListFindingsResponse: {
+            /** Items */
+            items: components["schemas"]["FindingItem"][];
+            decision: components["schemas"]["CaseDecision"] | null;
         };
         /**
          * ListPipelinesResponse
@@ -836,7 +993,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "collecting" | "checking" | "needs_fix" | "in_review";
+            status: "collecting" | "checking" | "needs_fix" | "in_review" | "approved" | "rejected";
             errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
@@ -863,7 +1020,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "collecting" | "checking" | "needs_fix" | "in_review";
+            status: "collecting" | "checking" | "needs_fix" | "in_review" | "approved" | "rejected";
             errorCode: components["schemas"]["ErrorCode"] | null;
             /**
              * Createdat
@@ -1468,6 +1625,26 @@ export interface operations {
             };
         };
     };
+    list_cases_api_v1_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCasesResponse"];
+                };
+            };
+        };
+    };
     start_case_api_v1_cases_post: {
         parameters: {
             query?: never;
@@ -1626,6 +1803,93 @@ export interface operations {
                 content?: never;
             };
             /** @description A document isn't confirmed or still needs fixing, or the case was already submitted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_findings_api_v1_cases__case_id__findings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListFindingsResponse"];
+                };
+            };
+            /** @description No case has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_case_api_v1_cases__case_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecideCaseResponse"];
+                };
+            };
+            /** @description No case has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The case isn't in review, or was already decided */
             409: {
                 headers: {
                     [name: string]: unknown;

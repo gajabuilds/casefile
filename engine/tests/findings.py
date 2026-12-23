@@ -67,4 +67,5 @@ def make_case(
         created_at=datetime(2026, 12, 23, tzinfo=UTC),
         documents=documents,
         findings=findings,
+        decision=None,
     )

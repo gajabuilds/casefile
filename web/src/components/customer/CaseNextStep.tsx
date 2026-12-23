@@ -50,5 +50,17 @@ export function CaseNextStep(props: CaseNextStepProps) {
           <p>There&apos;s nothing more to do for now. Open What we read to see what we found.</p>
         </Callout>
       );
+    case "approved":
+      return (
+        <Callout tone="pass" title="You're approved">
+          <p>We accepted your documents. There&apos;s nothing more to do.</p>
+        </Callout>
+      );
+    case "rejected":
+      return (
+        <Callout tone="info" title="You weren't approved">
+          <p>For more, ask the company that sent you this link.</p>
+        </Callout>
+      );
   }
 }

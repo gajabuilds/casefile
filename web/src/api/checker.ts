@@ -27,8 +27,32 @@ export type UploadDocumentResponse = components["schemas"]["UploadDocumentRespon
 /** The case with its documents being read, then checked. */
 export type StartChecksResponse = components["schemas"]["StartChecksResponse"];
 
+/** Every customer's case, newest first, for the admin. */
+export type ListCasesResponse = components["schemas"]["ListCasesResponse"];
+
+/** One case in the admin's list. */
+export type CaseItem = components["schemas"]["CaseItem"];
+
+/** Everything the rules found on a case, and what the admin decided on it. */
+export type ListFindingsResponse = components["schemas"]["ListFindingsResponse"];
+
+/** What one rule found, passed or not, with its evidence. */
+export type FindingItem = components["schemas"]["FindingItem"];
+
+/** The admin's saved decision, with the reason only they see. */
+export type CaseDecision = components["schemas"]["CaseDecision"];
+
+/** The admin's answer to a case: approved or rejected, and why. */
+export type DecideCaseRequest = components["schemas"]["DecideCaseRequest"];
+
+/** The new decision. */
+export type DecideCaseResponse = components["schemas"]["DecideCaseResponse"];
+
 export const caseKeys = {
+  all: ["cases"] as const,
+  list: ["cases", "list"] as const,
   detail: (caseId: string) => ["cases", caseId] as const,
+  findings: (caseId: string) => ["cases", caseId, "findings"] as const,
 };
 
 /** Start a customer's case on an approved pipeline. */
@@ -68,4 +92,29 @@ export async function uploadDocument(
 export async function startChecks(caseId: string): Promise<ApiResponse<StartChecksResponse>> {
   const path = `/api/v1/cases/${encodeURIComponent(caseId)}/checks`;
   return requestJson<StartChecksResponse>(path, { method: "POST" });
+}
+
+/** List every case, for the admin. */
+export async function listCases(): Promise<ListCasesResponse> {
+  const response = await requestJson<ListCasesResponse>("/api/v1/cases");
+  return response.data;
+}
+
+/** Everything the rules found on one case, for the admin. */
+export async function listFindings(caseId: string): Promise<ListFindingsResponse> {
+  const path = `/api/v1/cases/${encodeURIComponent(caseId)}/findings`;
+  const response = await requestJson<ListFindingsResponse>(path);
+  return response.data;
+}
+
+/** Approve or reject a case, for good, with a reason. */
+export async function decideCase(
+  caseId: string,
+  request: DecideCaseRequest,
+): Promise<ApiResponse<DecideCaseResponse>> {
+  return requestJson<DecideCaseResponse>(`/api/v1/cases/${encodeURIComponent(caseId)}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
 }

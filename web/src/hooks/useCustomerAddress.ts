@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { caseHref, readCaseId } from "@/lib/customerAddress";
+import { caseHref, readCaseId } from "@/lib/caseAddress";
 import { readPipelineId } from "@/lib/pipelineAddress";
 
 /** What the customer's address names: the pipeline of the link they were sent, or their case. */

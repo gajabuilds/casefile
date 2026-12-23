@@ -261,4 +261,19 @@ describe("CasePage", () => {
 
     expect(screen.getByRole("status", { name: "Loading your documents" })).toBeInTheDocument();
   });
+
+  it.each([
+    ["approved", "You're approved"],
+    ["rejected", "You weren't approved"],
+  ] as const)(
+    "tells the customer once they are %s, with nothing left to do",
+    async (status, title) => {
+      server.use(caseAnswers(200, { ...SUBMITTED_CASE, status }));
+
+      openCase();
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Submit documents" })).not.toBeInTheDocument();
+    },
+  );
 });

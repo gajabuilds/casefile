@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
+import type { AdminSection } from "@/lib/adminAddress";
 import type { EngineStatus } from "@/lib/engineStatus";
 
 type AppShellProps = {
+  section: AdminSection;
   breadcrumb: string[];
   engineStatus: EngineStatus;
   isDark: boolean;
@@ -14,6 +16,7 @@ type AppShellProps = {
 
 /** The layout every admin page shares: the sidebar, the top bar, and the page in a centred column. */
 export function AppShell({
+  section,
   breadcrumb,
   engineStatus,
   isDark,
@@ -29,7 +32,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <Sidebar engineStatus={engineStatus} />
+      <Sidebar section={section} engineStatus={engineStatus} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar breadcrumb={breadcrumb} isDark={isDark} onToggleTheme={onToggleTheme} />

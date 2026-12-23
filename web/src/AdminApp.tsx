@@ -1,97 +1,73 @@
-import { useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
 import { AppShell } from "@/components/AppShell";
 import { PageCrashed } from "@/components/PageCrashed";
+import { useAdminAddress } from "@/hooks/useAdminAddress";
 import { useEngineStatus } from "@/hooks/useEngineStatus";
-import { usePipelineAddress } from "@/hooks/usePipelineAddress";
+import { usePipelinePages } from "@/hooks/usePipelinePages";
 import { useTheme } from "@/hooks/useTheme";
+import type { AdminSection } from "@/lib/adminAddress";
 import { logCrash } from "@/lib/logger";
-import { EMPTY_PIPELINE_FORM, type PipelineFormValues } from "@/lib/pipelineForm";
 import { AdminPage } from "@/pages/AdminPage";
+import { CasesPage } from "@/pages/CasesPage";
 import { PipelinePage } from "@/pages/PipelinePage";
+import { ResultsPage } from "@/pages/ResultsPage";
 
-const ADMIN_BREADCRUMB = ["Setup", "Pipelines"];
-
-/** A pipeline whose research this tab started, with the trace id of the call, and when. */
-type CreatedPipeline = {
-  pipelineId: string;
-  traceId: string | null;
-  startedAt: number;
+const BREADCRUMBS: Record<AdminSection, string[]> = {
+  pipelines: ["Setup", "Pipelines"],
+  cases: ["Review", "Cases"],
 };
 
 /**
  * The admin's app: the layout its pages share, and its page switcher. The address picks the page:
- * one that names a pipeline shows that pipeline's page, and any other shows the Pipelines page.
+ * a pipeline's or a case's own page when it names one, or else the list of either.
  */
 export function AdminApp() {
   const engineStatus = useEngineStatus();
   const { theme, toggleTheme } = useTheme();
-  const { pipelineId, openPipeline, closePipeline } = usePipelineAddress();
-  // The request the Pipelines page opens its form with, when a pipeline page sends one back.
-  const [draft, setDraft] = useState<PipelineFormValues | null>(null);
-  // The pipeline the draft came from, when the admin edits its request; null for a new one.
-  const [editingPipelineId, setEditingPipelineId] = useState<string | null>(null);
-  const [created, setCreated] = useState<CreatedPipeline | null>(null);
-
-  // These are known only in the tab that started the research, and are lost on a refresh.
-  const isCreatedHere = created !== null && created.pipelineId === pipelineId;
-  const createdTraceId = isCreatedHere ? created.traceId : null;
-  const researchStartedAt = isCreatedHere ? created.startedAt : null;
-
-  function handleOpenPipeline(nextPipelineId: string) {
-    setDraft(null);
-    setEditingPipelineId(null);
-    openPipeline(nextPipelineId);
-  }
-
-  function handlePipelineCreated(nextPipelineId: string, traceId: string | null) {
-    setCreated({ pipelineId: nextPipelineId, traceId, startedAt: Date.now() });
-    handleOpenPipeline(nextPipelineId);
-  }
-
-  function handleLeavePipeline(nextDraft: PipelineFormValues | null) {
-    setDraft(nextDraft);
-    setEditingPipelineId(null);
-    closePipeline();
-  }
-
-  function handleEditRequest(editedPipelineId: string, values: PipelineFormValues) {
-    handleLeavePipeline(values);
-    setEditingPipelineId(editedPipelineId);
-  }
+  const address = useAdminAddress();
+  const pipelines = usePipelinePages(address);
+  const { section, pipelineId, caseId } = address;
+  const isPipelinesList = section === "pipelines" && pipelineId === null;
+  const isCasesList = section === "cases" && caseId === null;
 
   return (
     <AppShell
-      breadcrumb={ADMIN_BREADCRUMB}
+      section={section}
+      breadcrumb={BREADCRUMBS[section]}
       engineStatus={engineStatus}
       isDark={theme === "dark"}
       onToggleTheme={toggleTheme}
     >
-      <ErrorBoundary FallbackComponent={PageCrashed} onError={logCrash} resetKeys={[pipelineId]}>
-        {pipelineId === null && (
+      <ErrorBoundary
+        FallbackComponent={PageCrashed}
+        onError={logCrash}
+        resetKeys={[section, pipelineId, caseId]}
+      >
+        {isPipelinesList && (
           <AdminPage
-            draft={draft}
-            editingPipelineId={editingPipelineId}
-            onPipelineCreated={handlePipelineCreated}
-            onOpenPipeline={handleOpenPipeline}
+            draft={pipelines.draft}
+            editingPipelineId={pipelines.editingPipelineId}
+            onPipelineCreated={pipelines.openCreated}
+            onOpenPipeline={pipelines.open}
           />
         )}
         {pipelineId !== null && (
           <PipelinePage
             pipelineId={pipelineId}
-            traceId={createdTraceId}
-            researchStartedAt={researchStartedAt}
-            onBack={() => {
-              handleLeavePipeline(null);
-            }}
+            traceId={pipelines.createdTraceId}
+            researchStartedAt={pipelines.researchStartedAt}
+            onBack={pipelines.close}
             onEditRequest={(values) => {
-              handleEditRequest(pipelineId, values);
+              pipelines.editRequest(pipelineId, values);
             }}
-            onSetUpAnother={() => {
-              handleLeavePipeline(EMPTY_PIPELINE_FORM);
-            }}
+            onSetUpAnother={pipelines.startAnother}
           />
+        )}
+        {isCasesList && <CasesPage onOpenCase={address.openCase} />}
+        {caseId !== null && (
+          // The key gives each case a fresh page, so a reason typed for one never shows on another.
+          <ResultsPage key={caseId} caseId={caseId} onBack={address.closeCase} />
         )}
       </ErrorBoundary>
     </AppShell>

@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { App } from "@/App";
+import { pipelineOpenToCustomers } from "@/test/caseHandlers";
 import {
   healthUnreachable,
   listSpecimens,
@@ -11,6 +12,7 @@ import {
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
+import { caseInReview, casesAnswer, SPECIMEN_CASE_ITEMS } from "@/test/resultsHandlers";
 import { server } from "@/test/server";
 
 const PIPELINE_SEARCH = `?pipeline=${PIPELINE_ID}`;
@@ -93,6 +95,23 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(TRACE_ID)).toBeInTheDocument();
     expect(window.location.search).toBe(PIPELINE_SEARCH);
+  });
+
+  it("opens a case from the list of cases, and goes back to the list", async () => {
+    window.history.replaceState(null, "", "/?page=cases");
+    server.use(
+      casesAnswer(200, { items: SPECIMEN_CASE_ITEMS }),
+      ...caseInReview(),
+      pipelineOpenToCustomers(),
+    );
+    const { user } = renderWithProviders(<App />);
+    expect(screen.getByRole("link", { name: "Cases" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(await screen.findByRole("link", { name: /Investment account/ }));
+    await user.click(await screen.findByRole("button", { name: "Cases" }));
+
+    expect(await screen.findByRole("list", { name: "Cases" })).toBeInTheDocument();
+    expect(window.location.search).toBe("?page=cases");
   });
 
   it("goes back to the list from a pipeline, and takes it out of the address", async () => {

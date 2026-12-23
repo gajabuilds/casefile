@@ -8,8 +8,10 @@ from casefile.store.repository.case import (
     create_case,
     finish_check,
     get_case,
+    get_cases,
     mark_checking,
     return_check_failure,
+    save_decision,
     stop_unfinished_cases,
 )
 from tests.findings import make_evidence, make_finding
@@ -17,6 +19,7 @@ from tests.saved_pipelines import (
     GROUPED_DOCUMENTS,
     save_approved_pipeline,
     save_case,
+    save_case_in_review,
     save_confirmed_document,
 )
 
@@ -113,6 +116,53 @@ async def test_each_case_has_its_own_findings() -> None:
     await finish_check(checked.case_id, [make_finding("fix", evidence)], "needs_fix")
 
     assert (await get_case(other.case_id)).findings == []
+
+
+async def test_get_cases_lists_every_case_newest_first_with_what_it_is_for() -> None:
+    older = await save_case("Foreign residents")
+    newer = await save_case_in_review()
+
+    listed = await get_cases()
+
+    assert [case.case_id for case in listed] == [newer.case_id, older.case_id]
+    assert [case.status for case in listed] == ["in_review", "collecting"]
+    assert (listed[1].country, listed[1].product) == ("SA", "investment account")
+    assert listed[1].customer_groups == ["Foreign residents"]
+
+
+async def test_get_cases_is_empty_before_the_first_customer() -> None:
+    assert await get_cases() == []
+
+
+async def test_save_decision_closes_the_case_with_the_outcome_and_why() -> None:
+    case = await save_case_in_review()
+
+    decision = await save_decision(case.case_id, "rejected", "The names differ.")
+
+    decided = await get_case(case.case_id)
+    assert (decision.outcome, decision.reason) == ("rejected", "The names differ.")
+    assert decided.status == "rejected"
+    assert decided.decision == decision
+
+
+async def test_a_case_is_decided_only_once() -> None:
+    case = await save_case_in_review()
+    first = await save_decision(case.case_id, "approved", "Everything matches.")
+
+    with pytest.raises(ConflictError, match="isn't waiting for a decision"):
+        await save_decision(case.case_id, "rejected", "Changed my mind.")
+
+    decided = await get_case(case.case_id)
+    assert (decided.status, decided.decision) == ("approved", first)
+
+
+async def test_a_case_the_customer_still_works_on_is_not_decided() -> None:
+    case = await save_case()
+
+    with pytest.raises(ConflictError, match="isn't waiting for a decision"):
+        await save_decision(case.case_id, "approved", "Everything matches.")
+
+    assert (await get_case(case.case_id)).status == "collecting"
 
 
 async def test_stop_unfinished_cases_hands_back_only_those_being_checked() -> None:

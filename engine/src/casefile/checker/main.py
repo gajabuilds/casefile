@@ -4,19 +4,22 @@ A customer starts a case and uploads their documents, which is step 1 of the Flo
 Step 2, Confirm document, looks at each file in the background, so the customer hears within
 seconds when it is the wrong one. Once every document is confirmed they submit them. Step 3,
 Extract facts, reads what the rules need from each, and step 4, Check rules, compares that with
-the approved rules. Like the builder, each step has its own folder.
+the approved rules. The admin then decides: no step approves or rejects anyone. Like the
+builder, each step has its own folder.
 """
 
 import asyncio
 from collections import Counter
 from datetime import UTC, datetime
 
+from casefile.api.routes.checker.decide_case.models import DecideCaseRequest
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
 from casefile.background import TaskRunner
 from casefile.case import (
     Case,
     CaseStatus,
+    Decision,
     DocumentCheck,
     Finding,
     NewCase,
@@ -44,6 +47,7 @@ from casefile.store.repository.case import (
     get_case,
     mark_checking,
     return_check_failure,
+    save_decision,
 )
 from casefile.store.repository.document import create_document, save_document_check, save_facts
 from casefile.store.repository.pipeline import get_pipeline
@@ -185,6 +189,16 @@ def next_status(findings: list[Finding]) -> CaseStatus:
     """What the customer can fix goes back to them first. Everything else is for the admin."""
     has_a_fix = any(finding.status == "fix" for finding in findings)
     return "needs_fix" if has_a_fix else "in_review"
+
+
+async def decide_case(case_id: str, request: DecideCaseRequest) -> Decision:
+    """The admin approves or rejects a case that waits for them, with why. It is final."""
+    case = await get_case(case_id)
+    decision = await save_decision(case.case_id, request.outcome, request.reason)
+
+    # Never the reason: the admin may name the customer in it.
+    log.info("checker.case_decided", case_id=case_id, outcome=decision.outcome)
+    return decision
 
 
 def known_groups(chosen: list[str], documents: list[DocumentType]) -> list[str]:

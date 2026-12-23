@@ -7,10 +7,15 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
 from casefile.case import DocumentCheck, Fact, NewCase
-from casefile.store.repository.case import create_case, finish_check
+from casefile.store.repository.case import create_case, finish_check, save_decision
 from casefile.store.repository.document import create_document, save_document_check, save_facts
 from tests.findings import make_evidence, make_finding
-from tests.saved_pipelines import GROUPED_DOCUMENTS, save_approved_pipeline, save_case
+from tests.saved_pipelines import (
+    GROUPED_DOCUMENTS,
+    save_approved_pipeline,
+    save_case,
+    save_case_in_review,
+)
 from tests.uploads import make_new_document
 
 pytestmark = pytest.mark.usefixtures("test_database")
@@ -42,6 +47,16 @@ async def test_returns_200_with_the_case_as_it_was_started() -> None:
         "documents": [],
         "findings": [],
     }
+
+
+async def test_tells_the_customer_the_outcome_but_not_the_admins_reason() -> None:
+    case = await save_case_in_review()
+    await save_decision(case.case_id, "rejected", "The names differ.")
+
+    response = await get_case_response(case.case_id)
+
+    assert response.json()["status"] == "rejected"
+    assert "names differ" not in response.text
 
 
 async def test_lists_each_upload_and_its_check_without_where_the_file_is_kept() -> None:

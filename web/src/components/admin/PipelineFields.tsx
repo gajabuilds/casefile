@@ -1,4 +1,4 @@
-import { FormField } from "@/components/admin/FormField";
+import { FormField } from "@/components/FormField";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { PipelineFormErrors, PipelineFormField, PipelineFormValues } from "@/lib/pipelineForm";

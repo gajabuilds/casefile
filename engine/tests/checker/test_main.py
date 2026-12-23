@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from casefile.api.routes.checker.decide_case.models import DecideCaseRequest
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
 from casefile.case import Case, NewCase
 from casefile.checker.extract_facts.schema import FoundFacts
-from casefile.checker.main import start_case, start_checks, upload_document
+from casefile.checker.main import decide_case, start_case, start_checks, upload_document
 from casefile.errors import AIError, ConflictError, ErrorCode, InputError, NotFoundError
 from casefile.store.repository.case import create_case, get_case
 from casefile.store.repository.document import save_facts
@@ -36,6 +37,9 @@ pytestmark = pytest.mark.usefixtures("test_database")
 PASSPORT_NAME = FoundFacts(
     facts=[make_found_fact(1, "Ahmed Samir Hassan", "Full name Ahmed Samir Hassan")]
 )
+
+
+APPROVE = DecideCaseRequest(outcome="approved", reason="I checked the name by hand.")
 
 
 async def test_start_case_saves_a_case_collecting_documents_for_the_groups_chosen() -> None:
@@ -383,6 +387,33 @@ async def test_what_only_the_admin_can_settle_goes_to_review_not_to_the_customer
     checked = await get_case(case.case_id)
     assert checked.status == "in_review"
     assert [finding.status for finding in checked.findings] == ["pass", "fail"]
+
+
+async def test_a_decided_case_takes_no_file_and_no_second_submit() -> None:
+    case = await save_read_case(passport_expires="2099-01-01", bill_name="Someone Else")
+    await run_checks(case)
+
+    decision = await decide_case(case.case_id, APPROVE)
+
+    decided = await get_case(case.case_id)
+    assert (decided.status, decided.decision) == ("approved", decision)
+    with pytest.raises(ConflictError):
+        await upload_document(case.case_id, make_upload("passport", PNG), FakeTaskRunner())
+    with pytest.raises(ConflictError):
+        await start_checks(case.case_id, FakeTaskRunner())
+
+
+async def test_a_case_with_something_to_fix_waits_for_the_customer_not_the_admin() -> None:
+    case = await save_read_case(passport_expires="2020-01-01", bill_name="Ahmed Samir Hassan")
+    await run_checks(case)
+
+    with pytest.raises(ConflictError, match="isn't waiting for a decision"):
+        await decide_case(case.case_id, APPROVE)
+
+
+async def test_decide_case_raises_when_no_case_has_the_id() -> None:
+    with pytest.raises(NotFoundError, match="case_missing"):
+        await decide_case("case_missing", APPROVE)
 
 
 async def save_read_case(*, passport_expires: str, bill_name: str) -> Case:
