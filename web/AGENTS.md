@@ -46,9 +46,11 @@ web/
 │   └── logo-mark.svg     # the Casefile mark: the favicon, the sidebar and the welcome card
 └── src/
     ├── main.tsx              # mounts the app inside its providers
-    ├── App.tsx               # layout and page switcher
+    ├── App.tsx               # picks the admin's or the customer's app, by the name it is opened at
+    ├── AdminApp.tsx          # the admin's layout and page switcher
+    ├── CustomerApp.tsx       # the customer's layout around their page
     ├── pages/                # one file per page: Admin, Pipeline, Customer, Results
-    ├── components/           # components used by more than one page: the shell, the theme
+    ├── components/           # components used by more than one page: the shell, the theme, the error and loading cards
     │   ├── admin/            # components only the admin's pages use: Admin and Pipeline
     │   ├── customer/         # components only the Customer page uses
     │   ├── results/          # components only the Results page uses
@@ -60,7 +62,7 @@ web/
     │   ├── health.ts         # the health check
     │   ├── builder.ts        # calls to the builder routes, up to confirming the sources
     │   ├── rules.ts          # calls to the builder's rules and approval routes
-    │   └── checker.ts        # calls to the checker routes, from the first checker route on
+    │   └── checker.ts        # calls to the checker routes
     ├── hooks/                # custom hooks
     ├── lib/                  # small pure helpers
     ├── styles/
@@ -71,12 +73,13 @@ web/
         ├── render.tsx        # renderWithProviders() and renderHookWithProviders()
         ├── server.ts         # the MSW server used by every test
         ├── handlers.ts       # default API responses, built from synthetic data
+        ├── caseHandlers.ts   # the same for cases, with a pipeline customers can start on
         └── ruleReview.ts     # makeRuleReview(): the admin's review of the rules, as components get it
 ```
 
-`api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The builder's rules and approval routes are in `api/rules.ts`, which keeps both files under the size limit. The engine has no checker routes yet, so there is no `api/checker.ts` yet.
+`api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The builder's rules and approval routes are in `api/rules.ts`, which keeps both files under the size limit.
 
-So far `pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. `components/` holds the shared components, `admin/` and `ui/`. `customer/` and `results/` come with their pages.
+`pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. `CustomerPage.tsx` is the customer's one page: it starts their case, then shows it. `results/` comes with its page.
 
 ## Addresses
 
@@ -85,17 +88,19 @@ One web app serves both people, each at their own address:
 | Address | Who | Pages |
 |---|---|---|
 | http://admin.casefile.localhost | the admin | Admin, Pipeline |
-| http://customer.casefile.localhost | the customer | Customer, once it exists |
+| http://customer.casefile.localhost | the customer | Customer |
 
-On the admin's address, `?pipeline=pip_…` opens that pipeline's page, so a refresh, a failure or a shared link keeps it open. `App.tsx` reads the address through `hooks/usePipelineAddress.ts`, and the browser's Back button follows it.
+On the admin's address, `?pipeline=pip_…` opens that pipeline's page, so a refresh, a failure or a shared link keeps it open. `AdminApp.tsx` reads the address through `hooks/usePipelineAddress.ts`, and the browser's Back button follows it.
 
-Caddy sends both names to the same `web` service. When the Customer page arrives, `App.tsx` picks the page from `window.location.hostname`, and the Caddyfile gets the `customer.` name. Until then every name shows the Admin page.
+On the customer's address, `?pipeline=pip_…` is the link the admin sends, the same for every customer. Once a customer starts, `?case=case_…` is their own case. `CustomerPage.tsx` reads both through `hooks/useCustomerAddress.ts`. The customer never sees the admin's sidebar or pages, and reads errors in their own words, from `lib/caseErrorMessages.ts`.
+
+Caddy sends both names to the same `web` service. `App.tsx` picks the app from `window.location.hostname`: a name that starts with `customer.` shows the customer's, and any other shows the admin's.
 
 ## Where new code goes
 
 | Adding | Goes in | Also add |
 |---|---|---|
-| A page | `pages/<Name>Page.tsx` | its entry in the page switcher in `App.tsx`, a folder `components/<name>/` |
+| A page | `pages/<Name>Page.tsx` | its entry in the page switcher in `AdminApp.tsx` or `CustomerApp.tsx`, a folder `components/<name>/` |
 | A component one page uses | `components/<page>/<Name>.tsx` | `<Name>.test.tsx` beside it if it has behaviour |
 | A component two or more pages use | `components/<Name>.tsx` | move it here from a page folder as soon as a second page needs it |
 | A shadcn/ui component | `components/ui/`, through the shadcn CLI only | nothing; never edit it by hand |
@@ -155,7 +160,7 @@ function statusVariant(status: Finding["status"]) {
 - Props type is named `<Component>Props` and destructured in the signature.
 - Under 120 lines. If it grows, split it into smaller components.
 - Components show data and raise events. They don't fetch, and they hold no business logic.
-- Pages fetch data through hooks and pass it down. `App.tsx` counts as a page: it reads the engine's status and the theme for the shell.
+- Pages fetch data through hooks and pass it down. `AdminApp.tsx` and `CustomerApp.tsx` count as pages: they read the theme, and the admin's reads the engine's status, for the layout.
 - `ThemeProvider` is the one component that imports from `hooks/`: it supplies the context `useTheme` reads. Every other component gets the theme through props.
 
 ## Naming

@@ -35,7 +35,7 @@ Don't build these. If a task seems to need one, stop and ask.
 ```
 casefile/
 ├── compose.yaml           # local development: database, engine, web app, trace viewer, proxy
-├── Caddyfile              # routes admin., api. and tracing.casefile.localhost to their services
+├── Caddyfile              # routes admin., customer., api. and tracing.casefile.localhost to their services
 ├── Makefile               # the six commands, listed in the README
 ├── .env.example           # every setting, with safe local defaults
 ├── engine/                # the Casefile engine: a Python package with an HTTP API
@@ -335,10 +335,10 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `POST /pipelines/{pipeline_id}/rules` | admin asks for the rules again when drafting stopped; they are drafted from the requirements already listed, in the background (`202`) |
 | builder | `PATCH /pipelines/{pipeline_id}/rules` | admin edits the drafted rules: removes one, changes its number, or says who uploads a document. Until the pipeline is approved; after that, a new rule means a new pipeline |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline, which locks it (`201`) |
-| checker | `POST /cases` | start a customer case on an approved pipeline |
+| checker | `POST /cases` | customer starts a case on an approved pipeline, and says which of its kinds of customer they are (`201`) |
 | checker | `POST /cases/{case_id}/documents` | customer uploads a document |
 | checker | `POST /cases/{case_id}/checks` | run the checks (`202`) |
-| checker | `GET /cases/{case_id}` | the case file: status, documents, findings |
+| checker | `GET /cases/{case_id}` | the case: who the customer is and its status, and later its documents and findings |
 | checker | `POST /cases/{case_id}/decision` | the admin approves or rejects, with a reason |
 
 **Naming across the stack**

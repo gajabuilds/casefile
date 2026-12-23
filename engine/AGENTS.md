@@ -24,6 +24,7 @@ engine/
 │       ├── tracing.py         # logging and OpenTelemetry tracing
 │       ├── errors.py          # CasefileError and the shared error codes
 │       ├── pipeline.py        # what a pipeline is: its statuses, research and requirements; shared by every layer
+│       ├── case.py            # what a case is: one customer going through one approved pipeline
 │       ├── quote.py           # the quote guardrails: are the model's quoted words in a text, and does a quote stop before its list?
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
@@ -44,16 +45,16 @@ engine/
 │       │   ├── draft_rules/   # step 6: main.py, prompt.md, schema.py; drafts a rule for each requirement, and code checks each fits
 │       │   └── approve/       # the admin's edits to the drafted rules, and what approving needs: main.py, plain rules; no AI
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
-│       │   ├── main.py        # check_case(): runs the steps in order
-│       │   └── <step>/        # one folder per step
+│       │   ├── main.py        # the entry points: start_case() so far; check_case() comes with the steps
+│       │   └── <step>/        # one folder per step, from the first step on
 │       ├── rules/             # the rules: what each check needs, and the rule schema; the checks themselves come with the checker
 │       │   ├── registry.py    # each check a rule can use, and the facts and value it needs
 │       │   └── rule.py        # the rule and document schema, and why a rule doesn't fit its check
 │       ├── store/             # the only code that saves and reads data
 │       │   ├── database/      # Postgres
 │       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
-│       │   │   └── tables/    # one module per table, named after it: pipelines.py
-│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py
+│       │   │   └── tables/    # one module per table, named after it: pipelines.py, cases.py
+│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py, case.py
 │       │   └── file_store.py  # FileStore: saves and reads files, such as each page's copy, in a folder
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it, except request models
@@ -320,6 +321,7 @@ Document text, extracted values, names, dates of birth, full prompts or model re
 engine/tests/
 ├── conftest.py           # fixtures every test uses: settings, test database, fake model
 ├── factories.py          # make_finding(), make_document(), make_pipeline()
+├── saved_pipelines.py    # pipelines saved in the test database, drafted or approved, for a case to start on
 ├── fakes/
 │   ├── model_client.py   # FakeModelClient
 │   ├── task_runner.py    # FakeTaskRunner: keeps background work until the test runs it

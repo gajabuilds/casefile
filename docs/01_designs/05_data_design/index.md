@@ -47,7 +47,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `created_at` | timestamp | |
 | `approved_at` | timestamp, nullable | when the admin approved the pipeline; empty until they do |
 
-This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the other tables below aren't built yet. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
+This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
 
 The `rule_set` holds three lists:
 
@@ -80,9 +80,12 @@ The `rule_set` holds three lists:
 |---|---|---|
 | `id` | text | `case_…` |
 | `pipeline_id` | text | the pipeline whose rules this case is checked against |
+| `customer_groups` | JSON | which of the pipeline's kinds of customer this one is, as a list of its documents' `only_for` words, such as "Foreign residents"; empty when none fits. The customer uploads the documents for every customer, and those for these groups |
 | `status` | text | `collecting`, `checking`, `needs_fix`, `in_review`, `approved` or `rejected` |
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
+
+A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`; `check_count`, `updated_at` and the other statuses come with uploading and checking.
 
 **`documents`**: one uploaded file.
 
