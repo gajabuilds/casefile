@@ -9,14 +9,17 @@ back to the admin, who removes it or swaps in another link, and confirms again. 
 saved, the rest runs by itself, still in the background: step 4 lists what each area's pages
 require, step 5 checks those requirements as a whole, leaving notes for the admin, and step 6
 drafts the rules from them and saves them on the pipeline. If drafting stops, the requirements are
-kept, and the admin asks for the rules again.
+kept, and the admin asks for the rules again. Last, the admin edits the rules, by plain rules too,
+and approves the pipeline, which locks it.
 """
 
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
+from casefile.api.routes.builder.update_rules.models import UpdateRulesRequest
 from casefile.api.routes.builder.update_sources.models import UpdateSourcesRequest
+from casefile.builder.approve.main import apply_rule_edits, ensure_ready_to_approve
 from casefile.builder.draft_rules.main import draft_rules
 from casefile.builder.extract_requirements.main import extract_requirements
 from casefile.builder.receive.main import receive_request
@@ -24,11 +27,18 @@ from casefile.builder.reflect.main import reflect
 from casefile.builder.research.main import research_sources
 from casefile.builder.review.main import apply_review, ensure_ready_to_confirm
 from casefile.builder.save_pages.main import save_pages
-from casefile.errors import AIError, ConflictError, ErrorCode, SearchError
-from casefile.pipeline import RUNNING_STATUSES, NewPipeline, Pipeline, Research
+from casefile.builder.status_checks import (
+    ensure_can_research_again,
+    requirements_waiting_for_rules,
+    research_waiting_for_review,
+    rules_waiting_for_approval,
+)
+from casefile.errors import AIError, ErrorCode, SearchError
+from casefile.pipeline import NewPipeline, Pipeline, Research, RuleSet
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
+    mark_approved,
     mark_drafting,
     mark_extracting,
     mark_saving_pages,
@@ -37,6 +47,7 @@ from casefile.store.repository.pipeline import (
     return_drafting_failure,
     return_pages_failure,
     save_draft,
+    save_edited_rules,
     save_requirements,
     save_research,
     save_research_failure,
@@ -78,7 +89,7 @@ async def start_research(
     The engine compares the words itself, so no caller can skip step 1 with new words.
     """
     pipeline = await get_pipeline(pipeline_id)
-    ensure_nothing_running(pipeline)
+    ensure_can_research_again(pipeline)
 
     # 1. Receive request, for new words only: step 1 accepted the saved words already. Rejected
     # words raise here, and the pipeline keeps its words and research.
@@ -210,6 +221,25 @@ async def draft_pipeline_rules(pipeline_id: str, research: Research) -> None:
     await save_draft(pipeline_id, drafted)
 
 
+async def update_rules(pipeline_id: str, edits: UpdateRulesRequest) -> RuleSet:
+    """Before approving: apply the admin's edits to the drafted rules, and save them."""
+    pipeline = await get_pipeline(pipeline_id)
+    rule_set = rules_waiting_for_approval(pipeline)
+
+    edited = apply_rule_edits(rule_set, edits)
+    await save_edited_rules(pipeline_id, edited)
+    return edited
+
+
+async def approve_pipeline(pipeline_id: str) -> Pipeline:
+    """The admin approves the rules as they stand, once there is one: the pipeline is locked."""
+    pipeline = await get_pipeline(pipeline_id)
+    rule_set = rules_waiting_for_approval(pipeline)
+
+    ensure_ready_to_approve(rule_set)
+    return await mark_approved(pipeline_id)
+
+
 def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
     """The words step 1 checks and research works from. Research doesn't read the admin's pages."""
     return NewPipeline(
@@ -218,36 +248,6 @@ def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
         product=request.product,
         instruction=request.instruction,
     )
-
-
-def ensure_nothing_running(pipeline: Pipeline) -> None:
-    """Raise ConflictError while the pipeline's research, saving, extraction or drafting runs."""
-    is_running = pipeline.status in RUNNING_STATUSES
-    if is_running:
-        message = f"pipeline {pipeline.pipeline_id}: its {pipeline.status} still runs"
-        raise ConflictError(message)
-
-
-def research_waiting_for_review(pipeline: Pipeline) -> Research:
-    """The pipeline's research, or ConflictError unless its sources wait for the admin's review."""
-    is_waiting_for_review = pipeline.status == "sources_ready"
-
-    if is_waiting_for_review and pipeline.research is not None:
-        return pipeline.research
-
-    message = f"pipeline {pipeline.pipeline_id}: its sources aren't waiting for review"
-    raise ConflictError(message)
-
-
-def requirements_waiting_for_rules(pipeline: Pipeline) -> Research:
-    """The pipeline's research, or ConflictError unless its requirements wait for their rules."""
-    is_waiting_for_rules = pipeline.status == "requirements_ready"
-
-    if is_waiting_for_rules and pipeline.research is not None:
-        return pipeline.research
-
-    message = f"pipeline {pipeline.pipeline_id}: its requirements aren't waiting for rules"
-    raise ConflictError(message)
 
 
 def is_every_page_saved(research: Research) -> bool:

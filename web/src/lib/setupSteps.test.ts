@@ -49,13 +49,13 @@ describe("setupSteps", () => {
     expect(statesIn("interrupted").slice(0, 2)).toEqual(["stopped", "stopped"]);
   });
 
-  it("waits for the admin's review once research is done, with approval for later", () => {
+  it("waits for the admin's review once research is done, with the rest waiting", () => {
     expect(statesIn("done").slice(2)).toEqual([
       "your_turn",
       "waiting",
       "waiting",
       "waiting",
-      "later",
+      "waiting",
     ]);
   });
 
@@ -75,17 +75,21 @@ describe("setupSteps", () => {
       "done",
       "done",
       "your_turn",
-      "later",
+      "waiting",
     ]);
   });
 
-  it("runs the drafting once the admin asks, then marks it done, with approval for later", () => {
-    expect(statesIn("drafting").slice(4)).toEqual(["done", "running", "later"]);
-    expect(statesIn("drafted").slice(4)).toEqual(["done", "done", "later"]);
+  it("runs the drafting, then hands the approval to the admin", () => {
+    expect(statesIn("drafting").slice(4)).toEqual(["done", "running", "waiting"]);
+    expect(statesIn("drafted").slice(4)).toEqual(["done", "done", "your_turn"]);
+  });
+
+  it("marks every step done once the pipeline is approved", () => {
+    expect(new Set(statesIn("approved"))).toEqual(new Set(["done"]));
   });
 
   it("fails the drafting and keeps the requirements when drafting stops", () => {
-    expect(statesIn("draft_failed").slice(4)).toEqual(["done", "failed", "later"]);
+    expect(statesIn("draft_failed").slice(4)).toEqual(["done", "failed", "waiting"]);
   });
 
   it("fails the listing and hands the review back, with the pages still saved", () => {
@@ -116,5 +120,6 @@ describe("isSetupRunning", () => {
     expect(isSetupRunning("research_failed")).toBe(false);
     expect(isSetupRunning("extracted")).toBe(false);
     expect(isSetupRunning("drafted")).toBe(false);
+    expect(isSetupRunning("approved")).toBe(false);
   });
 });

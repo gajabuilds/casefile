@@ -22,6 +22,7 @@ const PIPELINE_PATH = "/api/v1/pipelines/:pipelineId";
 const RESEARCH_PATH = "/api/v1/pipelines/:pipelineId/research";
 const SOURCES_PATH = "/api/v1/pipelines/:pipelineId/sources";
 const RULES_PATH = "/api/v1/pipelines/:pipelineId/rules";
+const APPROVAL_PATH = "/api/v1/pipelines/:pipelineId/approval";
 const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
 
 /** What research finds for every test pipeline: one area, with one official page. */
@@ -65,6 +66,7 @@ export const SPECIMEN_PIPELINE: FetchPipelineResponse = {
   errorCode: null,
   research: SPECIMEN_RESEARCH,
   ruleSet: null,
+  approvedAt: null,
 };
 
 /** Three pipelines in the list, newest first: one researching, one ready, one failed. */
@@ -77,6 +79,7 @@ export const SPECIMEN_PIPELINE_ITEMS: PipelineItem[] = [
     createdAt: "2026-12-21T10:00:00Z",
     status: "researching",
     errorCode: null,
+    approvedAt: null,
   },
   {
     pipelineId: PIPELINE_ID,
@@ -86,6 +89,7 @@ export const SPECIMEN_PIPELINE_ITEMS: PipelineItem[] = [
     createdAt: "2026-12-20T09:30:00Z",
     status: "sources_ready",
     errorCode: null,
+    approvedAt: null,
   },
   {
     pipelineId: "pip_01JFSYNTHETICFAILED000000",
@@ -95,6 +99,7 @@ export const SPECIMEN_PIPELINE_ITEMS: PipelineItem[] = [
     createdAt: "2026-12-19T08:15:00Z",
     status: "failed",
     errorCode: "ai_unavailable",
+    approvedAt: null,
   },
 ];
 
@@ -189,6 +194,13 @@ export const DRAFTED_PIPELINE: FetchPipelineResponse = {
   ruleSet: SPECIMEN_RULE_SET,
 };
 
+/** The test pipeline once the admin approved its rules. */
+export const APPROVED_PIPELINE: FetchPipelineResponse = {
+  ...DRAFTED_PIPELINE,
+  status: "approved",
+  approvedAt: "2026-12-21T12:00:00Z",
+};
+
 /** The test pipeline whose drafting stopped: its requirements wait for the rules. */
 export const DRAFT_FAILED_PIPELINE: FetchPipelineResponse = {
   ...EXTRACTED_PIPELINE,
@@ -256,6 +268,12 @@ export const handlers = [
   }),
   http.post(RULES_PATH, () => {
     return HttpResponse.json(DRAFTING, { status: 202, headers: TRACE_HEADERS });
+  }),
+  http.patch(RULES_PATH, () => {
+    return HttpResponse.json(SPECIMEN_RULE_SET, { headers: TRACE_HEADERS });
+  }),
+  http.post(APPROVAL_PATH, () => {
+    return HttpResponse.json(APPROVED_PIPELINE, { status: 201, headers: TRACE_HEADERS });
   }),
 ];
 
@@ -473,4 +491,30 @@ export function rulesDraftedOnceStarted(
       return HttpResponse.json(DRAFTING, { status: 202, headers: TRACE_HEADERS });
     }),
   ];
+}
+
+/** The rule edit route saves, hands each body to `onRequest`, and answers with `ruleSet`. */
+export function ruleEditsRecord(
+  onRequest: (body: unknown) => void,
+  ruleSet: JsonBodyType = SPECIMEN_RULE_SET,
+) {
+  return http.patch(RULES_PATH, async ({ request }) => {
+    const body: unknown = await request.json();
+    onRequest(body);
+    return HttpResponse.json(ruleSet, { headers: TRACE_HEADERS });
+  });
+}
+
+/** The rule edit route answers with this status and body, as the engine would. */
+export function ruleEditsAnswer(status: number, body: JsonBodyType) {
+  return http.patch(RULES_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
+}
+
+/** The approval route answers with this status and body, as the engine would. */
+export function approvalAnswers(status: number, body: JsonBodyType) {
+  return http.post(APPROVAL_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
 }

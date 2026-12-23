@@ -24,6 +24,8 @@ class PipelineItem(BaseModel):
     created_at: datetime
     status: PipelineStatus
     error_code: ErrorCode | None
+    # When the admin approved it: null until they do.
+    approved_at: datetime | None
 
 
 class ListPipelinesResponse(BaseModel):

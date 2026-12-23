@@ -26,9 +26,7 @@ export function UncheckedList({ unchecked }: UncheckedListProps) {
           <span className="text-heading">
             {plural(unchecked.length, "requirement")} to check by hand
           </span>
-          <span className="text-small text-muted">
-            No document can prove these, so a person checks them.
-          </span>
+          <span className="text-small text-muted">No rule checks these, so a person does.</span>
         </span>
         <ChevronDown
           size={16}

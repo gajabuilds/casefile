@@ -1,10 +1,11 @@
-"""Tests for the builder's entry points: set up, research, review, read pages, draft rules."""
+"""Tests for the builder's entry points, from setting a pipeline up to approving it."""
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
+from casefile.api.routes.builder.update_rules.models import EditedRule, UpdateRulesRequest
 from casefile.api.routes.builder.update_sources.models import (
     ReviewedArea,
     UpdateSourcesRequest,
@@ -569,6 +570,40 @@ async def test_start_research_clears_the_drafted_rules(
 
     assert restarted.status == "researching"
     assert restarted.rule_set is None
+
+
+async def test_the_admin_edits_the_rules_then_approves_them_as_edited(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(make_draft(make_drafted_rule(), make_drafted_rule("max_age")))
+    drafted = await start_and_draft(await make_extracted_pipeline())
+    edits = UpdateRulesRequest(
+        rules=[EditedRule(rule_id="max_age_check", max_age_days=60)],
+        documents=[],
+    )
+
+    edited = await builder.update_rules(drafted.pipeline_id, edits)
+    approved = await builder.approve_pipeline(drafted.pipeline_id)
+
+    assert [rule.max_age_days for rule in edited.rules] == [60]
+    assert approved.status == "approved"
+    assert approved.rule_set == edited
+
+
+async def test_start_research_refuses_an_approved_pipeline_without_asking_the_model(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(make_draft(make_drafted_rule()))
+    drafted = await start_and_draft(await make_extracted_pipeline())
+    approved = await builder.approve_pipeline(drafted.pipeline_id)
+    questions_before = len(fake_model.questions)
+    new_words = REQUEST.model_copy(update={"product": "savings account"})
+
+    with pytest.raises(ConflictError):
+        await builder.start_research(drafted.pipeline_id, new_words, FakeTaskRunner())
+
+    assert await get_pipeline(drafted.pipeline_id) == approved
+    assert len(fake_model.questions) == questions_before
 
 
 async def confirm_and_save(pipeline: Pipeline) -> Pipeline:

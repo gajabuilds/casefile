@@ -1,5 +1,6 @@
 /**
- * Calls to the builder's routes, one function per engine route handler.
+ * Calls to the builder's routes, one function per engine route handler. The rules and approval
+ * routes are in api/rules.ts.
  *
  * There's no api/checker.ts yet: the engine has no checker routes to call. It comes with the
  * first one.
@@ -56,10 +57,7 @@ export type UpdateSourcesResponse = components["schemas"]["UpdateSourcesResponse
 /** The pipeline with its sources confirmed, saving a copy of each page in the background. */
 export type ConfirmSourcesResponse = components["schemas"]["ConfirmSourcesResponse"];
 
-/** The pipeline drafting its rules in the background, from its listed requirements. */
-export type StartDraftingResponse = components["schemas"]["StartDraftingResponse"];
-
-/** What step 6 drafted: the documents the rules read, the rules, and what no rule checks. */
+/** What step 6 drafted, with the admin's edits: the documents the rules read, the rules, and what no rule checks. */
 export type RuleSet = components["schemas"]["RuleSet"];
 
 /** One drafted check: which document and fact it reads, and the requirement it quotes. */
@@ -131,14 +129,6 @@ export async function updateSources(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
-}
-
-/** Ask the engine to draft a pipeline's rules from its requirements, in the background. */
-export async function startDrafting(
-  pipelineId: string,
-): Promise<ApiResponse<StartDraftingResponse>> {
-  const path = `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/rules`;
-  return requestJson<StartDraftingResponse>(path, { method: "POST" });
 }
 
 /** Confirm a pipeline's sources as the admin reviewed them. Every area needs a page first. */

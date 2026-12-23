@@ -2,10 +2,12 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SetupProgress } from "@/components/admin/SetupProgress";
+import type { RuleReview } from "@/lib/ruleReview";
 import type { RuleDrafting, SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import type { SourceReview } from "@/lib/sourceReview";
 import { PIPELINE_ID, TRACE_ID } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
+import { makeRuleReview } from "@/test/ruleReview";
 
 type Setup = {
   phase: SetupPhase;
@@ -13,6 +15,7 @@ type Setup = {
   pipelineId?: string | null;
   review?: SourceReview | null;
   drafting?: RuleDrafting | null;
+  ruleReview?: RuleReview | null;
   emptyAreas?: string[];
 };
 
@@ -43,7 +46,7 @@ function failureWith(code: string, reason: string | null = null): SetupFailure {
 
 function renderProgress(setup: Setup) {
   const { phase, failure = null, pipelineId = null, review = null, emptyAreas = [] } = setup;
-  const drafting = setup.drafting ?? null;
+  const { drafting = null, ruleReview = null } = setup;
   const actions = {
     onRetry: vi.fn(),
     onEditRequest: vi.fn(),
@@ -59,6 +62,7 @@ function renderProgress(setup: Setup) {
       traceId={TRACE_ID}
       review={review}
       drafting={drafting}
+      ruleReview={ruleReview}
       emptyAreas={emptyAreas}
       {...actions}
     />,
@@ -107,7 +111,7 @@ describe("SetupProgress", () => {
 
     expect(stateOfStep("Review sources").getByText("Waiting")).toBeInTheDocument();
     expect(stateOfStep("Draft rules").getByText("Waiting")).toBeInTheDocument();
-    expect(stateOfStep("Approve").getByText("Coming later")).toBeInTheDocument();
+    expect(stateOfStep("Approve").getByText("Waiting")).toBeInTheDocument();
   });
 
   it("shows the new pipeline's id, the next step and the reference when it's done", () => {
@@ -180,6 +184,7 @@ describe("SetupProgress", () => {
         traceId={null}
         review={null}
         drafting={null}
+        ruleReview={null}
         emptyAreas={[]}
         onRetry={null}
         onEditRequest={vi.fn()}
@@ -329,12 +334,23 @@ describe("SetupProgress", () => {
     expect(screen.getByRole("button", { name: "Draft again" })).toBeEnabled();
   });
 
-  it("shows the rules drafted, with nothing left to draft and approval for later", () => {
-    renderProgress({ phase: "drafted", pipelineId: PIPELINE_ID, drafting: makeDrafting() });
+  it("shows the rules drafted, with nothing left to draft and the approval up to the admin", () => {
+    const ruleReview = makeRuleReview();
+    renderProgress({ phase: "drafted", pipelineId: PIPELINE_ID, ruleReview });
 
     expect(screen.getByRole("heading", { name: "Rules drafted" })).toBeInTheDocument();
     expect(stateOfStep("Draft rules").getByText("Done")).toBeInTheDocument();
-    expect(stateOfStep("Approve").getByText("Coming later")).toBeInTheDocument();
+    expect(stateOfStep("Approve").getByText("Your turn")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve pipeline" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Draft/ })).not.toBeInTheDocument();
+  });
+
+  it("shows an approved pipeline with every step done and nothing left to approve", () => {
+    const ruleReview = makeRuleReview({ approvedAt: "2026-12-21T12:00:00Z" });
+    renderProgress({ phase: "approved", pipelineId: PIPELINE_ID, ruleReview });
+
+    expect(screen.getByRole("heading", { name: "Pipeline approved" })).toBeInTheDocument();
+    expect(stateOfStep("Approve").getByText("Done")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Approve|Edit/ })).not.toBeInTheDocument();
   });
 });

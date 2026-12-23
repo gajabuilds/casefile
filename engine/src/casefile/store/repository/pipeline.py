@@ -25,6 +25,7 @@ EXTRACTING: PipelineStatus = "extracting"
 REQUIREMENTS_READY: PipelineStatus = "requirements_ready"
 DRAFTING: PipelineStatus = "drafting"
 DRAFT: PipelineStatus = "draft"
+APPROVED: PipelineStatus = "approved"
 FAILED: PipelineStatus = "failed"
 
 # Every column a Pipeline is read from, under the names its fields have.
@@ -39,6 +40,7 @@ PIPELINE_COLUMNS = (
     pipelines.c.error_code,
     pipelines.c.research,
     pipelines.c.rule_set,
+    pipelines.c.approved_at,
 )
 
 
@@ -52,6 +54,7 @@ async def create_pipeline(new_pipeline: NewPipeline) -> Pipeline:
         error_code=None,
         research=None,
         rule_set=None,
+        approved_at=None,
     )
     row = {
         **new_pipeline.model_dump(),
@@ -98,9 +101,9 @@ async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipel
     """Save the pipeline's request, clear its old research and rules, and mark it researching again.
 
     Raises ConflictError while its research, or the saving or reading of its pages, still runs:
-    one piece of work at a time, even when the admin clicks twice.
+    one piece of work at a time, even when the admin clicks twice. An approved pipeline is locked.
     """
-    is_idle = pipelines.c.status.not_in(RUNNING_STATUSES)
+    is_idle_and_unlocked = pipelines.c.status.not_in([*RUNNING_STATUSES, APPROVED])
     values = {
         **new_pipeline.model_dump(),
         "status": RESEARCHING,
@@ -108,8 +111,8 @@ async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipel
         "research": None,
         "rule_set": None,
     }
-    message = f"pipeline {pipeline_id}: its research or its pages' reading still runs"
-    return await _update_pipeline_if(pipeline_id, is_idle, values, message)
+    message = f"pipeline {pipeline_id}: its work still runs, or it is approved"
+    return await _update_pipeline_if(pipeline_id, is_idle_and_unlocked, values, message)
 
 
 async def save_reviewed_research(pipeline_id: str, research: Research) -> Pipeline:
@@ -165,6 +168,25 @@ async def save_draft(pipeline_id: str, rule_set: RuleSet) -> None:
     """Save the pipeline's drafted rules, and mark the pipeline a draft."""
     values = {"status": DRAFT, "rule_set": rule_set.model_dump(mode="json")}
     await _update_pipeline(pipeline_id, values)
+
+
+async def save_edited_rules(pipeline_id: str, rule_set: RuleSet) -> Pipeline:
+    """Save the admin's edits to the drafted rules, while they still wait for approval.
+
+    Raises ConflictError once they don't, such as after the admin approved them in another tab.
+    """
+    is_waiting_for_approval = pipelines.c.status == DRAFT
+    values = {"rule_set": rule_set.model_dump(mode="json")}
+    message = f"pipeline {pipeline_id}: its rules aren't waiting for approval"
+    return await _update_pipeline_if(pipeline_id, is_waiting_for_approval, values, message)
+
+
+async def mark_approved(pipeline_id: str) -> Pipeline:
+    """Approve the pipeline's rules, while they wait for it: from then on nothing changes it."""
+    is_waiting_for_approval = pipelines.c.status == DRAFT
+    values = {"status": APPROVED, "approved_at": datetime.now(UTC)}
+    message = f"pipeline {pipeline_id}: its rules aren't waiting for approval"
+    return await _update_pipeline_if(pipeline_id, is_waiting_for_approval, values, message)
 
 
 async def return_drafting_failure(pipeline_id: str, error_code: ErrorCode) -> None:
@@ -255,8 +277,9 @@ async def _update_pipeline_if(
 
 
 async def _update_pipeline(pipeline_id: str, values: Mapping[str, object]) -> None:
-    """Change some of a pipeline's columns."""
-    statement = update(pipelines).where(pipelines.c.id == pipeline_id).values(values)
+    """Change some of a pipeline's columns, unless it is approved: an approved one is locked."""
+    is_unlocked = pipelines.c.status != APPROVED
+    statement = update(pipelines).where(pipelines.c.id == pipeline_id, is_unlocked).values(values)
 
     async with connection.engine.begin() as database:
         await database.execute(statement)

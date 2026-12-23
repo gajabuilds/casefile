@@ -15,6 +15,7 @@ const PHASES: SetupPhase[] = [
   "extract_failed",
   "drafting",
   "drafted",
+  "approved",
   "draft_failed",
   "rejected",
   "check_failed",

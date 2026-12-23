@@ -1,11 +1,11 @@
 import { useState } from "react";
 
 import type { FetchPipelineResponse } from "@/api/builder";
-import type { ApiError } from "@/api/client";
 import { PipelineUnavailable } from "@/components/admin/PipelineUnavailable";
 import { SetupProgressView } from "@/components/admin/SetupProgressView";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { usePipelineProgress } from "@/hooks/usePipelineProgress";
+import { useRuleReview } from "@/hooks/useRuleReview";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useSourceReview } from "@/hooks/useSourceReview";
 import { useStartDrafting } from "@/hooks/useStartDrafting";
@@ -67,6 +67,9 @@ function OpenedPipeline(props: OpenedPipelineProps) {
   const research = useStartResearch();
   const review = useSourceReview(pipeline.pipelineId);
   const drafting = useStartDrafting(pipeline.pipelineId);
+  const ruleReview = useRuleReview(pipeline);
+  // The rule editor is long: once it closes, the admin is back at the top, by Approve.
+  useScrollToTop(ruleReview.isEditing ? "editing rules" : "reading rules");
   const isRunning = isSetupRunning(phase);
   // How long research takes is known only from when this tab saw it start. A pipeline opened
   // mid-research counts from its creation; one opened after its research ended has no clock.
@@ -79,7 +82,6 @@ function OpenedPipeline(props: OpenedPipelineProps) {
   const hasResearchFailed = pipeline.status === "failed";
   // When Try again itself fails, the page says why, in place of the research's reason.
   const tryAgainError = research.error;
-  const shownFailure = tryAgainError === null ? failure : failureOf(tryAgainError);
 
   function handleTryAgain() {
     const request = toPipelineRequest(toPipelineFormValues(pipeline));
@@ -100,10 +102,11 @@ function OpenedPipeline(props: OpenedPipelineProps) {
       pipelineId={pipeline.pipelineId}
       research={pipeline.research}
       ruleSet={pipeline.ruleSet}
-      failure={shownFailure}
+      failure={tryAgainError ?? failure}
       traceId={research.data?.traceId ?? tryAgainError?.traceId ?? props.traceId}
       review={review}
       drafting={drafting}
+      ruleReview={ruleReview}
       onRetry={hasResearchFailed ? handleTryAgain : onRetry}
       onEditRequest={() => {
         onEditRequest(toPipelineFormValues(pipeline));
@@ -112,9 +115,4 @@ function OpenedPipeline(props: OpenedPipelineProps) {
       onBackToPipelines={onBack}
     />
   );
-}
-
-/** A failed call's code and reason, as the setup card shows a failure. */
-function failureOf(error: ApiError): SetupFailure {
-  return { code: error.code, reason: error.reason };
 }

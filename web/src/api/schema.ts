@@ -129,6 +129,30 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Edit a pipeline's drafted rules
+         * @description While a pipeline's status is draft, the admin removes rules, changes a rule's number, and says which customers upload each document. A rule left out is removed: its requirement moves to unchecked, for a person to check, and a document no rule reads any more is dropped. A rule keeps its own check and quote. When its number changes, its description says the new one. Writing a new rule isn't possible yet. Answers with the rules as saved.
+         */
+        patch: operations["update_rules_api_v1_pipelines__pipeline_id__rules_patch"];
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pipeline
+         * @description The admin approves the drafted rules as they stand after their edits. The pipeline's status becomes approved, with approvedAt set, and from then on it can't be edited or researched again: to change a rule, set up a new pipeline. It needs at least one rule.
+         */
+        post: operations["approve_pipeline_api_v1_pipelines__pipeline_id__approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -136,6 +160,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ApprovePipelineResponse
+         * @description The approved pipeline: its rules can't change any more.
+         */
+        ApprovePipelineResponse: {
+            /** Pipelineid */
+            pipelineId: string;
+            /** Country */
+            country: string;
+            /** Customer */
+            customer: string;
+            /** Product */
+            product: string;
+            /** Instruction */
+            instruction: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
+            errorCode: components["schemas"]["ErrorCode"] | null;
+            research: components["schemas"]["Research"] | null;
+            ruleSet: components["schemas"]["RuleSet"] | null;
+            /** Approvedat */
+            approvedAt: string | null;
+        };
         /**
          * ConfirmSourcesResponse
          * @description The pipeline with its sources confirmed, saving a copy of each page in the background.
@@ -160,10 +215,12 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
             ruleSet: components["schemas"]["RuleSet"] | null;
+            /** Approvedat */
+            approvedAt: string | null;
         };
         /**
          * DocumentFact
@@ -209,6 +266,28 @@ export interface components {
             facts: components["schemas"]["DocumentFact"][];
         };
         /**
+         * EditedDocument
+         * @description Which customers upload one document, by its name: null when every customer does.
+         */
+        EditedDocument: {
+            /** Name */
+            name: string;
+            /** Onlyfor */
+            onlyFor?: string | null;
+        };
+        /**
+         * EditedRule
+         * @description One rule the admin keeps, by its id, with its number: null for a check that takes none.
+         */
+        EditedRule: {
+            /** Ruleid */
+            ruleId: string;
+            /** Maxagedays */
+            maxAgeDays?: number | null;
+            /** Tolerancepercent */
+            tolerancePercent?: number | null;
+        };
+        /**
          * ErrorCode
          * @description Why background work failed. Saved on the record, so a caller can say what to do next.
          * @enum {string}
@@ -238,10 +317,12 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
             ruleSet: components["schemas"]["RuleSet"] | null;
+            /** Approvedat */
+            approvedAt: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -327,8 +408,10 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
+            /** Approvedat */
+            approvedAt: string | null;
         };
         /**
          * Requirement
@@ -445,7 +528,8 @@ export interface components {
          * RuleSet
          * @description What step 6 drafts: the documents to collect, a rule for each check, and what has none.
          *
-         *     A pipeline has one. To change the rules once it is approved, the admin sets up a new pipeline.
+         *     A pipeline has one, with the admin's edits. To change the rules once it is approved, the admin
+         *     sets up a new pipeline.
          */
         RuleSet: {
             /** Documents */
@@ -499,7 +583,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
         };
         /**
          * Source
@@ -557,10 +641,12 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
             ruleSet: components["schemas"]["RuleSet"] | null;
+            /** Approvedat */
+            approvedAt: string | null;
         };
         /**
          * StartResearchRequest
@@ -594,7 +680,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "approved" | "failed";
         };
         /**
          * UncheckedRequirement
@@ -606,6 +692,32 @@ export interface components {
             requirement: components["schemas"]["Requirement"];
             /** Reason */
             reason: string;
+        };
+        /**
+         * UpdateRulesRequest
+         * @description The admin's edits: the rules they keep, and which customers upload each document.
+         *
+         *     Only ids, names and numbers are sent. A rule keeps its own check and quote on the engine, so
+         *     the browser can't change the evidence. A rule left out is removed; a document left out keeps
+         *     the customers it has.
+         */
+        UpdateRulesRequest: {
+            /** Rules */
+            rules: components["schemas"]["EditedRule"][];
+            /** Documents */
+            documents: components["schemas"]["EditedDocument"][];
+        };
+        /**
+         * UpdateRulesResponse
+         * @description The rules as saved with the admin's edits, still waiting for them to approve.
+         */
+        UpdateRulesResponse: {
+            /** Documents */
+            documents: components["schemas"]["DocumentType"][];
+            /** Rules */
+            rules: components["schemas"]["Rule"][];
+            /** Unchecked */
+            unchecked: components["schemas"]["UncheckedRequirement"][];
         };
         /**
          * UpdateSourcesRequest
@@ -955,6 +1067,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    update_rules_api_v1_pipelines__pipeline_id__rules_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRulesResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline's rules aren't waiting for approval, or are approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A field is missing or invalid, no rule is kept, a rule or document isn't in the draft or is listed twice, or a number doesn't fit its check */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_pipeline_api_v1_pipelines__pipeline_id__approval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovePipelineResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline's rules aren't waiting for approval, or are approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline has no rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

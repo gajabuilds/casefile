@@ -1,13 +1,11 @@
 import { Callout } from "@/components/admin/Callout";
 import { RequirementsDone } from "@/components/admin/RequirementsDone";
+import { RulesDone } from "@/components/admin/RulesDone";
 import { SetupDone } from "@/components/admin/SetupDone";
 import { SetupFailed } from "@/components/admin/SetupFailed";
-import {
-  type ErrorMessage,
-  errorMessageFor,
-  extractErrorMessage,
-  saveErrorMessage,
-} from "@/lib/errorMessages";
+import { errorMessageFor } from "@/lib/errorMessages";
+import { handBackMessage } from "@/lib/handBackMessage";
+import type { RuleReview } from "@/lib/ruleReview";
 import type { RuleDrafting, SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import { runningNoteFor } from "@/lib/setupText";
 import type { SourceReview } from "@/lib/sourceReview";
@@ -20,6 +18,8 @@ type SetupOutcomeProps = {
   review: SourceReview | null;
   /** Drafting the rules, once the requirements are listed; null where the page can't offer it. */
   drafting: RuleDrafting | null;
+  /** The admin's review of the drafted rules; null where the page can't offer it. */
+  ruleReview: RuleReview | null;
   /** The areas research found no page for. */
   emptyAreas: string[];
   onRetry: (() => void) | null;
@@ -31,15 +31,18 @@ type SetupOutcomeProps = {
 // The phases that show the pipeline's sources, with the admin's review where there is one.
 const SOURCE_PHASES: SetupPhase[] = ["done", "save_failed", "extract_failed"];
 
-// The phases after the requirements are listed: the rules are drafted from them next.
-const RULE_PHASES: SetupPhase[] = ["extracted", "drafted", "draft_failed"];
+// The phases where the listed requirements wait for the admin to ask for the rules.
+const REQUIREMENT_PHASES: SetupPhase[] = ["extracted", "draft_failed"];
+
+// The phases with drafted rules, for the admin to approve, or approved already.
+const RULE_PHASES: SetupPhase[] = ["drafted", "approved"];
 
 /**
  * What the setup card says under its steps: what the engine does while the admin waits, the
  * admin's next step once it has finished, or why it stopped.
  */
 export function SetupOutcome(props: SetupOutcomeProps) {
-  const { phase, pipelineId, failure, onSetUpAnother, onBackToPipelines } = props;
+  const { phase, pipelineId, failure, ruleReview, onSetUpAnother, onBackToPipelines } = props;
   const runningNote = runningNoteFor(phase);
 
   if (runningNote !== null) {
@@ -50,11 +53,21 @@ export function SetupOutcome(props: SetupOutcomeProps) {
     );
   }
 
-  if (RULE_PHASES.includes(phase) && pipelineId !== null) {
+  if (RULE_PHASES.includes(phase) && pipelineId !== null && ruleReview !== null) {
+    return (
+      <RulesDone
+        pipelineId={pipelineId}
+        review={ruleReview}
+        onSetUpAnother={onSetUpAnother}
+        onBackToPipelines={onBackToPipelines}
+      />
+    );
+  }
+
+  if (REQUIREMENT_PHASES.includes(phase) && pipelineId !== null) {
     return (
       <RequirementsDone
         pipelineId={pipelineId}
-        isDrafted={phase === "drafted"}
         failure={failure}
         drafting={props.drafting}
         onSetUpAnother={onSetUpAnother}
@@ -89,21 +102,4 @@ export function SetupOutcome(props: SetupOutcomeProps) {
       onEditRequest={props.onEditRequest}
     />
   );
-}
-
-/** Why reading the pages handed the sources back to the admin; null when it didn't. */
-function handBackMessage(phase: SetupPhase, failure: SetupFailure | null): ErrorMessage | null {
-  if (failure === null) {
-    return null;
-  }
-
-  if (phase === "save_failed") {
-    return saveErrorMessage(failure.code);
-  }
-
-  if (phase === "extract_failed") {
-    return extractErrorMessage(failure.code);
-  }
-
-  return null;
 }

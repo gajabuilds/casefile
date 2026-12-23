@@ -48,6 +48,7 @@ async def test_returns_a_new_pipeline_as_researching_with_what_was_asked_for() -
         "errorCode": None,
         "research": None,
         "ruleSet": None,
+        "approvedAt": None,
     }
 
 

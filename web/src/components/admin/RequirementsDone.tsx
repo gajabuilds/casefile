@@ -7,8 +7,6 @@ import type { RuleDrafting, SetupFailure } from "@/lib/setupSteps";
 
 type RequirementsDoneProps = {
   pipelineId: string;
-  /** Whether the rules are drafted, so there is nothing left to draft. */
-  isDrafted: boolean;
   /** Why drafting handed the requirements back; null when it didn't. */
   failure: SetupFailure | null;
   /** Drafting the rules; null where the page can't offer it. */
@@ -25,11 +23,10 @@ type NextStep = {
 
 /** Requirements listed: the pipeline's id, how drafting ended, and a button to draft the rules again. */
 export function RequirementsDone(props: RequirementsDoneProps) {
-  const { pipelineId, isDrafted, failure, drafting, onSetUpAnother, onBackToPipelines } = props;
-  const next = nextStep(isDrafted, failure);
+  const { pipelineId, failure, drafting, onSetUpAnother, onBackToPipelines } = props;
+  const next = nextStep(failure);
   const startFailure = drafting?.startFailure ?? null;
   const startMessage = startFailure === null ? null : draftErrorMessage(startFailure.code);
-  const canDraft = drafting !== null && !isDrafted;
   const isStarting = drafting?.isStarting === true;
   const draftLabel = failure === null ? "Draft rules" : "Draft again";
 
@@ -50,7 +47,7 @@ export function RequirementsDone(props: RequirementsDoneProps) {
       )}
 
       <div className="flex flex-wrap gap-3">
-        {canDraft && (
+        {drafting !== null && (
           <Button onClick={drafting.start} disabled={isStarting}>
             <ListChecks />
             {isStarting ? "Starting…" : draftLabel}
@@ -68,15 +65,7 @@ export function RequirementsDone(props: RequirementsDoneProps) {
   );
 }
 
-function nextStep(isDrafted: boolean, failure: SetupFailure | null): NextStep {
-  if (isDrafted) {
-    return {
-      tone: "pass",
-      title: "Rules drafted",
-      text: "Read what the customer uploads and what Casefile checks. Approving isn't built yet.",
-    };
-  }
-
+function nextStep(failure: SetupFailure | null): NextStep {
   if (failure !== null) {
     const message = draftErrorMessage(failure.code);
     return { tone: "fail", title: message.title, text: message.action };

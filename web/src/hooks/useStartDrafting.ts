@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { pipelineKeys, startDrafting, type StartDraftingResponse } from "@/api/builder";
+import { pipelineKeys } from "@/api/builder";
 import type { ApiError, ApiResponse } from "@/api/client";
+import { startDrafting, type StartDraftingResponse } from "@/api/rules";
 import type { RuleDrafting } from "@/lib/setupSteps";
 
 /**

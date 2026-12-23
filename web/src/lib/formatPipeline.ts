@@ -1,4 +1,4 @@
-/** Plain words for a pipeline in the list: where it stands, and when it was created. */
+/** Plain words for a pipeline: where it stands, and when it was created or approved. */
 
 // The engine's status values, as the admin reads them.
 const STATUS_LABELS: Record<string, string> = {
@@ -9,6 +9,7 @@ const STATUS_LABELS: Record<string, string> = {
   requirements_ready: "Requirements ready",
   drafting: "Drafting rules",
   draft: "Rules drafted",
+  approved: "Approved",
   failed: "Failed",
 };
 
@@ -26,6 +27,13 @@ export function formatPipelineStatus(status: string): string {
   // A status this file doesn't know yet still reads as words.
   const words = status.replace(UNDERSCORES, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The day of a date and time, "23 Dec 2026" in British English, in the user's locale and zone. */
+export function formatDate(date: string, locale?: string, timeZone?: string): string {
+  const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone });
+
+  return format.format(new Date(date));
 }
 
 /**

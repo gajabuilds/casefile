@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCreatedAt, formatPipelineStatus } from "@/lib/formatPipeline";
+import { formatCreatedAt, formatDate, formatPipelineStatus } from "@/lib/formatPipeline";
 
 describe("formatPipelineStatus", () => {
   it("names each status the engine gives in plain words", () => {
@@ -8,11 +8,19 @@ describe("formatPipelineStatus", () => {
     expect(formatPipelineStatus("sources_ready")).toBe("Sources ready");
     expect(formatPipelineStatus("drafting")).toBe("Drafting rules");
     expect(formatPipelineStatus("draft")).toBe("Rules drafted");
+    expect(formatPipelineStatus("approved")).toBe("Approved");
     expect(formatPipelineStatus("failed")).toBe("Failed");
   });
 
   it("still reads as words for a status it doesn't know", () => {
     expect(formatPipelineStatus("rules_approved")).toBe("Rules approved");
+  });
+});
+
+describe("formatDate", () => {
+  it("gives the day alone, in the locale and time zone asked for", () => {
+    expect(formatDate("2026-12-23T22:30:00Z", "en-GB", "UTC")).toBe("23 Dec 2026");
+    expect(formatDate("2026-12-23T22:30:00Z", "en-GB", "Asia/Riyadh")).toBe("24 Dec 2026");
   });
 });
 

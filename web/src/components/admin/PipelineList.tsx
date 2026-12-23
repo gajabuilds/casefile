@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   ChevronRight,
   CircleCheck,
   CircleX,
@@ -10,7 +11,7 @@ import type { MouseEvent } from "react";
 
 import type { PipelineItem } from "@/api/builder";
 import { cn } from "@/lib/cn";
-import { formatCreatedAt, formatPipelineStatus } from "@/lib/formatPipeline";
+import { formatCreatedAt, formatDate, formatPipelineStatus } from "@/lib/formatPipeline";
 import { pipelineHref } from "@/lib/pipelineAddress";
 
 type Status = PipelineItem["status"];
@@ -22,6 +23,8 @@ type PipelineListProps = {
 
 type PipelineStatusProps = {
   status: Status;
+  /** When the admin approved it; null until they do. */
+  approvedAt: string | null;
 };
 
 // Every status has words and an icon as well as a colour.
@@ -33,6 +36,7 @@ const STATUS_ICONS: Record<Status, LucideIcon> = {
   requirements_ready: ListChecks,
   drafting: LoaderCircle,
   draft: ListChecks,
+  approved: BadgeCheck,
   failed: CircleX,
 };
 
@@ -44,6 +48,7 @@ const STATUS_CLASSES: Record<Status, string> = {
   requirements_ready: "bg-pass-soft text-pass",
   drafting: "bg-review-soft text-review",
   draft: "bg-pass-soft text-pass",
+  approved: "bg-pass-soft text-pass",
   failed: "bg-fail-soft text-fail",
 };
 
@@ -81,7 +86,7 @@ export function PipelineList({ pipelines, onOpenPipeline }: PipelineListProps) {
             <span className="min-w-0 flex-1 font-medium">
               {pipeline.product} · {pipeline.customer} · {pipeline.country}
             </span>
-            <PipelineStatus status={pipeline.status} />
+            <PipelineStatus status={pipeline.status} approvedAt={pipeline.approvedAt} />
             <time dateTime={pipeline.createdAt} className="text-small text-faint">
               {formatCreatedAt(pipeline.createdAt)}
             </time>
@@ -93,9 +98,10 @@ export function PipelineList({ pipelines, onOpenPipeline }: PipelineListProps) {
   );
 }
 
-function PipelineStatus({ status }: PipelineStatusProps) {
+function PipelineStatus({ status, approvedAt }: PipelineStatusProps) {
   const Icon = STATUS_ICONS[status];
   const isWorking = WORKING_STATUSES.includes(status);
+  const approvedOn = approvedAt === null ? "" : ` on ${formatDate(approvedAt)}`;
 
   return (
     <span
@@ -106,6 +112,7 @@ function PipelineStatus({ status }: PipelineStatusProps) {
     >
       <Icon aria-hidden className={cn(isWorking && "animate-spin")} />
       {formatPipelineStatus(status)}
+      {approvedOn}
     </span>
   );
 }

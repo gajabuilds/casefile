@@ -2,6 +2,7 @@ import { Reference } from "@/components/admin/Reference";
 import { SetupHeader } from "@/components/admin/SetupHeader";
 import { SetupOutcome } from "@/components/admin/SetupOutcome";
 import { SetupSteps } from "@/components/admin/SetupSteps";
+import type { RuleReview } from "@/lib/ruleReview";
 import {
   type RuleDrafting,
   type SetupFailure,
@@ -20,6 +21,8 @@ type SetupProgressProps = {
   review: SourceReview | null;
   /** Drafting the rules, once the requirements are listed; null where the page can't offer it. */
   drafting: RuleDrafting | null;
+  /** The admin's review of the drafted rules; null where the page can't offer it. */
+  ruleReview: RuleReview | null;
   /** The areas research found no page for. */
   emptyAreas: string[];
   onRetry: (() => void) | null;

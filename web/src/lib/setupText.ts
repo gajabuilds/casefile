@@ -75,6 +75,11 @@ const HEADERS: Record<SetupPhase, SetupHeaderText> = {
     title: "Rules drafted",
     subtitle: "Each requirement a check can test has a rule that quotes it. Read them below.",
   },
+  approved: {
+    tone: "done",
+    title: "Pipeline approved",
+    subtitle: "You approved its rules, so nothing about it changes from now on.",
+  },
   draft_failed: {
     tone: "failed",
     title: "Rules not drafted yet",

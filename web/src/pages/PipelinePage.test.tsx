@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POLL_INTERVAL_MS } from "@/hooks/usePipeline";
 import { PipelinePage } from "@/pages/PipelinePage";
 import {
+  approvalAnswers,
+  APPROVED_PIPELINE,
   BLOCKED_PIPELINE,
+  DRAFTED_PIPELINE,
   pagesReadOnceConfirmed,
   PIPELINE_ID,
   pipelineAnswers,
@@ -16,11 +19,13 @@ import {
   researchAnswers,
   researchFailedUntilTriedAgain,
   reviewRecords,
+  ruleEditsRecord,
   rulesDraftedOnceStarted,
   SPECIMEN_PIPELINE,
   SPECIMEN_REQUIREMENT,
   SPECIMEN_RESEARCH,
   SPECIMEN_RULE,
+  SPECIMEN_RULE_SET,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
@@ -277,6 +282,76 @@ describe("PipelinePage", () => {
     expect(within(rules).getByText(SPECIMEN_RULE.description)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What research found" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Draft again" })).not.toBeInTheDocument();
+  });
+
+  it("edits a drafted rule's number, saves it, and shows the rules as saved", async () => {
+    const bodies: unknown[] = [];
+    const edited = { ...SPECIMEN_RULE, description: "Bank statement is at most 60 days old" };
+    server.use(
+      pipelineAnswers(200, DRAFTED_PIPELINE),
+      ruleEditsRecord(
+        (body) => {
+          bodies.push(body);
+        },
+        { ...SPECIMEN_RULE_SET, rules: [{ ...edited, maxAgeDays: 60 }] },
+      ),
+    );
+    const { user } = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Edit rules" }));
+
+    const days = screen.getByLabelText(/Days old, at most/);
+    await user.clear(days);
+    await user.type(days, "60");
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText(edited.description)).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    expect(screen.getByText("Must be at most 60 days old")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Edit rules" })).not.toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        rules: [{ ruleId: SPECIMEN_RULE.ruleId, maxAgeDays: 60, tolerancePercent: null }],
+        documents: [{ name: "bank_statement", onlyFor: null }],
+      },
+    ]);
+  });
+
+  it("approves the rules after asking once more, then shows them locked", async () => {
+    server.use(pipelineAnswers(200, DRAFTED_PIPELINE));
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Approve pipeline" }));
+    expect(screen.getByText("Approve 1 rule?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yes, approve" }));
+
+    expect(await screen.findByRole("heading", { name: "Pipeline approved" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Rules on Bank statement" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit rules" })).not.toBeInTheDocument();
+  });
+
+  it("says why when the engine won't approve, and keeps the rules a draft", async () => {
+    server.use(
+      pipelineAnswers(200, DRAFTED_PIPELINE),
+      approvalAnswers(409, { detail: "its rules aren't waiting for approval" }),
+    );
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Approve pipeline" }));
+    await user.click(screen.getByRole("button", { name: "Yes, approve" }));
+
+    expect(await screen.findByText("This pipeline changed")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Rules drafted" })).toBeInTheDocument();
+  });
+
+  it("opens an approved pipeline with its rules and requirements, and nothing to edit", async () => {
+    server.use(pipelineAnswers(200, APPROVED_PIPELINE));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Pipeline approved" })).toBeInTheDocument();
+    const requirements = screen.getByRole("list", { name: "Requirements for Source of funds" });
+    expect(within(requirements).getByText(SPECIMEN_REQUIREMENT.description)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit|Approve/ })).not.toBeInTheDocument();
   });
 
   it("sets up another pipeline, or goes back to the list, from a finished setup", async () => {

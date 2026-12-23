@@ -5,13 +5,21 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { RequestSummary } from "@/components/admin/RequestSummary";
 import { ResearchEditor } from "@/components/admin/ResearchEditor";
 import { ResearchFindings } from "@/components/admin/ResearchFindings";
+import { RuleEditor } from "@/components/admin/RuleEditor";
 import { RuleList } from "@/components/admin/RuleList";
 import { SetupProgress } from "@/components/admin/SetupProgress";
+import type { RuleReview } from "@/lib/ruleReview";
 import type { RuleDrafting, SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import { areasWithoutPage, type SourceReview } from "@/lib/sourceReview";
 
 // The phases where each area's requirements are listed.
-const REQUIREMENT_PHASES: SetupPhase[] = ["extracted", "drafting", "drafted", "draft_failed"];
+const REQUIREMENT_PHASES: SetupPhase[] = [
+  "extracted",
+  "drafting",
+  "drafted",
+  "draft_failed",
+  "approved",
+];
 
 type SetupProgressViewProps = {
   title: string;
@@ -32,6 +40,8 @@ type SetupProgressViewProps = {
   review: SourceReview | null;
   /** Drafting the rules; null where the page can't offer it. */
   drafting: RuleDrafting | null;
+  /** The admin's review of the drafted rules; null where the page can't offer it. */
+  ruleReview: RuleReview | null;
   onRetry: (() => void) | null;
   onEditRequest: () => void;
   onSetUpAnother: () => void;
@@ -62,10 +72,27 @@ export function SetupProgressView(props: SetupProgressViewProps) {
 
       <RequestSummary request={request} sources={sources} intent={research?.intent ?? null} />
       <SetupProgress {...progress} emptyAreas={emptyAreas} />
-      {ruleSet !== null && <CustomerGuide ruleSet={ruleSet} />}
-      {ruleSet !== null && <RuleList ruleSet={ruleSet} />}
+      {ruleCardsFor(ruleSet, progress.ruleReview)}
       {researchCard}
     </div>
+  );
+}
+
+/** The drafted rules: open to edit while the admin edits them, else the guide and the checks. */
+function ruleCardsFor(ruleSet: RuleSet | null, review: RuleReview | null) {
+  if (ruleSet === null) {
+    return null;
+  }
+
+  if (review?.isEditing === true) {
+    return <RuleEditor ruleSet={ruleSet} review={review} />;
+  }
+
+  return (
+    <>
+      <CustomerGuide ruleSet={ruleSet} />
+      <RuleList ruleSet={ruleSet} />
+    </>
   );
 }
 

@@ -60,6 +60,10 @@ export function pipelinePhaseOf(state: PipelineState): SetupPhase {
     return "drafted";
   }
 
+  if (pipeline?.status === "approved") {
+    return "approved";
+  }
+
   const hasResearchFailed = pipeline?.status === "failed" || pipelineError !== null;
   return hasResearchFailed ? "research_failed" : "researching";
 }

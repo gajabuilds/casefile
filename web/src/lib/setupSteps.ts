@@ -3,7 +3,7 @@
  * The engine answers step 1 at once, then runs step 2 in the background while the app asks
  * where it stands. Step 3 is the admin's review of the sources. Once they confirm, the rest runs
  * by itself, in the background too: step 4 saves a copy of each page, step 5 lists what each page
- * requires, and step 6 drafts the rules. Step 7 isn't built yet.
+ * requires, and step 6 drafts the rules. Step 7 is the admin's approval, which locks them.
  */
 
 /** Where a setup stands, as far as the app can know. */
@@ -18,7 +18,8 @@ export type SetupPhase =
   | "extracted" // requirements listed before drafting ran by itself: the admin asks for the rules
   | "extract_failed" // listing stopped; the pages stay saved: back to the admin's review
   | "drafting" // step 6 drafts a rule for each requirement, in the background
-  | "drafted" // the rules are drafted, for the admin to read
+  | "drafted" // the rules are drafted, for the admin to edit and approve
+  | "approved" // the admin approved the rules, so the pipeline is locked
   | "draft_failed" // drafting stopped; the requirements stay listed, to draft again
   | "rejected" // step 1 turned the request down: it isn't about KYC
   | "check_failed" // step 1 couldn't finish: the AI didn't answer
@@ -46,8 +47,7 @@ export type StepState =
   | "done"
   | "failed"
   | "skipped"
-  | "stopped"
-  | "later";
+  | "stopped";
 
 /** One step on the path, with its state for the current phase. */
 export type SetupStep = {
@@ -98,26 +98,27 @@ const STEPS: StepText[] = [
 ];
 
 /**
- * Each phase's state for the steps built so far, in order: Check request, Research, Review
- * sources, Save pages, Find requirements and Draft rules. Approve is for later in every phase.
+ * Each phase's state for the seven steps, in order: Check request, Research, Review sources, Save
+ * pages, Find requirements, Draft rules and Approve.
  */
 const STEP_STATES: Record<SetupPhase, StepState[]> = {
-  ready: ["waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
-  checking: ["running", "waiting", "waiting", "waiting", "waiting", "waiting"],
-  researching: ["done", "running", "waiting", "waiting", "waiting", "waiting"],
-  done: ["done", "done", "your_turn", "waiting", "waiting", "waiting"],
-  saving: ["done", "done", "done", "running", "waiting", "waiting"],
-  save_failed: ["done", "done", "your_turn", "failed", "waiting", "waiting"],
-  extracting: ["done", "done", "done", "done", "running", "waiting"],
-  extracted: ["done", "done", "done", "done", "done", "your_turn"],
-  extract_failed: ["done", "done", "your_turn", "done", "failed", "waiting"],
-  drafting: ["done", "done", "done", "done", "done", "running"],
-  drafted: ["done", "done", "done", "done", "done", "done"],
-  draft_failed: ["done", "done", "done", "done", "done", "failed"],
-  rejected: ["failed", "skipped", "skipped", "skipped", "skipped", "skipped"],
-  check_failed: ["failed", "skipped", "skipped", "skipped", "skipped", "skipped"],
-  research_failed: ["done", "failed", "skipped", "skipped", "skipped", "skipped"],
-  interrupted: ["stopped", "stopped", "stopped", "stopped", "stopped", "stopped"],
+  ready: ["waiting", "waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
+  checking: ["running", "waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
+  researching: ["done", "running", "waiting", "waiting", "waiting", "waiting", "waiting"],
+  done: ["done", "done", "your_turn", "waiting", "waiting", "waiting", "waiting"],
+  saving: ["done", "done", "done", "running", "waiting", "waiting", "waiting"],
+  save_failed: ["done", "done", "your_turn", "failed", "waiting", "waiting", "waiting"],
+  extracting: ["done", "done", "done", "done", "running", "waiting", "waiting"],
+  extracted: ["done", "done", "done", "done", "done", "your_turn", "waiting"],
+  extract_failed: ["done", "done", "your_turn", "done", "failed", "waiting", "waiting"],
+  drafting: ["done", "done", "done", "done", "done", "running", "waiting"],
+  drafted: ["done", "done", "done", "done", "done", "done", "your_turn"],
+  approved: ["done", "done", "done", "done", "done", "done", "done"],
+  draft_failed: ["done", "done", "done", "done", "done", "failed", "waiting"],
+  rejected: ["failed", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"],
+  check_failed: ["failed", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"],
+  research_failed: ["done", "failed", "skipped", "skipped", "skipped", "skipped", "skipped"],
+  interrupted: ["stopped", "stopped", "stopped", "stopped", "stopped", "stopped", "stopped"],
 };
 
 const RUNNING_PHASES: SetupPhase[] = [
@@ -137,5 +138,5 @@ export function isSetupRunning(phase: SetupPhase): boolean {
 export function setupSteps(phase: SetupPhase): SetupStep[] {
   const states = STEP_STATES[phase];
 
-  return STEPS.map((step, index) => ({ ...step, state: states[index] ?? "later" }));
+  return STEPS.map((step, index) => ({ ...step, state: states[index] ?? "waiting" }));
 }

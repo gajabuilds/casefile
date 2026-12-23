@@ -19,6 +19,7 @@ from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
     get_pipelines,
+    mark_approved,
     mark_drafting,
     mark_extracting,
     mark_saving_pages,
@@ -27,6 +28,7 @@ from casefile.store.repository.pipeline import (
     return_drafting_failure,
     return_pages_failure,
     save_draft,
+    save_edited_rules,
     save_requirements,
     save_research,
     save_research_failure,
@@ -413,6 +415,54 @@ async def test_restart_research_clears_the_drafted_rules() -> None:
     assert (await get_pipeline(pipeline.pipeline_id)).rule_set is None
 
 
+async def test_save_edited_rules_saves_them_and_the_pipeline_stays_a_draft() -> None:
+    drafted = await make_drafted_pipeline()
+    passport = make_rule_set().documents[0].model_copy(update={"only_for": "Foreign residents"})
+    edited = make_rule_set().model_copy(update={"documents": [passport]})
+
+    saved = await save_edited_rules(drafted.pipeline_id, edited)
+
+    assert saved.status == "draft"
+    assert saved.rule_set == edited
+    assert await get_pipeline(drafted.pipeline_id) == saved
+
+
+async def test_mark_approved_marks_a_draft_approved_with_its_date() -> None:
+    drafted = await make_drafted_pipeline()
+
+    approved = await mark_approved(drafted.pipeline_id)
+
+    assert approved.status == "approved"
+    assert approved.approved_at is not None
+    assert approved.rule_set == drafted.rule_set
+    assert await get_pipeline(drafted.pipeline_id) == approved
+
+
+async def test_mark_approved_raises_conflict_before_the_rules_are_drafted() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+
+    with pytest.raises(ConflictError):
+        await mark_approved(pipeline.pipeline_id)
+
+    assert await get_pipeline(pipeline.pipeline_id) == pipeline
+
+
+async def test_nothing_changes_an_approved_pipeline() -> None:
+    drafted = await make_drafted_pipeline()
+    approved = await mark_approved(drafted.pipeline_id)
+
+    with pytest.raises(ConflictError):
+        await mark_approved(drafted.pipeline_id)
+    with pytest.raises(ConflictError):
+        await save_edited_rules(drafted.pipeline_id, make_rule_set())
+    with pytest.raises(ConflictError):
+        await restart_research(drafted.pipeline_id, NEW_PIPELINE)
+    await save_draft(drafted.pipeline_id, make_rule_set())
+    await save_research_failure(drafted.pipeline_id, ErrorCode.ENGINE_ERROR)
+
+    assert await get_pipeline(drafted.pipeline_id) == approved
+
+
 async def test_return_drafting_failure_hands_the_requirements_back_with_why() -> None:
     pipeline = await make_pipeline_waiting_for_rules()
     await mark_drafting(pipeline.pipeline_id)
@@ -441,6 +491,13 @@ async def make_pipeline_waiting_for_rules() -> Pipeline:
     pipeline = await create_pipeline(NEW_PIPELINE)
     await save_requirements(pipeline.pipeline_id, make_research_with_a_requirement())
     await return_drafting_failure(pipeline.pipeline_id, ErrorCode.AI_UNAVAILABLE)
+    return await get_pipeline(pipeline.pipeline_id)
+
+
+async def make_drafted_pipeline() -> Pipeline:
+    """A saved pipeline whose drafted rules, make_rule_set(), wait for the admin's approval."""
+    pipeline = await make_pipeline_waiting_for_rules()
+    await save_draft(pipeline.pipeline_id, make_rule_set())
     return await get_pipeline(pipeline.pipeline_id)
 
 

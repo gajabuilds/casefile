@@ -10,6 +10,7 @@ import {
   usePipelineProgress,
 } from "@/hooks/usePipelineProgress";
 import {
+  APPROVED_PIPELINE,
   BLOCKED_PIPELINE,
   DRAFTED_PIPELINE,
   EXTRACT_FAILED_PIPELINE,
@@ -55,6 +56,13 @@ describe("pipelinePhaseOf", () => {
   it("follows the drafting of the rules once the admin asks for them", () => {
     expect(pipelinePhaseOf(pipelineWith("drafting"))).toBe("drafting");
     expect(pipelinePhaseOf({ pipeline: DRAFTED_PIPELINE, pipelineError: null })).toBe("drafted");
+  });
+
+  it("is approved, with no failure, once the admin approved the rules", () => {
+    const state = { pipeline: APPROVED_PIPELINE, pipelineError: null };
+
+    expect(pipelinePhaseOf(state)).toBe("approved");
+    expect(pipelineFailureOf(state)).toBeNull();
   });
 
   it("fails the drafting, with the engine's code, when the requirements come back with one", () => {

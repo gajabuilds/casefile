@@ -86,6 +86,7 @@ export function AdminPage(props: AdminPageProps) {
       ruleSet={null}
       review={null}
       drafting={null}
+      ruleReview={null}
       failure={setup.failure}
       traceId={setup.error?.traceId ?? null}
       onRetry={form.sendAgain}

@@ -1,15 +1,16 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { PipelineItem } from "@/api/builder";
 import { PipelineList } from "@/components/admin/PipelineList";
-import { formatCreatedAt } from "@/lib/formatPipeline";
+import { formatCreatedAt, formatDate } from "@/lib/formatPipeline";
 import { PIPELINE_ID, SPECIMEN_PIPELINE_ITEMS } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
 
-function renderList() {
+function renderList(pipelines: PipelineItem[] = SPECIMEN_PIPELINE_ITEMS) {
   const onOpenPipeline = vi.fn();
   const rendered = renderWithProviders(
-    <PipelineList pipelines={SPECIMEN_PIPELINE_ITEMS} onOpenPipeline={onOpenPipeline} />,
+    <PipelineList pipelines={pipelines} onOpenPipeline={onOpenPipeline} />,
   );
 
   return { ...rendered, onOpenPipeline };
@@ -33,6 +34,19 @@ describe("PipelineList", () => {
     expect(screen.getByText("Researching")).toBeInTheDocument();
     expect(screen.getByText("Sources ready")).toBeInTheDocument();
     expect(screen.getByText("Failed")).toBeInTheDocument();
+  });
+
+  it("says when an approved pipeline was approved", () => {
+    const approvedAt = "2026-12-21T12:00:00Z";
+    const approved = SPECIMEN_PIPELINE_ITEMS.slice(0, 1).map((pipeline) => ({
+      ...pipeline,
+      status: "approved" as const,
+      approvedAt,
+    }));
+
+    renderList(approved);
+
+    expect(screen.getByRole("link")).toHaveTextContent(`Approved on ${formatDate(approvedAt)}`);
   });
 
   it("shows when each pipeline was created", () => {

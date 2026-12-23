@@ -33,6 +33,7 @@ async def list_pipelines() -> ListPipelinesResponse:
             created_at=pipeline.created_at,
             status=pipeline.status,
             error_code=pipeline.error_code,
+            approved_at=pipeline.approved_at,
         )
         items.append(item)
 

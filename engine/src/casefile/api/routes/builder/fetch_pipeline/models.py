@@ -32,8 +32,10 @@ class FetchPipelineResponse(BaseModel):
     error_code: ErrorCode | None
     # What research found, for the admin to review: set once the status is sources_ready.
     research: Research | None
-    # The drafted rules, for the admin to review: set while the status is draft.
+    # The drafted rules, with the admin's edits: set once the status is draft.
     rule_set: RuleSet | None
+    # When the admin approved the rules: set once the status is approved.
+    approved_at: datetime | None
 
     @classmethod
     def from_pipeline(cls, pipeline: Pipeline) -> Self:
@@ -49,4 +51,5 @@ class FetchPipelineResponse(BaseModel):
             error_code=pipeline.error_code,
             research=pipeline.research,
             rule_set=pipeline.rule_set,
+            approved_at=pipeline.approved_at,
         )

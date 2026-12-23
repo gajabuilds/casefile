@@ -25,9 +25,9 @@ from casefile.rules.rule import DocumentType, Rule
 # requirements_ready: drafting stopped and handed the requirements back; error_code says why, and
 #   the admin asks for the rules again. With no error_code, the requirements were listed before
 #   drafting ran by itself.
-# draft: the pipeline's rule set holds the drafted rules, for the admin to review.
+# draft: the pipeline's rule set holds the drafted rules, for the admin to edit and approve.
+# approved: the admin approved the rules, so the pipeline never changes again.
 # failed: research stopped; error_code says why, and the admin tries again.
-# Approval adds its status when it's built (Data Design, section 2).
 PipelineStatus = Literal[
     "researching",
     "sources_ready",
@@ -36,6 +36,7 @@ PipelineStatus = Literal[
     "drafting",
     "requirements_ready",
     "draft",
+    "approved",
     "failed",
 ]
 
@@ -184,7 +185,8 @@ class UncheckedRequirement(BaseModel):
 class RuleSet(BaseModel):
     """What step 6 drafts: the documents to collect, a rule for each check, and what has none.
 
-    A pipeline has one. To change the rules once it is approved, the admin sets up a new pipeline.
+    A pipeline has one, with the admin's edits. To change the rules once it is approved, the admin
+    sets up a new pipeline.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -222,3 +224,5 @@ class Pipeline(BaseModel):
     research: Research | None
     # Its rules: None until step 6 drafts them, and again once research restarts.
     rule_set: RuleSet | None
+    # When the admin approved it: None until they do.
+    approved_at: datetime | None

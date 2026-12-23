@@ -51,6 +51,7 @@ async def test_lists_every_pipeline_newest_first_with_where_it_stands() -> None:
                 "createdAt": newer.created_at.isoformat().replace("+00:00", "Z"),
                 "status": "researching",
                 "errorCode": None,
+                "approvedAt": None,
             },
             {
                 "pipelineId": older.pipeline_id,
@@ -60,6 +61,7 @@ async def test_lists_every_pipeline_newest_first_with_where_it_stands() -> None:
                 "createdAt": older.created_at.isoformat().replace("+00:00", "Z"),
                 "status": "failed",
                 "errorCode": "ai_unavailable",
+                "approvedAt": None,
             },
         ]
     }
