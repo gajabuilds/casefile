@@ -333,8 +333,8 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `PATCH /pipelines/{pipeline_id}/sources` | admin edits the sources research found: keeps or removes areas and pages, adds pages by link, rewrites the description |
 | builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page. A copy of each page is saved, each area's requirements are listed from it, then the rules are drafted, in the background (`202`) |
 | builder | `POST /pipelines/{pipeline_id}/rules` | admin asks for the rules again when drafting stopped; they are drafted from the requirements already listed, in the background (`202`) |
-| builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules, until the pipeline is approved. After that, a new rule means a new pipeline |
-| builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline |
+| builder | `PATCH /pipelines/{pipeline_id}/rules` | admin edits the drafted rules: removes one, changes its number, or says who uploads a document. Until the pipeline is approved; after that, a new rule means a new pipeline |
+| builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline, which locks it (`201`) |
 | checker | `POST /cases` | start a customer case on an approved pipeline |
 | checker | `POST /cases/{case_id}/documents` | customer uploads a document |
 | checker | `POST /cases/{case_id}/checks` | run the checks (`202`) |

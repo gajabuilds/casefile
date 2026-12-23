@@ -4,7 +4,7 @@
 
 Casefile is an AI agent that checks a customer's KYC documents for a compliance team. A business describes its KYC process once; Casefile turns it into a checklist, guides each customer, catches fixable mistakes on the spot, and hands the reviewer a case file where every finding cites its page and quote. A person makes every decision.
 
-**Status: being built in public.** Days 0–2 were design. What works today is the admin's setup, as far as the drafted rules: an admin describes a KYC process, and Casefile checks it is about KYC, finds the official pages for each area it needs, lets the admin review those pages, saves a copy of each, lists what each page requires, quoting the page's own words, and drafts a rule for each requirement a document can prove. Next comes approving the pipeline. The customer side isn't built yet.
+**Status: being built in public.** Days 0–2 were design. What works today is the admin's whole setup: an admin describes a KYC process, and Casefile checks it is about KYC, finds the official pages for each area it needs, lets the admin review those pages, saves a copy of each, lists what each page requires, quoting the page's own words, and drafts a rule for each requirement a document can prove. The admin then edits the rules and approves the pipeline, which locks it. The customer side comes next.
 
 ## The problem
 

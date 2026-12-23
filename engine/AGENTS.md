@@ -33,14 +33,16 @@ engine/
 │       │           ├── web_search.py  # the only code that searches the web: Tavily's search tool
 │       │           └── page_reader.py # the only code that reads a page's text: Tavily's extract tool
 │       ├── builder/           # description of a KYC process → pipeline of checks
-│       │   ├── main.py        # the entry points, from setup_pipeline() to start_drafting(): run the steps in order
+│       │   ├── main.py        # the entry points, from setup_pipeline() to approve_pipeline(): run the steps in order
+│       │   ├── status_checks.py  # what each of the admin's actions needs of where the pipeline stands
 │       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
 │       │   ├── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
 │       │   ├── review/        # the admin's review of step 2's sources: main.py, plain rules; no AI
 │       │   ├── save_pages/    # step 3: main.py, saves a copy of each confirmed page; no AI
 │       │   ├── extract_requirements/  # step 4: main.py, prompt.md, schema.py; lists each area's requirements
 │       │   ├── reflect/       # step 5: main.py, prompt.md, schema.py, fixes.py; fixes step 4's mistakes, asks the admin the rest
-│       │   └── draft_rules/   # step 6: main.py, prompt.md, schema.py; drafts a rule for each requirement, and code checks each fits
+│       │   ├── draft_rules/   # step 6: main.py, prompt.md, schema.py; drafts a rule for each requirement, and code checks each fits
+│       │   └── approve/       # the admin's edits to the drafted rules, and what approving needs: main.py, plain rules; no AI
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step

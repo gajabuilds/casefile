@@ -58,7 +58,8 @@ web/
     │   ├── client.ts         # the one place that calls the engine; turns failures into ApiError
     │   ├── queryClient.ts    # when queries retry, and where failures are logged
     │   ├── health.ts         # the health check
-    │   ├── builder.ts        # calls to the builder routes
+    │   ├── builder.ts        # calls to the builder routes, up to confirming the sources
+    │   ├── rules.ts          # calls to the builder's rules and approval routes
     │   └── checker.ts        # calls to the checker routes, from the first checker route on
     ├── hooks/                # custom hooks
     ├── lib/                  # small pure helpers
@@ -69,10 +70,11 @@ web/
         ├── setup.ts          # runs before every test file: matchers, MSW, a clean page
         ├── render.tsx        # renderWithProviders() and renderHookWithProviders()
         ├── server.ts         # the MSW server used by every test
-        └── handlers.ts       # default API responses, built from synthetic data
+        ├── handlers.ts       # default API responses, built from synthetic data
+        └── ruleReview.ts     # makeRuleReview(): the admin's review of the rules, as components get it
 ```
 
-`api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The engine has no checker routes yet, so there is no `api/checker.ts` yet.
+`api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The builder's rules and approval routes are in `api/rules.ts`, which keeps both files under the size limit. The engine has no checker routes yet, so there is no `api/checker.ts` yet.
 
 So far `pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. `components/` holds the shared components, `admin/` and `ui/`. `customer/` and `results/` come with their pages.
 
@@ -98,7 +100,7 @@ Caddy sends both names to the same `web` service. When the Customer page arrives
 | A component two or more pages use | `components/<Name>.tsx` | move it here from a page folder as soon as a second page needs it |
 | A shadcn/ui component | `components/ui/`, through the shadcn CLI only | nothing; never edit it by hand |
 | A hook | `hooks/use<Name>.ts` | a test if it holds logic |
-| An API call | `api/builder.ts` or `api/checker.ts`, matching the engine route | regenerate `api/schema.ts` first |
+| An API call | `api/builder.ts`, `api/rules.ts` or `api/checker.ts`, matching the engine route | regenerate `api/schema.ts` first |
 | A pure helper | `lib/<name>.ts` | `<name>.test.ts` beside it |
 | A design token | `styles/tokens.css`, both themes | its row in the design system tables below |
 
@@ -188,7 +190,7 @@ function statusVariant(status: Finding["status"]) {
 
 ## API calls
 
-- Every call to the engine is a function in `api/builder.ts` or `api/checker.ts`, named after its engine route handler in camelCase: `get_case` becomes `getCase`.
+- Every call to the engine is a function in `api/builder.ts`, `api/rules.ts` or `api/checker.ts`, named after its engine route handler in camelCase: `get_case` becomes `getCase`.
 - Functions take and return types from `api/schema.ts`. Nothing outside `api/` knows about URLs, methods or headers.
 - Query keys come from one factory per part, never written inline:
 
