@@ -11,6 +11,8 @@ type DocumentType = RuleSet["documents"][number];
 
 /** One document to upload: what it is, and what it must be or show to pass its checks. */
 export type GuideDocument = {
+  /** The pipeline's own name for it, such as "iqama", which an upload names. */
+  type: string;
   name: string;
   description: string;
   asks: string[];
@@ -82,6 +84,7 @@ function guideFor(document: DocumentType, rules: Rule[]): GuideDocument {
   });
 
   return {
+    type: document.name,
     name: formatDocumentName(document.name),
     description: document.description,
     asks: [...fixable.flatMap(askOf), ...shownFacts(fixable)],

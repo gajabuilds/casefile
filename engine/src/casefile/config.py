@@ -72,8 +72,13 @@ class Settings(BaseSettings):
     # every rule again, so one keeps the cost bounded. A rule still wrong is left out, and its
     # requirement is listed as having no check.
     draft_retries: int = 1
-    # Where the engine keeps files, such as the saved copy of each page. A relative path is inside
-    # the folder the engine runs in.
+    # File safety's limits on a customer's upload. The size fits a phone's photo or a scan of a few
+    # pages. The steps after read every page with a model, so the page limit keeps the cost
+    # bounded; a long bank statement is about this many pages.
+    upload_max_megabytes: int = 10
+    upload_max_pages: int = 20
+    # Where the engine keeps files: the saved copy of each page, and what customers upload. A
+    # relative path is inside the folder the engine runs in.
     file_store_path: Path = Path("files")
 
     # Where traces are sent, such as http://localhost:4318. Unset means tracing is off.

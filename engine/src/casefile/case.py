@@ -1,4 +1,4 @@
-"""What a case is: one customer going through one approved pipeline. Shared by every layer."""
+"""What a case is: one customer going through one approved pipeline, with what they uploaded."""
 
 from datetime import datetime
 from typing import Literal
@@ -8,6 +8,33 @@ from pydantic import BaseModel, ConfigDict
 # Where a case stands:
 # collecting: the customer uploads their documents.
 CaseStatus = Literal["collecting"]
+
+# The kinds of file a customer can upload.
+ContentType = Literal["application/pdf", "image/jpeg", "image/png"]
+
+
+class NewDocument(BaseModel):
+    """A customer's file that passed File safety and is in the file store, ready to be recorded."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    case_id: str
+    # Which of the pipeline's documents it is, by name, such as "iqama".
+    type: str
+    # What the customer called the file, only to show it back to them.
+    file_name: str
+    # Where the file store keeps it.
+    file_path: str
+    content_type: ContentType
+    size_bytes: int
+    page_count: int
+
+
+class UploadedDocument(NewDocument):
+    """A saved upload, with its id and when it was uploaded."""
+
+    document_id: str
+    uploaded_at: datetime
 
 
 class NewCase(BaseModel):
@@ -23,7 +50,7 @@ class NewCase(BaseModel):
 
 
 class Case(BaseModel):
-    """A saved case: who the customer is, the pipeline they go through, and where they stand."""
+    """A saved case: who the customer is, their pipeline, where they stand, and their documents."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -32,3 +59,5 @@ class Case(BaseModel):
     customer_groups: list[str]
     status: CaseStatus
     created_at: datetime
+    # The newest upload of each document. A replaced one is kept in the store, but isn't here.
+    documents: list[UploadedDocument]

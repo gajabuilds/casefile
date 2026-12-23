@@ -1,10 +1,10 @@
-"""Tests for the file store: saving and reading text files in a folder on disk."""
+"""Tests for the file store: saving and reading files in a folder on disk."""
 
 from pathlib import Path
 
 import pytest
 
-from casefile.store.file_store import LocalFileStore, page_copy_path
+from casefile.store.file_store import LocalFileStore, page_copy_path, upload_path
 
 PATH = "pages/pip_test/page.txt"
 TEXT = "Account Opening Rules. Banks shall verify the identity of every customer."
@@ -60,3 +60,22 @@ def test_page_copy_path_gives_the_same_link_the_same_file_in_its_pipelines_folde
     assert first == page_copy_path("pip_one", url)
     assert first.startswith("pages/pip_one/")
     assert page_copy_path("pip_two", url).startswith("pages/pip_two/")
+
+
+async def test_save_bytes_saves_the_file_unchanged_in_its_folders(tmp_path: Path) -> None:
+    store = LocalFileStore(tmp_path)
+    content = b"%PDF-1.7\r\n\x00\xff"
+
+    await store.save_bytes("uploads/case_test/file.pdf", content)
+
+    assert (tmp_path / "uploads/case_test/file.pdf").read_bytes() == content
+
+
+def test_upload_path_gives_every_upload_its_own_file_in_its_cases_folder() -> None:
+    first = upload_path("case_one", "application/pdf")
+    second = upload_path("case_one", "application/pdf")
+
+    assert first != second
+    assert first.startswith("uploads/case_one/")
+    assert first.endswith(".pdf")
+    assert upload_path("case_one", "image/jpeg").endswith(".jpg")

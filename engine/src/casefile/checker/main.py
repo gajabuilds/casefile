@@ -1,15 +1,21 @@
 """The checker's entry points: every action the API can ask the checker for.
 
-So far a customer can start a case. It has no file per step yet: uploading and checking their
-documents, the steps of the Flow 2 diagram, come next.
+So far a customer can start a case and upload their documents, which is step 1 of the Flow 2
+diagram. Checking the documents, the steps after it, comes next. Like the builder, each step has
+its own folder.
 """
 
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
-from casefile.case import Case, NewCase
+from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
+from casefile.case import Case, NewCase, NewDocument, UploadedDocument
+from casefile.checker.receive.main import receive_file
 from casefile.errors import ConflictError, InputError
 from casefile.pipeline import Pipeline
 from casefile.rules.rule import DocumentType
-from casefile.store.repository.case import create_case
+from casefile.store import file_store
+from casefile.store.file_store import upload_path
+from casefile.store.repository.case import create_case, get_case
+from casefile.store.repository.document import create_document
 from casefile.store.repository.pipeline import get_pipeline
 
 
@@ -23,6 +29,32 @@ async def start_case(request: StartCaseRequest) -> Case:
 
     new_case = NewCase(pipeline_id=pipeline.pipeline_id, customer_groups=customer_groups)
     return await create_case(new_case)
+
+
+async def upload_document(case_id: str, request: UploadDocumentRequest) -> UploadedDocument:
+    """Step 1, Receive request: save a customer's file for one of the documents they need.
+
+    A second file for the same document takes the first one's place. The first is kept.
+    """
+    case = await get_case(case_id)
+    pipeline = await get_pipeline(case.pipeline_id)
+    ensure_asked_for(request.type, case, approved_documents(pipeline))
+    received = await receive_file(request.file)
+
+    # The file first: a record must never point to a file that isn't there.
+    file_path = upload_path(case_id, received.content_type)
+    await file_store.files.save_bytes(file_path, received.content)
+
+    new_document = NewDocument(
+        case_id=case_id,
+        type=request.type,
+        file_name=request.file.filename or request.type,
+        file_path=file_path,
+        content_type=received.content_type,
+        size_bytes=len(received.content),
+        page_count=received.page_count,
+    )
+    return await create_document(new_document)
 
 
 def approved_documents(pipeline: Pipeline) -> list[DocumentType]:
@@ -57,6 +89,17 @@ def ensure_something_to_upload(customer_groups: list[str], documents: list[Docum
 
     if not has_a_document:
         message = "no document is for this customer: every one is for a group they didn't choose"
+        raise InputError(message)
+
+
+def ensure_asked_for(document_type: str, case: Case, documents: list[DocumentType]) -> None:
+    """Raise InputError unless this customer is asked for the document, by its name."""
+    asked_for = [
+        document.name for document in documents if is_uploaded_by(document, case.customer_groups)
+    ]
+
+    if document_type not in asked_for:
+        message = f"case {case.case_id}: this customer isn't asked for a document {document_type}"
         raise InputError(message)
 
 

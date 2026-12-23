@@ -42,3 +42,19 @@ const UNKNOWN_ERROR: ErrorMessage = {
 export function caseErrorMessage(code: string): ErrorMessage {
   return MESSAGES[code] ?? UNKNOWN_ERROR;
 }
+
+/**
+ * What the customer reads under a document whose upload failed, in one line. The engine writes
+ * its reasons for refusing a file for the customer, so they are shown as they are.
+ */
+export function uploadErrorMessage(code: string, reason: string | null): string {
+  if (reason !== null) {
+    return reason;
+  }
+
+  if (code === "network_error") {
+    return "We can't connect. Check your connection, then try again.";
+  }
+
+  return "The upload didn't work. Try again in a minute.";
+}

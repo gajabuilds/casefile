@@ -6,7 +6,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from casefile.case import Case, CaseStatus
+from casefile.case import Case, CaseStatus, ContentType, UploadedDocument
 
 
 class FetchCaseRequest(BaseModel):
@@ -15,8 +15,36 @@ class FetchCaseRequest(BaseModel):
     case_id: str
 
 
+class CaseDocument(BaseModel):
+    """One file the customer uploaded: which document it is, and what they called the file."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    document_id: str
+    # The document's name in the pipeline's rule set, such as "iqama".
+    type: str
+    file_name: str
+    content_type: ContentType
+    size_bytes: int
+    page_count: int
+    uploaded_at: datetime
+
+    @classmethod
+    def from_document(cls, document: UploadedDocument) -> Self:
+        """The upload as the API shows it: without where the engine keeps the file."""
+        return cls(
+            document_id=document.document_id,
+            type=document.type,
+            file_name=document.file_name,
+            content_type=document.content_type,
+            size_bytes=document.size_bytes,
+            page_count=document.page_count,
+            uploaded_at=document.uploaded_at,
+        )
+
+
 class FetchCaseResponse(BaseModel):
-    """Who the customer is, the pipeline they go through, and where their case stands."""
+    """Who the customer is, their pipeline, where their case stands, and what they uploaded."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -28,6 +56,8 @@ class FetchCaseResponse(BaseModel):
     customer_groups: list[str]
     status: CaseStatus
     created_at: datetime
+    # The newest upload of each document the customer uploaded so far.
+    documents: list[CaseDocument]
 
     @classmethod
     def from_case(cls, case: Case) -> Self:
@@ -38,4 +68,5 @@ class FetchCaseResponse(BaseModel):
             customer_groups=case.customer_groups,
             status=case.status,
             created_at=case.created_at,
+            documents=[CaseDocument.from_document(document) for document in case.documents],
         )

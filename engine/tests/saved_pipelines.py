@@ -1,7 +1,9 @@
-"""A pipeline saved in the test database at the point a case can start on it."""
+"""Pipelines saved in the test database for a case to start on, and a case started on one."""
 
+from casefile.case import Case, NewCase
 from casefile.pipeline import NewPipeline, Pipeline, RuleSet
 from casefile.rules.rule import DocumentType
+from casefile.store.repository.case import create_case
 from casefile.store.repository.pipeline import create_pipeline, mark_approved, save_draft
 from tests.factories import PASSPORT, make_rule_set
 
@@ -34,3 +36,10 @@ async def save_approved_pipeline(documents: list[DocumentType]) -> Pipeline:
     """A pipeline that asks for these documents, approved, so customers can start on it."""
     drafted = await save_drafted_pipeline(documents)
     return await mark_approved(drafted.pipeline_id)
+
+
+async def save_case(*customer_groups: str) -> Case:
+    """A case of a customer in these groups, on a pipeline that asks for GROUPED_DOCUMENTS."""
+    pipeline = await save_approved_pipeline(GROUPED_DOCUMENTS)
+    new_case = NewCase(pipeline_id=pipeline.pipeline_id, customer_groups=list(customer_groups))
+    return await create_case(new_case)

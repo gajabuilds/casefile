@@ -185,11 +185,31 @@ export interface paths {
         };
         /**
          * Fetch a case
-         * @description Where a customer's case stands. The documents they upload are in the ruleSet of the pipeline it names: those for every customer, and those only for one of its customerGroups.
+         * @description Where a customer's case stands. The documents they are asked for are in the ruleSet of the pipeline it names: those for every customer, and those only for one of its customerGroups. documents has the newest upload of each one uploaded so far.
          */
         get: operations["fetch_case_api_v1_cases__case_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a document
+         * @description A customer uploads the file for one of the documents their case asks for, named by its type. Uploading the same type again replaces it. The file is a PDF, JPG or PNG of at most 10 MB, and a PDF has at most 20 pages and no password. A file is judged by its content, not its name. When it is refused, detail says why, in words the customer can read.
+         */
+        post: operations["upload_document_api_v1_cases__case_id__documents_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -230,6 +250,32 @@ export interface components {
             ruleSet: components["schemas"]["RuleSet"] | null;
             /** Approvedat */
             approvedAt: string | null;
+        };
+        /**
+         * CaseDocument
+         * @description One file the customer uploaded: which document it is, and what they called the file.
+         */
+        CaseDocument: {
+            /** Documentid */
+            documentId: string;
+            /** Type */
+            type: string;
+            /** Filename */
+            fileName: string;
+            /**
+             * Contenttype
+             * @enum {string}
+             */
+            contentType: "application/pdf" | "image/jpeg" | "image/png";
+            /** Sizebytes */
+            sizeBytes: number;
+            /** Pagecount */
+            pageCount: number;
+            /**
+             * Uploadedat
+             * Format: date-time
+             */
+            uploadedAt: string;
         };
         /**
          * ConfirmSourcesResponse
@@ -335,7 +381,7 @@ export interface components {
         ErrorCode: "ai_unavailable" | "search_unavailable" | "interrupted" | "engine_error";
         /**
          * FetchCaseResponse
-         * @description Who the customer is, the pipeline they go through, and where their case stands.
+         * @description Who the customer is, their pipeline, where their case stands, and what they uploaded.
          */
         FetchCaseResponse: {
             /** Caseid */
@@ -354,6 +400,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Documents */
+            documents: components["schemas"]["CaseDocument"][];
         };
         /**
          * FetchPipelineResponse
@@ -710,6 +758,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Documents */
+            documents: components["schemas"]["CaseDocument"][];
         };
         /**
          * StartDraftingResponse
@@ -836,6 +886,45 @@ export interface components {
             areas: components["schemas"]["ResearchArea"][];
             /** Notes */
             notes?: components["schemas"]["ReviewNote"][];
+        };
+        /**
+         * UploadDocumentRequest
+         * @description The file, and which document it is. Its fields are read from a multipart form, by name.
+         */
+        UploadDocumentRequest: {
+            /** Type */
+            type: string;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /**
+         * UploadDocumentResponse
+         * @description The upload as saved. It is the one that counts until the customer replaces it.
+         */
+        UploadDocumentResponse: {
+            /** Documentid */
+            documentId: string;
+            /** Type */
+            type: string;
+            /** Filename */
+            fileName: string;
+            /**
+             * Contenttype
+             * @enum {string}
+             */
+            contentType: "application/pdf" | "image/jpeg" | "image/png";
+            /** Sizebytes */
+            sizeBytes: number;
+            /** Pagecount */
+            pageCount: number;
+            /**
+             * Uploadedat
+             * Format: date-time
+             */
+            uploadedAt: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1334,6 +1423,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    upload_document_api_v1_cases__case_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["UploadDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadDocumentResponse"];
+                };
+            };
+            /** @description No case has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file isn't one we accept, or this customer isn't asked for it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

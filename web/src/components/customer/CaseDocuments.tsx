@@ -1,20 +1,35 @@
+import type { CaseDocument } from "@/api/checker";
 import { Callout } from "@/components/Callout";
+import { DocumentUpload } from "@/components/customer/DocumentUpload";
 import { DocumentToUpload } from "@/components/DocumentToUpload";
 import type { GuideDocument } from "@/lib/customerGuide";
-import { plural } from "@/lib/formatResearch";
+import { NOT_UPLOADING, UPLOAD_LIMITS, type UploadState } from "@/lib/uploads";
 
 type CaseDocumentsProps = {
-  caseId: string;
+  /** The documents this customer needs. */
   documents: GuideDocument[];
+  /** What they uploaded so far: the newest file for each. */
+  uploaded: CaseDocument[];
+  /** Where each document's upload stands, by its type. */
+  states: Record<string, UploadState>;
+  onUpload: (type: string, file: File) => void;
 };
 
-/** A started case: the documents this customer needs, and what each must be or show. */
-export function CaseDocuments({ caseId, documents }: CaseDocumentsProps) {
+/** The documents a customer needs, each with what it must be or show, and its upload. */
+export function CaseDocuments({ documents, uploaded, states, onUpload }: CaseDocumentsProps) {
+  const isComplete = uploaded.length === documents.length;
+
   return (
     <div className="flex flex-col gap-6">
-      <Callout tone="info" title="Get these documents ready">
-        <p>You can&apos;t upload them here yet. Save this page&apos;s link to come back to it.</p>
-      </Callout>
+      {isComplete ? (
+        <Callout tone="pass" title="All your documents are uploaded">
+          <p>There&apos;s nothing more to do for now. You can still replace one.</p>
+        </Callout>
+      ) : (
+        <Callout tone="info" title="Upload each document below">
+          <p>{UPLOAD_LIMITS} Save this page&apos;s link to come back later.</p>
+        </Callout>
+      )}
 
       <section
         aria-labelledby="your-documents"
@@ -24,19 +39,26 @@ export function CaseDocuments({ caseId, documents }: CaseDocumentsProps) {
           <h2 id="your-documents" className="text-title">
             Your documents
           </h2>
-          <p className="text-small text-muted">{plural(documents.length, "document")}</p>
+          <p aria-live="polite" className="text-small text-muted">
+            {uploaded.length} of {documents.length} uploaded
+          </p>
         </div>
 
         <ol aria-labelledby="your-documents" className="flex flex-col">
           {documents.map((document) => (
-            <DocumentToUpload key={document.name} document={document} />
+            <DocumentToUpload key={document.type} document={document}>
+              <DocumentUpload
+                name={document.name}
+                uploaded={uploaded.find((file) => file.type === document.type) ?? null}
+                state={states[document.type] ?? NOT_UPLOADING}
+                onUpload={(file) => {
+                  onUpload(document.type, file);
+                }}
+              />
+            </DocumentToUpload>
           ))}
         </ol>
       </section>
-
-      <p className="text-caption font-normal text-faint">
-        Case id <code className="font-mono break-all select-all">{caseId}</code>
-      </p>
     </div>
   );
 }

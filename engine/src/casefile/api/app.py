@@ -22,6 +22,7 @@ from casefile.api.routes.builder.update_rules import route as update_rules
 from casefile.api.routes.builder.update_sources import route as update_sources
 from casefile.api.routes.checker.fetch_case import route as fetch_case
 from casefile.api.routes.checker.start_case import route as start_case
+from casefile.api.routes.checker.upload_document import route as upload_document
 from casefile.store.database import connection
 from casefile.store.database.connection import engine
 from casefile.store.repository.pipeline import stop_unfinished_work
@@ -56,6 +57,7 @@ def create_app(tracer_provider: TracerProvider | None = None) -> FastAPI:
     app.include_router(approve_pipeline.router)
     app.include_router(start_case.router)
     app.include_router(fetch_case.router)
+    app.include_router(upload_document.router)
 
     add_error_handlers(app)
     app.middleware("http")(add_trace_id_header)

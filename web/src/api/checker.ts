@@ -9,8 +9,14 @@ export type StartCaseRequest = components["schemas"]["StartCaseRequest"];
 /** The new case, collecting the customer's documents. */
 export type StartCaseResponse = components["schemas"]["StartCaseResponse"];
 
-/** One customer's case: who they are, the pipeline they go through, and where they stand. */
+/** One customer's case: who they are, their pipeline, where they stand, and their uploads. */
 export type FetchCaseResponse = components["schemas"]["FetchCaseResponse"];
+
+/** One file the customer uploaded: which document it is, and what they called the file. */
+export type CaseDocument = components["schemas"]["CaseDocument"];
+
+/** The upload as the engine saved it. */
+export type UploadDocumentResponse = components["schemas"]["UploadDocumentResponse"];
 
 export const caseKeys = {
   detail: (caseId: string) => ["cases", caseId] as const,
@@ -32,4 +38,19 @@ export async function fetchCase(caseId: string): Promise<FetchCaseResponse> {
   const path = `/api/v1/cases/${encodeURIComponent(caseId)}`;
   const response = await requestJson<FetchCaseResponse>(path);
   return response.data;
+}
+
+/** Upload the file for one of a case's documents, named by its type, such as "iqama". */
+export async function uploadDocument(
+  caseId: string,
+  type: string,
+  file: File,
+): Promise<ApiResponse<UploadDocumentResponse>> {
+  const form = new FormData();
+  form.append("type", type);
+  form.append("file", file);
+
+  // No Content-Type header: the browser sets the multipart one, with its boundary.
+  const path = `/api/v1/cases/${encodeURIComponent(caseId)}/documents`;
+  return requestJson<UploadDocumentResponse>(path, { method: "POST", body: form });
 }

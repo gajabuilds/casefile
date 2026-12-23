@@ -16,9 +16,9 @@ router = APIRouter(prefix="/api/v1", tags=["checker"])
     status_code=HTTPStatus.OK,
     summary="Fetch a case",
     description=(
-        "Where a customer's case stands. The documents they upload are in the ruleSet of the "
-        "pipeline it names: those for every customer, and those only for one of its "
-        "customerGroups."
+        "Where a customer's case stands. The documents they are asked for are in the ruleSet of "
+        "the pipeline it names: those for every customer, and those only for one of its "
+        "customerGroups. documents has the newest upload of each one uploaded so far."
     ),
     responses={HTTPStatus.NOT_FOUND.value: {"description": "No case has this id"}},
 )

@@ -27,6 +27,7 @@ describe("customerGuide", () => {
         customers: "Every customer",
         documents: [
           {
+            type: "bank_statement",
             name: "Bank statement",
             description: "Your latest bank statement.",
             asks: ["Must be at most 90 days old"],

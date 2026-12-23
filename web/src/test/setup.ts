@@ -10,6 +10,7 @@ import { server } from "@/test/server";
 beforeAll(() => {
   // A call no handler answers is a test bug, not a pass.
   server.listen({ onUnhandledFrame: "error" });
+  sendFormsAsText();
 });
 
 afterEach(() => {
@@ -42,3 +43,24 @@ Object.defineProperty(window, "scrollTo", {
   value: () => undefined,
   writable: true,
 });
+
+/**
+ * Send a form to the MSW server as text, each file as its name: "type=iqama&file=iqama.pdf".
+ * Vitest can't read a jsdom file's bytes, so a form with a file never leaves the page otherwise.
+ */
+function sendFormsAsText() {
+  const send = globalThis.fetch;
+
+  globalThis.fetch = (input, init) => {
+    if (!(init?.body instanceof FormData)) {
+      return send(input, init);
+    }
+
+    const fields = new URLSearchParams();
+    init.body.forEach((value, name) => {
+      fields.append(name, value instanceof File ? value.name : value);
+    });
+
+    return send(input, { ...init, body: fields.toString() });
+  };
+}

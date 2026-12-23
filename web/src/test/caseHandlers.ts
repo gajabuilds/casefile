@@ -3,7 +3,7 @@
 import { delay, http, HttpResponse, type JsonBodyType } from "msw";
 
 import type { FetchPipelineResponse, RuleSet } from "@/api/builder";
-import type { FetchCaseResponse } from "@/api/checker";
+import type { CaseDocument, FetchCaseResponse } from "@/api/checker";
 import {
   APPROVED_PIPELINE,
   PIPELINE_ID,
@@ -17,6 +17,7 @@ export const CASE_ID = "case_01JFSYNTHETICSPECIMEN0000";
 
 const CASES_PATH = "/api/v1/cases";
 const CASE_PATH = "/api/v1/cases/:caseId";
+const DOCUMENTS_PATH = "/api/v1/cases/:caseId/documents";
 const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
 
 /** The test case: a foreign resident on the test pipeline, collecting their documents. */
@@ -26,6 +27,18 @@ export const SPECIMEN_CASE: FetchCaseResponse = {
   customerGroups: ["Foreign residents"],
   status: "collecting",
   createdAt: "2026-12-22T09:30:00Z",
+  documents: [],
+};
+
+/** The test customer's Iqama, uploaded as a two-page PDF. */
+export const UPLOADED_IQAMA: CaseDocument = {
+  documentId: "doc_01JFSYNTHETICSPECIMEN0000",
+  type: "iqama",
+  fileName: "iqama.pdf",
+  contentType: "application/pdf",
+  sizeBytes: 48_000,
+  pageCount: 2,
+  uploadedAt: "2026-12-23T09:30:00Z",
 };
 
 /** A bank statement for every customer, a national ID for citizens, an Iqama for residents. */
@@ -74,6 +87,9 @@ export const caseHandlers = [
   http.get(CASE_PATH, () => {
     return HttpResponse.json(SPECIMEN_CASE, { headers: TRACE_HEADERS });
   }),
+  http.post(DOCUMENTS_PATH, () => {
+    return HttpResponse.json(UPLOADED_IQAMA, { status: 201, headers: TRACE_HEADERS });
+  }),
 ];
 
 /** The pipeline route answers with a pipeline customers can start on, asking who they are. */
@@ -108,5 +124,34 @@ export function startCaseNeverAnswers() {
 export function caseAnswers(status: number, body: JsonBodyType) {
   return http.get(CASE_PATH, () => {
     return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
+}
+
+/** The case route answers with the test case and these uploads. */
+export function caseWithUploads(...documents: CaseDocument[]) {
+  return caseAnswers(200, { ...SPECIMEN_CASE, documents });
+}
+
+/** Uploading hands its form to onRequest, a file as its name, then works as usual. */
+export function uploadRecords(onRequest: (form: Record<string, string>) => void) {
+  return http.post(DOCUMENTS_PATH, async ({ request }) => {
+    const fields = new URLSearchParams(await request.text());
+    onRequest(Object.fromEntries(fields));
+    return HttpResponse.json(UPLOADED_IQAMA, { status: 201, headers: TRACE_HEADERS });
+  });
+}
+
+/** Uploading answers with this status and body. */
+export function uploadAnswers(status: number, body: JsonBodyType) {
+  return http.post(DOCUMENTS_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
+}
+
+/** Uploading never answers, so the row stays on "Uploading…". */
+export function uploadNeverAnswers() {
+  return http.post(DOCUMENTS_PATH, async () => {
+    await delay("infinite");
+    return HttpResponse.json(UPLOADED_IQAMA);
   });
 }

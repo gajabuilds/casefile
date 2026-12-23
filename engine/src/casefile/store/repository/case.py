@@ -9,10 +9,12 @@ from casefile.case import Case, CaseStatus, NewCase
 from casefile.errors import NotFoundError
 from casefile.store.database import connection
 from casefile.store.database.tables.cases import cases
+from casefile.store.repository.document import list_documents
 
 COLLECTING: CaseStatus = "collecting"
 
-# Every column a Case is read from, under the names its fields have.
+# Every column a Case is read from, under the names its fields have. Its documents are in their
+# own table.
 CASE_COLUMNS = (
     cases.c.id.label("case_id"),
     cases.c.pipeline_id,
@@ -29,6 +31,7 @@ async def create_case(new_case: NewCase) -> Case:
         case_id=f"case_{uuid4().hex}",
         status=COLLECTING,
         created_at=datetime.now(UTC),
+        documents=[],
     )
     row = {
         **new_case.model_dump(),
@@ -44,7 +47,7 @@ async def create_case(new_case: NewCase) -> Case:
 
 
 async def get_case(case_id: str) -> Case:
-    """Return the case with this id, or raise NotFoundError."""
+    """Return the case with this id and its documents, or raise NotFoundError."""
     query = select(*CASE_COLUMNS).where(cases.c.id == case_id)
 
     async with connection.engine.connect() as database:
@@ -55,4 +58,5 @@ async def get_case(case_id: str) -> Case:
         message = f"case {case_id}: not found"
         raise NotFoundError(message)
 
-    return Case.model_validate(dict(row))
+    documents = await list_documents(case_id)
+    return Case.model_validate({**row, "documents": documents})

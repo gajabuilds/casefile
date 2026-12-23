@@ -6,6 +6,10 @@ server {
     location /api/ {
         proxy_pass ${ENGINE_URL};
         proxy_set_header Host $host;
+
+        # nginx refuses a body over 1 MB unless told otherwise. A customer's file can be 10 MB,
+        # and the form around it adds a little; the engine checks the file's size itself.
+        client_max_body_size 11m;
     }
 
     # Every other path is the single-page app.
