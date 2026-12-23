@@ -337,8 +337,8 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline, which locks it (`201`) |
 | checker | `POST /cases` | customer starts a case on an approved pipeline, and says which of its kinds of customer they are (`201`) |
 | checker | `POST /cases/{case_id}/documents` | customer uploads the file for one of their documents, named by its `type`; the same `type` again replaces it. The AI then looks at the file, in the background: is it the right document, whole and readable? (`202`) |
-| checker | `POST /cases/{case_id}/checks` | run the checks (`202`) |
-| checker | `GET /cases/{case_id}` | the case: who the customer is, its status and its newest documents, and later its findings |
+| checker | `POST /cases/{case_id}/checks` | customer submits their documents, once every one is confirmed; no file can be replaced after that. The AI then reads the facts the rules need from each, in the background (`202`). Checking the rules comes with it later |
+| checker | `GET /cases/{case_id}` | the case: who the customer is, its status and its newest documents, each with the facts read from it, and later its findings |
 | checker | `POST /cases/{case_id}/decision` | the admin approves or rejects, with a reason |
 
 **Naming across the stack**

@@ -82,10 +82,11 @@ The `rule_set` holds three lists:
 | `pipeline_id` | text | the pipeline whose rules this case is checked against |
 | `customer_groups` | JSON | which of the pipeline's kinds of customer this one is, as a list of its documents' `only_for` words, such as "Foreign residents"; empty when none fits. The customer uploads the documents for every customer, and those for these groups |
 | `status` | text | `collecting`, `checking`, `needs_fix`, `in_review`, `approved` or `rejected` |
+| `error_code` | text, nullable | why the last check stopped and handed the documents back, `collecting` again: `ai_unavailable`, `interrupted` (the engine stopped first) or `engine_error`. Cleared when the customer submits again |
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
 
-A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own; `check_count`, `updated_at` and the other statuses come with checking the rules.
+A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own. Once all are confirmed they submit them: the case is `checking` while the facts are read from each document, then `in_review`. From `checking` on, no file can be replaced. `check_count`, `updated_at` and the other statuses come with checking the rules.
 
 **`documents`**: one uploaded file.
 
@@ -101,6 +102,7 @@ A case starts only on an approved pipeline, so its rules never change under it. 
 | `uploaded_at` | timestamp | |
 | `status` | text | what Confirm document says: `checking` until the AI has looked at the file, then `confirmed`, `wrong_document`, `unreadable`, `incomplete`, or `check_failed` when the AI gave no answer. Only a `confirmed` file counts as done |
 | `looks_like` | text, nullable | for a `wrong_document`, the customer's other document it looks like, such as `iqama_statement`; empty when it is none of them |
+| `facts` | JSON, nullable | what was read on it, once the customer submits; empty until then. One entry for each fact the pipeline's rules need from this document: its `name` and `kind`, a `status`, and its `value`, `page` and `quote`. The `status` is `verified` (code found the quote on that page), `unverified` (a photo or a scan, with no text for code to look in) or `not_found`, which has no value, page or quote. A date is written `2027-11-30`, a number `14000.50`, and text in the document's own words |
 
 A customer who picked the wrong file uploads the right one, and the newest file of each type counts. The older ones are kept, so a finding can always point at the file it was made from.
 

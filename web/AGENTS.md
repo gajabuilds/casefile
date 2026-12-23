@@ -74,12 +74,14 @@ web/
         ├── server.ts         # the MSW server used by every test
         ├── handlers.ts       # default API responses, built from synthetic data
         ├── caseHandlers.ts   # the same for cases, with a pipeline customers can start on
+        ├── uploadHandlers.ts # swaps for the upload and submit answers
+        ├── facts.ts          # facts read on a document, one found and one not
         └── ruleReview.ts     # makeRuleReview(): the admin's review of the rules, as components get it
 ```
 
 `api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The builder's rules and approval routes are in `api/rules.ts`, which keeps both files under the size limit.
 
-`pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. It also holds the customer's two: `CustomerPage.tsx`, where the link they were sent starts their case, and `CasePage.tsx`, the documents they need and their uploads. Both use `components/customer/`. `results/` comes with its page.
+`pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. It also holds the customer's two: `CustomerPage.tsx`, where the link they were sent starts their case, and `CasePage.tsx`, the documents they need, their uploads, Submit, and what was read on each. Both use `components/customer/`. `results/` comes with its page.
 
 ## Addresses
 

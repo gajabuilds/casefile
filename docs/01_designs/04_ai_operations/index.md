@@ -27,8 +27,8 @@ Each step gets the smallest model that passes its evals. The first choices are:
 
 | Model | Used for | Why |
 |---|---|---|
-| **Small** (Claude Haiku) | Scope check, Confirm document | Short classification tasks that run on every request |
-| **Mid** (Claude Sonnet) | Research, Extract, Check rules, Explain | The main reading and writing work |
+| **Small** (Claude Haiku) | Scope check, Confirm document, Extract facts | Short tasks that run on every request or file. It reads PDFs and photos, and code checks what it copies |
+| **Mid** (Claude Sonnet) | Research, Extract requirements, Check rules, Explain | The main reading and writing work |
 | **Large** (Claude Opus) | Reflect, and the judge for subjective evals | Rare calls where careful reasoning matters more than cost |
 
 The release gate confirms or changes these choices. A step moves to a smaller model when that model passes the same evals.

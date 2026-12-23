@@ -77,7 +77,7 @@ The customer uploads a document. The AI reads it, the Rules Engine checks the fa
 |---|---|---|---|---|---|
 | 1 | Receive request | Code | Accepts the request and the file | Valid request; File safety: a PDF, JPG or PNG by its content, within the size and page limits, that opens without a password | None |
 | 2 | Confirm document | AI call | Runs on each file right after it is uploaded. The model looks at the file itself, a PDF or a photo, and says whether it is the document asked for, readable and complete | Wrong, unreadable or incomplete document stops here; Fixed answers: the model picks from set choices, and names a document only by its number on the customer's list | Classification, with files that ask to be accepted |
-| 3 | Read and extract | AI + tools | Reads the text layer, or uses a vision model for scans, then extracts each fact with its quote, page and confidence | Data fence, Strict schema, Quote exists | Correct, Injection test |
+| 3 | Extract facts | AI call | Runs once the customer submits. The model looks at each file and copies the facts the rules need, each with its value, page and exact words, and leaves out what the file doesn't show | Data fence; Strict schema; Quote exists: the value is in its quote, and the quote is in that page's text. A photo or a scan has no text, so its facts are marked as not double-checked | Correct, Never made up, Injection test |
 | 4 | Check rules | AI + tools | Calls the Rules Engine with the facts. Code returns pass, fixable or fail for each check | Code decides: the model cannot change or skip a finding | Right findings |
 | 5 | Reflect on failures | AI call | Decides whether each failure is real or a misread | At most 1 re-read | Catch rate |
 | 6 | Explain and return | AI call | Writes a fix-it suggestion and returns the status | No verdicts: never says approved or rejected | Clear and kind |
@@ -86,8 +86,8 @@ The customer uploads a document. The AI reads it, the Rules Engine checks the fa
 |---|---|---|
 | The document is wrong, unreadable or incomplete | The customer, on that document's row, in words our code writes: they upload another file | Every time |
 | Step 2's model doesn't answer | The customer, who uploads the file again | none |
-| The facts fail the schema | Step 3, with the validator's errors | 1 retry |
-| A quote is not on its page | Step 5 | Every time |
+| A quote is not on its page, or doesn't show the value | Step 3, for those facts only, told why | 1 retry. Still not proven counts as not found |
+| Step 3's model doesn't answer, or its answer doesn't fit the schema | The customer, who submits again; documents already read aren't read twice | none |
 | Reflection finds a misread | Step 3, to extract again | 1 round. Still unsure means needs review |
 | The message gives a verdict | Step 6 | 1 retry |
 

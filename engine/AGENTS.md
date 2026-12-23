@@ -47,9 +47,11 @@ engine/
 │       │   ├── draft_rules/   # step 6: main.py, prompt.md, schema.py; drafts a rule for each requirement, and code checks each fits
 │       │   └── approve/       # the admin's edits to the drafted rules, and what approving needs: main.py, plain rules; no AI
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
-│       │   ├── main.py        # the entry points: start_case() and upload_document() so far; check_case() comes with the steps
+│       │   ├── main.py        # the entry points: start_case(), upload_document() and start_checks(), which runs check_case()
+│       │   ├── customer_file.py   # opens a customer's upload: the file for the model, each page's text for code
 │       │   ├── receive/       # step 1: main.py, File safety: is the file one we accept? No AI
 │       │   ├── confirm_document/  # step 2: main.py, prompt.md, schema.py; is it the right document, whole and readable?
+│       │   ├── extract_facts/     # step 3: main.py, prompt.md, schema.py, evidence.py; reads each fact, and code checks its quote
 │       │   └── <step>/        # one folder per step, as in builder/
 │       ├── rules/             # the rules: what each check needs, and the rule schema; the checks themselves come with the checker
 │       │   ├── registry.py    # each check a rule can use, and the facts and value it needs
