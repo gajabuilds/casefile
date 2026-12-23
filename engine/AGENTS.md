@@ -48,19 +48,22 @@ engine/
 │       │   └── approve/       # the admin's edits to the drafted rules, and what approving needs: main.py, plain rules; no AI
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # the entry points: start_case(), upload_document() and start_checks(), which runs check_case()
+│       │   ├── status_checks.py   # what each of the customer's actions needs of where their pipeline and case stand
 │       │   ├── customer_file.py   # opens a customer's upload: the file for the model, each page's text for code
 │       │   ├── receive/       # step 1: main.py, File safety: is the file one we accept? No AI
 │       │   ├── confirm_document/  # step 2: main.py, prompt.md, schema.py; is it the right document, whole and readable?
 │       │   ├── extract_facts/     # step 3: main.py, prompt.md, schema.py, evidence.py; reads each fact, and code checks its quote
+│       │   ├── check_rules/       # step 4: main.py, message.py; runs the approved rules on the facts, and words each finding. No AI
 │       │   └── <step>/        # one folder per step, as in builder/
-│       ├── rules/             # the rules: what each check needs, and the rule schema; the checks themselves come with the checker
+│       ├── rules/             # the rules: the rule schema, and each check as a pure function
 │       │   ├── registry.py    # each check a rule can use, and the facts and value it needs
-│       │   └── rule.py        # the rule and document schema, and why a rule doesn't fit its check
+│       │   ├── rule.py        # the rule and document schema, and why a rule doesn't fit its check
+│       │   └── <operator>.py  # one module per check: not_expired.py, max_age.py, matches_across.py, ...
 │       ├── store/             # the only code that saves and reads data
 │       │   ├── database/      # Postgres
 │       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
-│       │   │   └── tables/    # one module per table, named after it: pipelines.py, cases.py, documents.py
-│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py, case.py, document.py
+│       │   │   └── tables/    # one module per table, named after it: pipelines.py, cases.py, documents.py, findings.py
+│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py, case.py, document.py, finding.py
 │       │   └── file_store.py  # FileStore: saves and reads files, each page's copy and each upload, in a folder
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it, except request models
@@ -326,7 +329,8 @@ Document text, extracted values, names, dates of birth, full prompts or model re
 ```
 engine/tests/
 ├── conftest.py           # fixtures every test uses: settings, test database, fake model
-├── factories.py          # make_finding(), make_document(), make_pipeline()
+├── factories.py          # make_rule(), make_research() and the rest of what the builder makes
+├── findings.py           # make_finding(), make_fact(), make_case(): documents as read, and what the rules found
 ├── saved_pipelines.py    # pipelines saved in the test database, drafted or approved, and a case started on one
 ├── uploads.py            # make_pdf() and the other files a customer might upload, and the model's answer about a right one
 ├── fakes/
@@ -343,7 +347,7 @@ engine/tests/
 └── api/                  # route tests, one file per API module
 ```
 
-- `tests/` mirrors `src/casefile/`. `rules/expiry.py` is tested in `tests/rules/test_expiry.py`.
+- `tests/` mirrors `src/casefile/`. `rules/not_expired.py` is tested in `tests/rules/test_not_expired.py`.
 - Fixtures used by one folder live in that folder's `conftest.py`.
 
 **Names**

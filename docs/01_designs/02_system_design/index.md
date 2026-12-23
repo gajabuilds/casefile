@@ -33,7 +33,7 @@ Detailed AI design and infrastructure have their own documents.
 
 ## 3. Overview
 
-Casefile is a **client–server system with background workers**. Two clients talk to one API. The API handles requests immediately and puts slow work on a queue. Workers process that work through an AI gateway. The AI reads the documents and calls the rules engine as a tool to check them. All state lives in one data layer.
+Casefile is a **client–server system with background workers**. Two clients talk to one API. The API handles requests immediately and puts slow work on a queue. Workers process that work through an AI gateway. The AI reads the documents, and code runs the rules engine on what it read. All state lives in one data layer.
 
 ![Architecture: one lane per flow](architecture.png)
 
@@ -48,11 +48,11 @@ Casefile is a **client–server system with background workers**. Two clients ta
 | **Draft Worker** | Runs the Draft agent in two phases: first it finds the official regulation pages, then, once the admin confirms them, it drafts a pipeline and reviews its own draft against those pages |
 | **Check Worker** | Runs one case through the AI and keeps the evidence trail. Safe to retry. |
 | **AI Gateway** | The only path to the model provider. Picks a text or vision model, handles prompt versions, retries, cost and logging, and runs the AI's tool calls. |
-| **Rules Engine** | A tool the AI calls during a check. Turns verified facts into findings using the approved pipeline config. Plain code, so the same facts always give the same findings. |
+| **Rules Engine** | Turns the facts the AI read into findings, using the approved pipeline config. The Check Worker's code calls it, not the model, so no rule can be skipped. Plain code, so the same facts always give the same findings. |
 | **Web Search** | Tavily's search tool, reached as an MCP client. Finds the regulation pages for each KYC area. Code calls it, not the model, so the number of searches stays fixed |
 | **Data** | Database, encrypted document store and an append-only audit log |
 
-**Core principle:** the model reads, code decides, a person approves. The AI produces facts with quotes and calls the rules engine as a tool; the rules engine produces findings; only an admin produces decisions.
+**Core principle:** the model reads, code decides, a person approves. The AI produces facts with quotes; the rules engine turns them into findings; only an admin produces decisions.
 
 ## 5. Key Flows
 
@@ -71,7 +71,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 - **C2** The API stores them and queues a `check_case` job.
 - **C3** The Check Worker picks it up.
 - **C4** It sends the case to the AI Gateway. The AI reads each document and keeps only facts whose quotes are verified on the page.
-- **C5** The AI calls the Rules Engine as a tool with those facts, and the Rules Engine returns findings.
+- **C5** The Check Worker calls the Rules Engine with those facts, and the Rules Engine returns findings. No model takes part.
 - **C6** Findings are saved. Fixable problems go back to the Customer App as fix-it errors. Otherwise the case appears in the Admin Panel, where the admin approves or rejects it with a reason.
 
 **Feedback: manual, by the admin**
@@ -87,7 +87,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 | **API → Workers** | Jobs on the queue: `research_sources`, `draft_rules`, `check_case` |
 | **Workers → Model provider** | Only through the AI gateway, over HTTPS |
 | **Draft Worker → Search provider** | MCP over HTTPS, to Tavily's MCP server, with the key in a header |
-| **AI → Rules Engine** | Tool call with verified facts. Returns findings. |
+| **Check Worker → Rules Engine** | A function call with the facts the AI read. Returns findings. |
 
 ## 7. Cross-Cutting Concerns
 

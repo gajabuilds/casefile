@@ -23,7 +23,7 @@ Every step has one of three types:
 
 - **Code:** plain code, no model.
 - **AI call:** one call to the model that returns structured JSON.
-- **AI + tools:** the step uses tools as well as the model, such as web search or the Rules Engine. In Flow 1, code calls the tools and the model reads what they return.
+- **AI + tools:** the step uses tools as well as the model, such as web search. Code calls the tools, and the model reads what they return.
 
 Each step is surrounded by checks:
 
@@ -69,18 +69,20 @@ The draft pipeline is saved as a draft, never live. The admin reviews and approv
 
 ## 4. Flow 2: Document Check
 
-The customer uploads a document. The AI reads it, the Rules Engine checks the facts against the approved pipeline, and the AI explains any problem in plain words.
+The customer uploads a document. The AI reads it, and the Rules Engine checks the facts against the approved pipeline.
 
 ![2nd Flow · Document Check](flow-2-check.png)
+
+The picture is the first design. Two steps changed when they were built, and the table has them as they are: in step 3 the model gets the whole file, and in step 4 code runs the rules, with no model.
 
 | # | Step | Type | What it does | Guardrails (live) | Evals (offline) |
 |---|---|---|---|---|---|
 | 1 | Receive request | Code | Accepts the request and the file | Valid request; File safety: a PDF, JPG or PNG by its content, within the size and page limits, that opens without a password | None |
 | 2 | Confirm document | AI call | Runs on each file right after it is uploaded. The model looks at the file itself, a PDF or a photo, and says whether it is the document asked for, readable and complete | Wrong, unreadable or incomplete document stops here; Fixed answers: the model picks from set choices, and names a document only by its number on the customer's list | Classification, with files that ask to be accepted |
 | 3 | Extract facts | AI call | Runs once the customer submits. The model looks at each file and copies the facts the rules need, each with its value, page and exact words, and leaves out what the file doesn't show | Data fence; Strict schema; Quote exists: the value is in its quote, and the quote is in that page's text. A photo or a scan has no text, so its facts are marked as not double-checked | Correct, Never made up, Injection test |
-| 4 | Check rules | AI + tools | Calls the Rules Engine with the facts. Code returns pass, fixable or fail for each check | Code decides: the model cannot change or skip a finding | Right findings |
+| 4 | Check rules | Code | Runs the Rules Engine on the facts, for every rule whose documents this customer is asked for. Each rule gives one finding: pass, fix, fail, or review when a fact it compares wasn't found. Each finding has a sentence our code writes, and the page and words it is based on | Code decides: no model takes part, so none can change or skip a finding | None: the unit tests cover every check |
 | 5 | Reflect on failures | AI call | Decides whether each failure is real or a misread | At most 1 re-read | Catch rate |
-| 6 | Explain and return | AI call | Writes a fix-it suggestion and returns the status | No verdicts: never says approved or rejected | Clear and kind |
+| 6 | Explain and return | AI call | Writes a fix-it suggestion and returns the status. Until it is built, the customer reads step 4's sentence | No verdicts: never says approved or rejected | Clear and kind |
 
 | Trigger | Goes to | Limit |
 |---|---|---|
@@ -88,6 +90,7 @@ The customer uploads a document. The AI reads it, the Rules Engine checks the fa
 | Step 2's model doesn't answer | The customer, who uploads the file again | none |
 | A quote is not on its page, or doesn't show the value | Step 3, for those facts only, told why | 1 retry. Still not proven counts as not found |
 | Step 3's model doesn't answer, or its answer doesn't fit the schema | The customer, who submits again; documents already read aren't read twice | none |
+| Step 4 finds something the customer can fix | The customer, on that document's row: they replace it and submit again, and every rule is checked again. Only the new file is read | Every time |
 | Reflection finds a misread | Step 3, to extract again | 1 round. Still unsure means needs review |
 | The message gives a verdict | Step 6 | 1 retry |
 

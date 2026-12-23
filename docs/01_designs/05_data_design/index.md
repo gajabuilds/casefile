@@ -47,7 +47,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `created_at` | timestamp | |
 | `approved_at` | timestamp, nullable | when the admin approved the pipeline; empty until they do |
 
-This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases` and `documents`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
+This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases`, `documents` and `findings`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
 
 The `rule_set` holds three lists:
 
@@ -86,7 +86,7 @@ The `rule_set` holds three lists:
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
 
-A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own. Once all are confirmed they submit them: the case is `checking` while the facts are read from each document, then `in_review`. From `checking` on, no file can be replaced. `check_count`, `updated_at` and the other statuses come with checking the rules.
+A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own. Once all are confirmed they submit them: the case is `checking` while the facts are read from each document and the rules are checked. It is then `needs_fix` when the customer can put something right, and they replace those documents, and no others, before they submit again. Otherwise it is `in_review`, for the admin. `check_count`, `updated_at`, `approved` and `rejected` come with the admin's decision.
 
 **`documents`**: one uploaded file.
 
@@ -112,11 +112,12 @@ A customer who picked the wrong file uploads the right one, and the newest file 
 |---|---|---|
 | `id` | text | `fnd_…` |
 | `case_id` | text | |
-| `check_number` | integer | which run produced it; the case shows the latest |
+| `check_number` | integer | which run produced it, from 1; the case shows the latest, and the earlier ones are kept |
+| `position` | integer | its place in that run: findings are listed in the order of the rules |
 | `rule_id` | text | the rule's id within the pipeline |
-| `status` | text | `pass`, `fix`, `fail` or `review` |
-| `message` | text | what a person reads |
-| `document_id`, `page`, `quote` | nullable | the evidence; every `fail` and `fix` finding has it |
+| `status` | text | `pass`; `fix`, the customer can put it right; `fail`, the admin must look; or `review`, a fact the rule compares wasn't found, so nobody can tell. A rule that isn't met gets its own `severity` |
+| `message` | text | what a person reads, written by code, such as "The iqama expired on 30 Nov 2025." |
+| `evidence` | JSON | each document the rule read, two when it compares them: its name as `document`, its `document_id`, and the `page` and `quote` of its fact. Both are empty when the rule reads no fact, or the fact wasn't found |
 | `created_at` | timestamp | |
 
 **`decisions`**: the admin's final call on a case.
@@ -191,13 +192,13 @@ The first operators:
 | Operator | Checks | Reads | Example |
 |---|---|---|---|
 | `required_document` | a document type was uploaded | the document | a passport is required |
-| `not_expired` | a date is still in the future | a date | the passport hasn't expired |
-| `max_age` | a date is recent enough | a date, and `maxAgeDays` | proof of address under 90 days old |
-| `matches_across` | a fact is the same on two documents | a fact on each, of the same kind | the name on the bill matches the passport |
+| `not_expired` | a date hasn't passed; the last day still counts | a date | the passport hasn't expired |
+| `max_age` | a date is recent enough, and not in the future | a date, and `maxAgeDays` | proof of address under 90 days old |
+| `matches_across` | a fact is the same on two documents; for text, the same words, whatever their order and capitals | a fact on each, of the same kind | the name on the bill matches the passport |
 | `within_tolerance` | two numbers are close enough | a number on each, and `tolerancePercent` | payslip salary within 5% of the monthly bank credit |
 | `present` | a fact exists in a document | any fact | the source-of-funds note explains the large deposit |
 
-So far `rules/` holds what each check needs and the rule schema. The functions that run each check on a customer's documents come with the checker.
+`rules/` holds the rule schema, what each check needs, and each check as a pure function. The checker's step 4 hands them the facts read from a customer's documents.
 
 This split keeps the AI in its place:
 

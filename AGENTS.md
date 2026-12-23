@@ -336,9 +336,9 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `PATCH /pipelines/{pipeline_id}/rules` | admin edits the drafted rules: removes one, changes its number, or says who uploads a document. Until the pipeline is approved; after that, a new rule means a new pipeline |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline, which locks it (`201`) |
 | checker | `POST /cases` | customer starts a case on an approved pipeline, and says which of its kinds of customer they are (`201`) |
-| checker | `POST /cases/{case_id}/documents` | customer uploads the file for one of their documents, named by its `type`; the same `type` again replaces it. The AI then looks at the file, in the background: is it the right document, whole and readable? (`202`) |
-| checker | `POST /cases/{case_id}/checks` | customer submits their documents, once every one is confirmed; no file can be replaced after that. The AI then reads the facts the rules need from each, in the background (`202`). Checking the rules comes with it later |
-| checker | `GET /cases/{case_id}` | the case: who the customer is, its status and its newest documents, each with the facts read from it, and later its findings |
+| checker | `POST /cases/{case_id}/documents` | customer uploads the file for one of their documents, named by its `type`; the same `type` again replaces it. Once submitted, only a document with something to fix can be replaced. The AI then looks at the file, in the background: is it the right document, whole and readable? (`202`) |
+| checker | `POST /cases/{case_id}/checks` | customer submits their documents, once every one is confirmed and nothing is left to fix. In the background, the AI reads the facts the rules need from each, then code checks the rules (`202`). The case becomes `needs_fix` when the customer can put something right, or `in_review` for the admin |
+| checker | `GET /cases/{case_id}` | the case: who the customer is, its status and its newest documents, each with the facts read from it, and what the customer has to fix. What is for the admin to decide isn't in it |
 | checker | `POST /cases/{case_id}/decision` | the admin approves or rejects, with a reason |
 
 **Naming across the stack**
