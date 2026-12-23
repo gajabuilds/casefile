@@ -7,7 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from casefile.config import settings
 
 # One pool for the whole process. pool_pre_ping drops connections that Postgres closed.
-engine: AsyncEngine = create_async_engine(settings.database_url, pool_pre_ping=True)
+# hide_parameters keeps the values out of an error's message, which is logged: they can be a
+# customer's name or date of birth.
+engine: AsyncEngine = create_async_engine(
+    settings.database_url, pool_pre_ping=True, hide_parameters=True
+)
 
 # Each module in tables/ adds its table here when it is imported, so create_tables() makes them all.
 metadata = MetaData()
