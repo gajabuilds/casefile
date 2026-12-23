@@ -207,7 +207,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a document
-         * @description A customer uploads the file for one of the documents their case asks for, named by its type. Uploading the same type again replaces it. The file is a PDF, JPG or PNG of at most 10 MB, and a PDF has at most 20 pages and no password. A file is judged by its content, not its name. When it is refused, detail says why, in words the customer can read.
+         * @description A customer uploads the file for one of the documents their case asks for, named by its type. Uploading the same type again replaces it. The file is a PDF of at most 10 MB and 20 pages, with no password, or a JPG or PNG of at most 7 MB. A file is judged by its content, not its name. When it is refused, detail says why, in words the customer can read. An accepted file is then checked in the background: is it the document asked for, whole and readable? Fetch the case until the document's status is no longer checking.
          */
         post: operations["upload_document_api_v1_cases__case_id__documents_post"];
         delete?: never;
@@ -253,7 +253,7 @@ export interface components {
         };
         /**
          * CaseDocument
-         * @description One file the customer uploaded: which document it is, and what they called the file.
+         * @description One file the customer uploaded: which document it is for, and what its check says.
          */
         CaseDocument: {
             /** Documentid */
@@ -276,6 +276,13 @@ export interface components {
              * Format: date-time
              */
             uploadedAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "checking" | "confirmed" | "wrong_document" | "unreadable" | "incomplete" | "check_failed";
+            /** Lookslike */
+            looksLike: string | null;
         };
         /**
          * ConfirmSourcesResponse
@@ -902,7 +909,7 @@ export interface components {
         };
         /**
          * UploadDocumentResponse
-         * @description The upload as saved. It is the one that counts until the customer replaces it.
+         * @description The upload as saved, being checked. It is the one that counts until it is replaced.
          */
         UploadDocumentResponse: {
             /** Documentid */
@@ -925,6 +932,13 @@ export interface components {
              * Format: date-time
              */
             uploadedAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "checking" | "confirmed" | "wrong_document" | "unreadable" | "incomplete" | "check_failed";
+            /** Lookslike */
+            looksLike: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1437,12 +1451,12 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/x-www-form-urlencoded": components["schemas"]["UploadDocumentRequest"];
+                "multipart/form-data": components["schemas"]["UploadDocumentRequest"];
             };
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

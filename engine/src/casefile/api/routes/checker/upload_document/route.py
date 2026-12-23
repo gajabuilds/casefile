@@ -3,7 +3,7 @@
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Form
+from fastapi import APIRouter, BackgroundTasks, Form
 
 from casefile.api.routes.checker.upload_document.models import (
     UploadDocumentRequest,
@@ -17,14 +17,17 @@ router = APIRouter(prefix="/api/v1", tags=["checker"])
 
 @router.post(
     "/cases/{case_id}/documents",
-    status_code=HTTPStatus.CREATED,
+    status_code=HTTPStatus.ACCEPTED,
     summary="Upload a document",
     description=(
         "A customer uploads the file for one of the documents their case asks for, named by its "
-        "type. Uploading the same type again replaces it. The file is a PDF, JPG or PNG of at "
-        f"most {settings.upload_max_megabytes} MB, and a PDF has at most "
-        f"{settings.upload_max_pages} pages and no password. A file is judged by its content, "
-        "not its name. When it is refused, detail says why, in words the customer can read."
+        "type. Uploading the same type again replaces it. The file is a PDF of at most "
+        f"{settings.upload_max_megabytes} MB and {settings.upload_max_pages} pages, with no "
+        f"password, or a JPG or PNG of at most {settings.photo_max_megabytes} MB. A file is "
+        "judged by its content, not its name. When it is refused, detail says why, in words the "
+        "customer can read. An accepted file is then checked in the background: is it the "
+        "document asked for, whole and readable? Fetch the case until the document's status is "
+        "no longer checking."
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No case has this id"},
@@ -36,7 +39,8 @@ router = APIRouter(prefix="/api/v1", tags=["checker"])
 async def upload_document(
     case_id: str,
     request: Annotated[UploadDocumentRequest, Form(media_type="multipart/form-data")],
+    background_tasks: BackgroundTasks,
 ) -> UploadDocumentResponse:
-    """Ask the checker to check and save the file, and return the upload."""
-    document = await checker.upload_document(case_id, request)
+    """Ask the checker to save the file and start checking it, and return the upload."""
+    document = await checker.upload_document(case_id, request, background_tasks)
     return UploadDocumentResponse.from_document(document)

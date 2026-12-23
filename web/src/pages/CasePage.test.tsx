@@ -6,6 +6,7 @@ import {
   CASE_ID,
   caseAnswers,
   caseWithUploads,
+  CHECKING_IQAMA,
   pipelineOpenToCustomers,
   uploadAnswers,
   UPLOADED_IQAMA,
@@ -47,24 +48,25 @@ describe("CasePage", () => {
     expect(await findRow("Bank statement")).toBeInTheDocument();
     expect(await findRow("Iqama")).toBeInTheDocument();
     expect(screen.queryByText("National ID")).not.toBeInTheDocument();
-    expect(screen.getByText("0 of 2 uploaded")).toBeInTheDocument();
+    expect(screen.getByText("0 of 2 confirmed")).toBeInTheDocument();
     expect(screen.getByText(CASE_ID)).toBeInTheDocument();
   });
 
-  it("uploads a file, then shows it on its document's row and counts it", async () => {
+  it("uploads a file, then shows on its document's row that it is being checked", async () => {
     const forms: unknown[] = [];
     const { user } = openCase();
     const row = await findRow("Iqama");
     server.use(
       uploadRecords((form) => forms.push(form)),
-      caseWithUploads(UPLOADED_IQAMA),
+      caseWithUploads(CHECKING_IQAMA),
     );
 
     await user.upload(within(row).getByLabelText("File for Iqama"), FILE);
 
     expect(await within(row).findByText("iqama.pdf")).toBeInTheDocument();
     expect(await within(row).findByRole("button", { name: "Replace Iqama" })).toBeEnabled();
-    expect(screen.getByText("1 of 2 uploaded")).toBeInTheDocument();
+    expect(within(row).getByText("Checking…")).toBeInTheDocument();
+    expect(screen.getByText("0 of 2 confirmed")).toBeInTheDocument();
     expect(forms).toEqual([{ type: "iqama", file: "iqama.pdf" }]);
   });
 
@@ -96,13 +98,29 @@ describe("CasePage", () => {
     expect(screen.getByRole("button", { name: "Upload Bank statement" })).toBeEnabled();
   });
 
-  it("says when every document is uploaded, and still lets one be replaced", async () => {
+  it("counts only a confirmed file, and says on its row what is wrong with another", async () => {
+    const wrongFile = {
+      ...UPLOADED_STATEMENT,
+      status: "wrong_document" as const,
+      looksLike: "iqama",
+    };
+    server.use(caseWithUploads(UPLOADED_IQAMA, wrongFile));
+
+    openCase();
+
+    const row = await findRow("Bank statement");
+    expect(within(row).getByRole("alert")).toHaveTextContent("This looks like your iqama");
+    expect(screen.getByText("1 of 2 confirmed")).toBeInTheDocument();
+    expect(screen.queryByText("We have all your documents")).not.toBeInTheDocument();
+  });
+
+  it("says when every document is confirmed, and still lets one be replaced", async () => {
     server.use(caseWithUploads(UPLOADED_IQAMA, UPLOADED_STATEMENT));
 
     openCase();
 
-    expect(await screen.findByText("All your documents are uploaded")).toBeInTheDocument();
-    expect(screen.getByText("2 of 2 uploaded")).toBeInTheDocument();
+    expect(await screen.findByText("We have all your documents")).toBeInTheDocument();
+    expect(screen.getByText("2 of 2 confirmed")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Replace/ })).toHaveLength(2);
   });
 

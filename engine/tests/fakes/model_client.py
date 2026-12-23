@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel
 
 from casefile.ai.client import Effort, Prompt
+from casefile.ai.file_question import FileQuestion
 
 
 @dataclass
@@ -14,8 +15,10 @@ class Question:
 
     model: str
     prompt: Prompt
+    # The words sent, and the whole question when it is about a file.
     content: str
     effort: Effort
+    about_file: FileQuestion | None = None
 
 
 @dataclass
@@ -34,12 +37,17 @@ class FakeModelClient:
         *,
         model: str,
         prompt: Prompt,
-        content: str,
+        content: str | FileQuestion,
         output_type: type[Output],
         effort: Effort,
     ) -> Output:
         """Record the question and return the next answer as output_type."""
-        self.questions.append(Question(model, prompt, content, effort))
+        if isinstance(content, FileQuestion):
+            question = Question(model, prompt, content.text, effort, about_file=content)
+        else:
+            question = Question(model, prompt, content, effort)
+
+        self.questions.append(question)
 
         if self.is_hanging:
             await asyncio.Event().wait()

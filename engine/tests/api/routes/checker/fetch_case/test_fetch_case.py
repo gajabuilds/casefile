@@ -6,9 +6,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from casefile.api.app import create_app
-from casefile.case import NewCase
+from casefile.case import DocumentCheck, NewCase
 from casefile.store.repository.case import create_case
-from casefile.store.repository.document import create_document
+from casefile.store.repository.document import create_document, save_document_check
 from tests.saved_pipelines import GROUPED_DOCUMENTS, save_approved_pipeline, save_case
 from tests.uploads import make_new_document
 
@@ -41,9 +41,11 @@ async def test_returns_200_with_the_case_as_it_was_started() -> None:
     }
 
 
-async def test_lists_what_the_customer_uploaded_without_where_the_file_is_kept() -> None:
+async def test_lists_each_upload_and_its_check_without_where_the_file_is_kept() -> None:
     case = await save_case()
     document = await create_document(make_new_document(case.case_id, "passport"))
+    check = DocumentCheck(status="wrong_document", looks_like="iqama")
+    await save_document_check(document.document_id, check)
 
     response = await get_case_response(case.case_id)
 
@@ -57,6 +59,8 @@ async def test_lists_what_the_customer_uploaded_without_where_the_file_is_kept()
             "sizeBytes": document.size_bytes,
             "pageCount": 1,
             "uploadedAt": uploaded_at,
+            "status": "wrong_document",
+            "looksLike": "iqama",
         }
     ]
 

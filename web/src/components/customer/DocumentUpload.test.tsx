@@ -47,7 +47,31 @@ describe("DocumentUpload", () => {
 
     expect(screen.getByText("iqama.pdf")).toBeInTheDocument();
     expect(screen.getByText(/^PDF · 2 pages/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirmed")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace Iqama" })).toBeEnabled();
+  });
+
+  it("marks a file with a problem, and says how to fix it until another is sent", () => {
+    const unreadable = { ...UPLOADED_IQAMA, status: "unreadable" as const };
+    const { rerender } = renderWithProviders(
+      <DocumentUpload
+        name="Iqama"
+        uploaded={unreadable}
+        state={NOT_UPLOADING}
+        onUpload={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Upload a clearer photo or scan");
+    expect(screen.getByLabelText("Needs another file")).toBeInTheDocument();
+
+    const state = { isUploading: true, failure: null };
+    rerender(
+      <DocumentUpload name="Iqama" uploaded={unreadable} state={state} onUpload={vi.fn()} />,
+    );
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("can't be sent twice while a file is on its way", () => {
@@ -60,11 +84,12 @@ describe("DocumentUpload", () => {
     expect(screen.getByRole("button", { name: "Uploading… Iqama" })).toBeDisabled();
   });
 
-  it("keeps showing the earlier file when its replacement is refused", () => {
+  it("keeps showing the earlier file when its replacement is refused, with only the refusal", () => {
     const state = { isUploading: false, failure: "This file is empty. Choose another one." };
+    const unreadable = { ...UPLOADED_IQAMA, status: "unreadable" as const };
 
     renderWithProviders(
-      <DocumentUpload name="Iqama" uploaded={UPLOADED_IQAMA} state={state} onUpload={vi.fn()} />,
+      <DocumentUpload name="Iqama" uploaded={unreadable} state={state} onUpload={vi.fn()} />,
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("This file is empty");

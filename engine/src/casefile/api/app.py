@@ -25,6 +25,7 @@ from casefile.api.routes.checker.start_case import route as start_case
 from casefile.api.routes.checker.upload_document import route as upload_document
 from casefile.store.database import connection
 from casefile.store.database.connection import engine
+from casefile.store.repository.document import stop_unfinished_checks
 from casefile.store.repository.pipeline import stop_unfinished_work
 from casefile.tracing import (
     current_trace_id,
@@ -74,6 +75,7 @@ async def prepare_database(app: FastAPI) -> AsyncGenerator[None]:
     # The repository imports its tables, which registers them with create_tables().
     await connection.create_tables()
     await stop_unfinished_work()
+    await stop_unfinished_checks()
     yield
 
 

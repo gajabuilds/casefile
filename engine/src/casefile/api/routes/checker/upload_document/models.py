@@ -20,4 +20,4 @@ class UploadDocumentRequest(BaseModel):
 
 
 class UploadDocumentResponse(CaseDocument):
-    """The upload as saved. It is the one that counts until the customer replaces it."""
+    """The upload as saved, being checked. It is the one that counts until it is replaced."""

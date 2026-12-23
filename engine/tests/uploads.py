@@ -1,4 +1,7 @@
-"""Files a customer might upload, made in memory: real PDFs, and the start of a JPG and a PNG."""
+"""Files a customer might upload, made in memory: real PDFs, and the start of a JPG and a PNG.
+
+Also what the model answers about a file that is the right one, whole and readable.
+"""
 
 from io import BytesIO
 
@@ -6,12 +9,17 @@ from fastapi import UploadFile
 from pypdf import PdfWriter
 
 from casefile.case import NewDocument
+from casefile.checker.confirm_document.schema import DocumentVerdict
 
 PAGE_SIZE = 200
 
 # Only the first bytes: enough to say what kind of file it is, which is all step 1 looks at.
 JPG = b"\xff\xd8\xff\xe0 specimen photo"
 PNG = b"\x89PNG\r\n\x1a\n specimen photo"
+
+RIGHT_DOCUMENT = DocumentVerdict(
+    is_readable=True, is_right_document=True, is_complete=True, looks_like=0
+)
 
 
 def make_pdf(pages: int = 1, *, user_password: str = "", owner_password: str = "") -> bytes:

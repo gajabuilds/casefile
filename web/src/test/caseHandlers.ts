@@ -30,7 +30,7 @@ export const SPECIMEN_CASE: FetchCaseResponse = {
   documents: [],
 };
 
-/** The test customer's Iqama, uploaded as a two-page PDF. */
+/** The test customer's Iqama, uploaded as a two-page PDF and confirmed. */
 export const UPLOADED_IQAMA: CaseDocument = {
   documentId: "doc_01JFSYNTHETICSPECIMEN0000",
   type: "iqama",
@@ -39,7 +39,12 @@ export const UPLOADED_IQAMA: CaseDocument = {
   sizeBytes: 48_000,
   pageCount: 2,
   uploadedAt: "2026-12-23T09:30:00Z",
+  status: "confirmed",
+  looksLike: null,
 };
+
+/** The same upload while the engine still looks at it, as uploading answers. */
+export const CHECKING_IQAMA: CaseDocument = { ...UPLOADED_IQAMA, status: "checking" };
 
 /** A bank statement for every customer, a national ID for citizens, an Iqama for residents. */
 export const GROUPED_RULE_SET: RuleSet = {
@@ -88,7 +93,7 @@ export const caseHandlers = [
     return HttpResponse.json(SPECIMEN_CASE, { headers: TRACE_HEADERS });
   }),
   http.post(DOCUMENTS_PATH, () => {
-    return HttpResponse.json(UPLOADED_IQAMA, { status: 201, headers: TRACE_HEADERS });
+    return HttpResponse.json(CHECKING_IQAMA, { status: 202, headers: TRACE_HEADERS });
   }),
 ];
 
@@ -137,7 +142,7 @@ export function uploadRecords(onRequest: (form: Record<string, string>) => void)
   return http.post(DOCUMENTS_PATH, async ({ request }) => {
     const fields = new URLSearchParams(await request.text());
     onRequest(Object.fromEntries(fields));
-    return HttpResponse.json(UPLOADED_IQAMA, { status: 201, headers: TRACE_HEADERS });
+    return HttpResponse.json(CHECKING_IQAMA, { status: 202, headers: TRACE_HEADERS });
   });
 }
 
@@ -152,6 +157,6 @@ export function uploadAnswers(status: number, body: JsonBodyType) {
 export function uploadNeverAnswers() {
   return http.post(DOCUMENTS_PATH, async () => {
     await delay("infinite");
-    return HttpResponse.json(UPLOADED_IQAMA);
+    return HttpResponse.json(CHECKING_IQAMA);
   });
 }

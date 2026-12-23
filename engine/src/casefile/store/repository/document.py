@@ -3,11 +3,14 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 
-from casefile.case import NewDocument, UploadedDocument
+from casefile.case import DocumentCheck, DocumentStatus, NewDocument, UploadedDocument
 from casefile.store.database import connection
 from casefile.store.database.tables.documents import documents
+
+CHECKING: DocumentStatus = "checking"
+CHECK_FAILED: DocumentStatus = "check_failed"
 
 # Every column an UploadedDocument is read from, under the names its fields have.
 DOCUMENT_COLUMNS = (
@@ -20,20 +23,24 @@ DOCUMENT_COLUMNS = (
     documents.c.size_bytes,
     documents.c.page_count,
     documents.c.uploaded_at,
+    documents.c.status,
+    documents.c.looks_like,
 )
 
 
 async def create_document(new_document: NewDocument) -> UploadedDocument:
-    """Record a customer's upload, beside any earlier one of the same document."""
+    """Record a customer's upload, being checked, beside any earlier one of the same document."""
     document = UploadedDocument(
         **new_document.model_dump(),
         document_id=f"doc_{uuid4().hex}",
         uploaded_at=datetime.now(UTC),
+        status=CHECKING,
     )
     row = {
         **new_document.model_dump(),
         "id": document.document_id,
         "uploaded_at": document.uploaded_at,
+        "status": document.status,
     }
 
     async with connection.engine.begin() as database:
@@ -60,3 +67,21 @@ async def list_documents(case_id: str) -> list[UploadedDocument]:
         newest[row["type"]] = UploadedDocument.model_validate(dict(row))
 
     return list(newest.values())
+
+
+async def save_document_check(document_id: str, check: DocumentCheck) -> None:
+    """Save what Confirm document says about an upload."""
+    save_check = update(documents).where(documents.c.id == document_id).values(check.model_dump())
+
+    async with connection.engine.begin() as database:
+        await database.execute(save_check)
+
+
+async def stop_unfinished_checks() -> None:
+    """Mark checks a restart cut short as failed, so no customer waits on one forever."""
+    stop_checks = (
+        update(documents).where(documents.c.status == CHECKING).values(status=CHECK_FAILED)
+    )
+
+    async with connection.engine.begin() as database:
+        await database.execute(stop_checks)

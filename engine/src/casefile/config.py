@@ -15,7 +15,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://casefile:casefile@localhost:5433/casefile"
 
-    # The model for small, quick checks, as a LiteLLM name: "provider/model".
+    # The model for small, quick checks, as a LiteLLM name: "provider/model". It looks at customers'
+    # files too, so it must read PDFs and photos. DeepSeek reads no PDF.
     model_small: str = "anthropic/claude-haiku-5-5"
 
     # The model for the main reading and writing steps, such as planning the research.
@@ -73,10 +74,16 @@ class Settings(BaseSettings):
     # requirement is listed as having no check.
     draft_retries: int = 1
     # File safety's limits on a customer's upload. The size fits a phone's photo or a scan of a few
-    # pages. The steps after read every page with a model, so the page limit keeps the cost
+    # pages. A photo's is lower: Claude takes one of at most 10 MB as sent, and sending makes it a
+    # third bigger. The steps after read every page with a model, so the page limit keeps the cost
     # bounded; a long bank statement is about this many pages.
     upload_max_megabytes: int = 10
+    photo_max_megabytes: int = 7
     upload_max_pages: int = 20
+
+    # How long Confirm document may take to look at a file, while the customer watches its row. It
+    # is one small model call; past this the check has failed, and they upload the file again.
+    confirm_timeout_seconds: float = 60
     # Where the engine keeps files: the saved copy of each page, and what customers upload. A
     # relative path is inside the folder the engine runs in.
     file_store_path: Path = Path("files")

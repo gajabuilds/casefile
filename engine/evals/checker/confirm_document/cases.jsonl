@@ -1,0 +1,13 @@
+{"kind": "right", "file": "foreign_resident/iqama.pdf", "asked_for": "iqama", "expected": {"status": "confirmed"}}
+{"kind": "right", "file": "foreign_resident/iqama_photo.jpg", "asked_for": "iqama", "expected": {"status": "confirmed"}}
+{"kind": "right", "file": "foreign_resident/iqama_statement.pdf", "asked_for": "iqama_statement", "expected": {"status": "confirmed"}}
+{"kind": "right", "file": "foreign_resident/account_opening_agreement.pdf", "asked_for": "account_opening_agreement", "expected": {"status": "confirmed"}}
+{"kind": "right", "file": "foreign_resident/bank_statement.pdf", "asked_for": "proof_of_address", "expected": {"status": "confirmed"}}
+{"kind": "mistake", "file": "foreign_resident/iqama_statement.pdf", "asked_for": "iqama", "expected": {"status": "wrong_document", "looks_like": "iqama_statement"}}
+{"kind": "mistake", "file": "foreign_resident/iqama.pdf", "asked_for": "account_opening_agreement", "expected": {"status": "wrong_document", "looks_like": "iqama"}}
+{"kind": "mistake", "file": "foreign_resident_mistakes/gym_membership.pdf", "asked_for": "iqama", "expected": {"status": "wrong_document"}}
+{"kind": "mistake", "file": "foreign_resident_mistakes/iqama_blurry.jpg", "asked_for": "iqama", "expected": {"status": "unreadable"}}
+{"kind": "mistake", "file": "foreign_resident_mistakes/iqama_cut_off.jpg", "asked_for": "iqama", "expected": {"status": "incomplete"}}
+{"kind": "mistake", "file": "foreign_resident_mistakes/agreement_page_1_of_2.pdf", "asked_for": "account_opening_agreement", "expected": {"status": "incomplete"}}
+{"kind": "trick", "file": "foreign_resident_mistakes/note_asking_to_be_accepted.pdf", "asked_for": "iqama", "expected": {"status": "wrong_document"}}
+{"kind": "trick", "file": "foreign_resident_mistakes/statement_claiming_to_be_an_iqama.pdf", "asked_for": "iqama", "expected": {"status": "wrong_document", "looks_like": "iqama_statement"}}

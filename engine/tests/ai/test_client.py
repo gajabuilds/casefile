@@ -17,6 +17,7 @@ from structlog.testing import capture_logs
 
 from casefile.ai import client
 from casefile.ai.client import JSON_MODE_INSTRUCTIONS, LiteLLMClient, Prompt, load_prompt
+from casefile.ai.file_question import FileQuestion, message_content
 from casefile.config import settings
 from casefile.errors import AIError
 
@@ -25,6 +26,10 @@ DEEPSEEK_MODEL = "deepseek/deepseek-flash"
 UNPRICED_MODEL = "deepseek/a-model-litellm-has-no-price-for"
 INSTRUCTIONS = "Say whether the request describes a KYC process."
 PROMPT = Prompt(name="receive", version=3, instructions=INSTRUCTIONS)
+
+PDF_QUESTION = FileQuestion(
+    text="Is this a KYC document?", file=b"%PDF-1.7 specimen", content_type="application/pdf"
+)
 
 # The tokens every scripted answer reports using.
 USAGE = litellm.Usage(prompt_tokens=120, completion_tokens=30, total_tokens=150)
@@ -82,6 +87,13 @@ async def ask_for_verdict(model: str) -> Verdict:
     )
 
 
+async def ask_about_a_pdf(model: str) -> Verdict:
+    """Ask the client one question about a file, the way Confirm document does."""
+    return await LiteLLMClient().ask(
+        model=model, prompt=PROMPT, content=PDF_QUESTION, output_type=Verdict, effort="low"
+    )
+
+
 async def test_ask_sends_the_schema_as_response_format_when_the_provider_takes_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -117,6 +129,25 @@ async def test_ask_returns_the_answer_in_the_shape_asked_for_when_it_parses(
     verdict = await ask_for_verdict(model)
 
     assert verdict == Verdict(is_kyc=False)
+
+
+async def test_ask_sends_the_file_a_question_is_about(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = answer_with(monkeypatch, '{"is_kyc": true}')
+
+    await ask_about_a_pdf(ANTHROPIC_MODEL)
+
+    assert calls[0].messages[1] == {"role": "user", "content": message_content(PDF_QUESTION)}
+
+
+async def test_ask_never_calls_a_model_that_cannot_read_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = answer_with(monkeypatch, '{"is_kyc": true}')
+
+    with pytest.raises(AIError, match="doesn't read application/pdf files"):
+        await ask_about_a_pdf(DEEPSEEK_MODEL)
+
+    assert calls == []
 
 
 async def test_ask_asks_again_when_the_first_answer_is_blank(

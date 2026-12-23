@@ -1,8 +1,14 @@
-"""Tests for the document repository: recording uploads, and the newest of each document."""
+"""Tests for the document repository: uploads, the newest of each, and what their checks say."""
 
 import pytest
 
-from casefile.store.repository.document import create_document, list_documents
+from casefile.case import DocumentCheck
+from casefile.store.repository.document import (
+    create_document,
+    list_documents,
+    save_document_check,
+    stop_unfinished_checks,
+)
 from tests.saved_pipelines import save_case
 from tests.uploads import make_new_document
 
@@ -15,6 +21,7 @@ async def test_list_documents_returns_an_upload_as_it_was_recorded() -> None:
     document = await create_document(make_new_document(case.case_id, "passport"))
 
     assert document.document_id.startswith("doc_")
+    assert document.status == "checking"
     assert await list_documents(case.case_id) == [document]
 
 
@@ -37,3 +44,27 @@ async def test_list_documents_leaves_out_another_cases_uploads() -> None:
     await create_document(make_new_document(other_case.case_id, "passport"))
 
     assert await list_documents(case.case_id) == []
+
+
+async def test_save_document_check_saves_it_on_that_upload_only() -> None:
+    case = await save_case()
+    passport = await create_document(make_new_document(case.case_id, "passport"))
+    iqama = await create_document(make_new_document(case.case_id, "iqama"))
+    check = DocumentCheck(status="wrong_document", looks_like="iqama")
+
+    await save_document_check(passport.document_id, check)
+
+    checked = passport.model_copy(update=check.model_dump())
+    assert await list_documents(case.case_id) == [checked, iqama]
+
+
+async def test_stop_unfinished_checks_fails_only_those_still_running() -> None:
+    case = await save_case()
+    passport = await create_document(make_new_document(case.case_id, "passport"))
+    await save_document_check(passport.document_id, DocumentCheck(status="confirmed"))
+    await create_document(make_new_document(case.case_id, "iqama"))
+
+    await stop_unfinished_checks()
+
+    statuses = {found.type: found.status for found in await list_documents(case.case_id)}
+    assert statuses == {"passport": "confirmed", "iqama": "check_failed"}

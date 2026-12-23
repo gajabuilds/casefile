@@ -9,6 +9,7 @@ from casefile.errors import InputError
 from tests.uploads import JPG, PNG, make_file, make_pdf
 
 MAX_BYTES = settings.upload_max_megabytes * BYTES_PER_MEGABYTE
+MAX_PHOTO_BYTES = settings.photo_max_megabytes * BYTES_PER_MEGABYTE
 MAX_PAGES = settings.upload_max_pages
 
 
@@ -40,8 +41,18 @@ async def test_receive_file_refuses_an_empty_file() -> None:
         await receive_file(make_file(b""))
 
 
-async def test_receive_file_takes_a_file_at_the_size_limit_and_refuses_one_byte_more() -> None:
-    at_the_limit = PNG.ljust(MAX_BYTES, b"\0")
+async def test_receive_file_takes_a_photo_at_its_size_limit_and_refuses_one_byte_more() -> None:
+    at_the_limit = PNG.ljust(MAX_PHOTO_BYTES, b"\0")
+
+    received = await receive_file(make_file(at_the_limit))
+
+    assert len(received.content) == MAX_PHOTO_BYTES
+    with pytest.raises(InputError, match=f"photo is over {settings.photo_max_megabytes} MB"):
+        await receive_file(make_file(at_the_limit + b"\0"))
+
+
+async def test_receive_file_takes_a_pdf_at_the_size_limit_and_refuses_one_byte_more() -> None:
+    at_the_limit = make_pdf().ljust(MAX_BYTES, b"\n")
 
     received = await receive_file(make_file(at_the_limit))
 

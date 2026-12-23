@@ -6,7 +6,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from casefile.case import Case, CaseStatus, ContentType, UploadedDocument
+from casefile.case import Case, CaseStatus, ContentType, DocumentStatus, UploadedDocument
 
 
 class FetchCaseRequest(BaseModel):
@@ -16,7 +16,7 @@ class FetchCaseRequest(BaseModel):
 
 
 class CaseDocument(BaseModel):
-    """One file the customer uploaded: which document it is, and what they called the file."""
+    """One file the customer uploaded: which document it is for, and what its check says."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -28,6 +28,10 @@ class CaseDocument(BaseModel):
     size_bytes: int
     page_count: int
     uploaded_at: datetime
+    # checking until the AI has looked at the file. Only a confirmed file counts as done.
+    status: DocumentStatus
+    # For a wrong_document: the name of the customer's other document it looks like, if any.
+    looks_like: str | None
 
     @classmethod
     def from_document(cls, document: UploadedDocument) -> Self:
@@ -40,6 +44,8 @@ class CaseDocument(BaseModel):
             size_bytes=document.size_bytes,
             page_count=document.page_count,
             uploaded_at=document.uploaded_at,
+            status=document.status,
+            looks_like=document.looks_like,
         )
 
 

@@ -71,6 +71,21 @@ async def test_save_bytes_saves_the_file_unchanged_in_its_folders(tmp_path: Path
     assert (tmp_path / "uploads/case_test/file.pdf").read_bytes() == content
 
 
+async def test_read_bytes_returns_the_file_unchanged(tmp_path: Path) -> None:
+    store = LocalFileStore(tmp_path)
+    content = b"%PDF-1.7\r\n\x00\xff"
+    await store.save_bytes("uploads/case_test/file.pdf", content)
+
+    assert await store.read_bytes("uploads/case_test/file.pdf") == content
+
+
+async def test_read_bytes_raises_when_no_file_is_saved_at_the_path(tmp_path: Path) -> None:
+    store = LocalFileStore(tmp_path)
+
+    with pytest.raises(FileNotFoundError):
+        await store.read_bytes("uploads/case_test/file.pdf")
+
+
 def test_upload_path_gives_every_upload_its_own_file_in_its_cases_folder() -> None:
     first = upload_path("case_one", "application/pdf")
     second = upload_path("case_one", "application/pdf")

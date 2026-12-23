@@ -34,6 +34,10 @@ class FileStore(Protocol):
         """Save content as a file at path, replacing any file already there."""
         ...
 
+    async def read_bytes(self, path: str) -> bytes:
+        """Return the content of the file at path. Raises FileNotFoundError when there is none."""
+        ...
+
 
 class LocalFileStore:
     """The FileStore the running engine uses: a folder on disk."""
@@ -59,6 +63,13 @@ class LocalFileStore:
 
         # Writing a file blocks, so it runs in a thread and the engine keeps answering requests.
         await asyncio.to_thread(write_file, file_path, content)
+
+    async def read_bytes(self, path: str) -> bytes:
+        """Return the content of the file at path under the root."""
+        file_path = self.root / path
+
+        # Reading blocks too, and an upload can be several megabytes.
+        return await asyncio.to_thread(file_path.read_bytes)
 
 
 def page_copy_path(pipeline_id: str, url: str) -> str:

@@ -17,12 +17,14 @@ type CaseDocumentsProps = {
 
 /** The documents a customer needs, each with what it must be or show, and its upload. */
 export function CaseDocuments({ documents, uploaded, states, onUpload }: CaseDocumentsProps) {
-  const isComplete = uploaded.length === documents.length;
+  // A file counts once the check confirms it: a wrong or blurry one still has to be replaced.
+  const confirmed = uploaded.filter((file) => file.status === "confirmed");
+  const isComplete = confirmed.length === documents.length;
 
   return (
     <div className="flex flex-col gap-6">
       {isComplete ? (
-        <Callout tone="pass" title="All your documents are uploaded">
+        <Callout tone="pass" title="We have all your documents">
           <p>There&apos;s nothing more to do for now. You can still replace one.</p>
         </Callout>
       ) : (
@@ -40,7 +42,7 @@ export function CaseDocuments({ documents, uploaded, states, onUpload }: CaseDoc
             Your documents
           </h2>
           <p aria-live="polite" className="text-small text-muted">
-            {uploaded.length} of {documents.length} uploaded
+            {confirmed.length} of {documents.length} confirmed
           </p>
         </div>
 

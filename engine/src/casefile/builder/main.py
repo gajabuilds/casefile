@@ -13,12 +13,10 @@ kept, and the admin asks for the rules again. Last, the admin edits the rules, b
 and approves the pipeline, which locks it.
 """
 
-from collections.abc import Awaitable, Callable
-from typing import Protocol
-
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.api.routes.builder.update_rules.models import UpdateRulesRequest
 from casefile.api.routes.builder.update_sources.models import UpdateSourcesRequest
+from casefile.background import TaskRunner
 from casefile.builder.approve.main import apply_rule_edits, ensure_ready_to_approve
 from casefile.builder.draft_rules.main import draft_rules
 from casefile.builder.extract_requirements.main import extract_requirements
@@ -53,19 +51,6 @@ from casefile.store.repository.pipeline import (
     save_research_failure,
     save_reviewed_research,
 )
-
-
-class TaskRunner(Protocol):
-    """Runs work after the caller has its answer. FastAPI's BackgroundTasks is one."""
-
-    def add_task[**Params](
-        self,
-        func: Callable[Params, Awaitable[None]],
-        *args: Params.args,
-        **kwargs: Params.kwargs,
-    ) -> None:
-        """Run func(*args, **kwargs) once the caller has its answer."""
-        ...
 
 
 async def setup_pipeline(request: PipelineRequest, background_tasks: TaskRunner) -> Pipeline:

@@ -17,6 +17,12 @@ from litellm.exceptions import ModelNotMappedError
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict
 
+from casefile.ai.file_question import (
+    FileQuestion,
+    MessagePart,
+    ensure_model_reads,
+    message_content,
+)
 from casefile.config import settings
 from casefile.errors import AIError
 from casefile.tracing import log
@@ -39,6 +45,9 @@ JSON_MODE_INSTRUCTIONS = (
 
 # A prompt file's first line, such as "<!-- version: 4 -->": the version its calls are traced with.
 VERSION_LINE = re.compile(r"<!-- version: (\d+) -->")
+
+# One message to the model, in the shape LiteLLM takes: who says it, and what it says.
+type Message = dict[str, str | list[MessagePart]]
 
 tracer = trace.get_tracer(__name__)
 
@@ -87,7 +96,7 @@ class ModelClient(Protocol):
         *,
         model: str,
         prompt: Prompt,
-        content: str,
+        content: str | FileQuestion,
         output_type: type[Output],
         effort: Effort,
     ) -> Output:
@@ -103,17 +112,19 @@ class LiteLLMClient:
         *,
         model: str,
         prompt: Prompt,
-        content: str,
+        content: str | FileQuestion,
         output_type: type[Output],
         effort: Effort,
     ) -> Output:
         """Send the prompt and the content; return the answer as output_type."""
-        messages = [
+        ensure_model_reads(model, content)
+
+        messages: list[Message] = [
             {
                 "role": "system",
                 "content": instructions_for(model, prompt.instructions, output_type),
             },
-            {"role": "user", "content": content},
+            {"role": "user", "content": message_content(content)},
         ]
         response_format = response_format_for(model, output_type)
         attempts = 1 + settings.model_retries
@@ -170,7 +181,7 @@ def response_format_for(
 
 async def complete(
     label: CallLabel,
-    messages: list[dict[str, str]],
+    messages: list[Message],
     *,
     response_format: type[BaseModel] | dict[str, str],
     effort: Effort,

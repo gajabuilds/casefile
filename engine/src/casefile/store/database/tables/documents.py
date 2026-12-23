@@ -20,4 +20,7 @@ documents = Table(
     Column("size_bytes", Integer, nullable=False),
     Column("page_count", Integer, nullable=False),
     Column("uploaded_at", DateTime(timezone=True), nullable=False),
+    # Where Confirm document stands on it, and which other document a wrong one looks like.
+    Column("status", String, nullable=False),
+    Column("looks_like", String),
 )

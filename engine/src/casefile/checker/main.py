@@ -1,22 +1,28 @@
 """The checker's entry points: every action the API can ask the checker for.
 
 So far a customer can start a case and upload their documents, which is step 1 of the Flow 2
-diagram. Checking the documents, the steps after it, comes next. Like the builder, each step has
-its own folder.
+diagram. Step 2, Confirm document, then looks at each file in the background, so the customer
+hears within seconds when it is the wrong one. Reading the documents' facts, the step after it,
+comes next. Like the builder, each step has its own folder.
 """
 
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
-from casefile.case import Case, NewCase, NewDocument, UploadedDocument
+from casefile.background import TaskRunner
+from casefile.case import Case, DocumentCheck, NewCase, NewDocument, UploadedDocument
+from casefile.checker.confirm_document.main import confirm_document
 from casefile.checker.receive.main import receive_file
-from casefile.errors import ConflictError, InputError
+from casefile.errors import AIError, ConflictError, InputError
 from casefile.pipeline import Pipeline
 from casefile.rules.rule import DocumentType
 from casefile.store import file_store
 from casefile.store.file_store import upload_path
 from casefile.store.repository.case import create_case, get_case
-from casefile.store.repository.document import create_document
+from casefile.store.repository.document import create_document, save_document_check
 from casefile.store.repository.pipeline import get_pipeline
+from casefile.tracing import log
+
+CHECK_FAILED = DocumentCheck(status="check_failed")
 
 
 async def start_case(request: StartCaseRequest) -> Case:
@@ -31,14 +37,18 @@ async def start_case(request: StartCaseRequest) -> Case:
     return await create_case(new_case)
 
 
-async def upload_document(case_id: str, request: UploadDocumentRequest) -> UploadedDocument:
-    """Step 1, Receive request: save a customer's file for one of the documents they need.
+async def upload_document(
+    case_id: str, request: UploadDocumentRequest, background_tasks: TaskRunner
+) -> UploadedDocument:
+    """Save a customer's file for one of the documents they need, and start checking it.
 
     A second file for the same document takes the first one's place. The first is kept.
     """
+    # 1. Receive request: the customer must be asked for the document, and the file must be safe.
     case = await get_case(case_id)
     pipeline = await get_pipeline(case.pipeline_id)
-    ensure_asked_for(request.type, case, approved_documents(pipeline))
+    asked_for = documents_of(case, approved_documents(pipeline))
+    ensure_asked_for(request.type, case, asked_for)
     received = await receive_file(request.file)
 
     # The file first: a record must never point to a file that isn't there.
@@ -54,7 +64,30 @@ async def upload_document(case_id: str, request: UploadDocumentRequest) -> Uploa
         size_bytes=len(received.content),
         page_count=received.page_count,
     )
-    return await create_document(new_document)
+    document = await create_document(new_document)
+
+    # 2. Confirm document, in the background: it takes a few seconds, and the customer polls.
+    background_tasks.add_task(check_document, document, asked_for)
+    return document
+
+
+async def check_document(document: UploadedDocument, asked_for: list[DocumentType]) -> None:
+    """Confirm a saved upload, then save what the check says, or that it failed."""
+    document_id = document.document_id
+
+    try:
+        check = await confirm_document(document, asked_for)
+    except AIError as error:
+        log.warning("checker.confirm_failed", document_id=document_id, reason=str(error))
+        await save_document_check(document_id, CHECK_FAILED)
+        return
+    except Exception:
+        # No caller waits on background work, so this is where its bugs are handled: save that
+        # the check failed, so the customer isn't left waiting, then raise so the server logs it.
+        await save_document_check(document_id, CHECK_FAILED)
+        raise
+
+    await save_document_check(document_id, check)
 
 
 def approved_documents(pipeline: Pipeline) -> list[DocumentType]:
@@ -92,13 +125,16 @@ def ensure_something_to_upload(customer_groups: list[str], documents: list[Docum
         raise InputError(message)
 
 
-def ensure_asked_for(document_type: str, case: Case, documents: list[DocumentType]) -> None:
-    """Raise InputError unless this customer is asked for the document, by its name."""
-    asked_for = [
-        document.name for document in documents if is_uploaded_by(document, case.customer_groups)
-    ]
+def documents_of(case: Case, documents: list[DocumentType]) -> list[DocumentType]:
+    """The documents this case's customer is asked for."""
+    return [document for document in documents if is_uploaded_by(document, case.customer_groups)]
 
-    if document_type not in asked_for:
+
+def ensure_asked_for(document_type: str, case: Case, asked_for: list[DocumentType]) -> None:
+    """Raise InputError unless this customer is asked for the document, by its name."""
+    names = [document.name for document in asked_for]
+
+    if document_type not in names:
         message = f"case {case.case_id}: this customer isn't asked for a document {document_type}"
         raise InputError(message)
 

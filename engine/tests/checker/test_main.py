@@ -1,4 +1,7 @@
-"""Tests for the checker's entry points: a customer starts a case, and uploads documents."""
+"""Tests for the checker's entry points: a customer starts a case, and uploads documents.
+
+No test calls a model: each upload's check gets a canned answer.
+"""
 
 from pathlib import Path
 
@@ -7,9 +10,11 @@ import pytest
 from casefile.api.routes.checker.start_case.models import StartCaseRequest
 from casefile.api.routes.checker.upload_document.models import UploadDocumentRequest
 from casefile.checker.main import start_case, upload_document
-from casefile.errors import ConflictError, InputError, NotFoundError
+from casefile.errors import AIError, ConflictError, InputError, NotFoundError
 from casefile.store.repository.case import get_case
 from tests.factories import PASSPORT
+from tests.fakes.model_client import FakeModelClient
+from tests.fakes.task_runner import FakeTaskRunner
 from tests.saved_pipelines import (
     GROUPED_DOCUMENTS,
     IQAMA,
@@ -18,7 +23,7 @@ from tests.saved_pipelines import (
     save_case,
     save_drafted_pipeline,
 )
-from tests.uploads import PNG, make_file, make_pdf
+from tests.uploads import PNG, RIGHT_DOCUMENT, make_file, make_pdf
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -92,7 +97,9 @@ async def test_upload_document_keeps_the_file_and_records_it_on_the_case(
     page_count = 2
     content = make_pdf(page_count)
 
-    document = await upload_document(case.case_id, make_upload("passport", content))
+    document = await upload_document(
+        case.case_id, make_upload("passport", content), FakeTaskRunner()
+    )
 
     assert (saved_files / document.file_path).read_bytes() == content
     assert document.file_name == "scan.pdf"
@@ -106,9 +113,11 @@ async def test_upload_document_replaces_the_one_before_and_keeps_its_file(
     saved_files: Path,
 ) -> None:
     case = await save_case()
-    first = await upload_document(case.case_id, make_upload("passport", make_pdf()))
+    first = await upload_document(
+        case.case_id, make_upload("passport", make_pdf()), FakeTaskRunner()
+    )
 
-    second = await upload_document(case.case_id, make_upload("passport", PNG))
+    second = await upload_document(case.case_id, make_upload("passport", PNG), FakeTaskRunner())
 
     assert (await get_case(case.case_id)).documents == [second]
     assert (saved_files / first.file_path).exists()
@@ -117,7 +126,7 @@ async def test_upload_document_replaces_the_one_before_and_keeps_its_file(
 async def test_upload_document_takes_a_document_only_the_customers_group_needs() -> None:
     case = await save_case("Foreign residents")
 
-    document = await upload_document(case.case_id, make_upload("iqama", PNG))
+    document = await upload_document(case.case_id, make_upload("iqama", PNG), FakeTaskRunner())
 
     assert document.type == "iqama"
 
@@ -129,7 +138,7 @@ async def test_upload_document_refuses_one_this_customer_is_not_asked_for(
     case = await save_case("Employees")
 
     with pytest.raises(InputError, match="isn't asked for"):
-        await upload_document(case.case_id, make_upload(document_type, PNG))
+        await upload_document(case.case_id, make_upload(document_type, PNG), FakeTaskRunner())
 
     assert list(saved_files.iterdir()) == []
 
@@ -138,7 +147,9 @@ async def test_upload_document_saves_nothing_when_the_file_is_refused(saved_file
     case = await save_case()
 
     with pytest.raises(InputError, match="Only PDF, JPG and PNG"):
-        await upload_document(case.case_id, make_upload("passport", b"a Word file"))
+        await upload_document(
+            case.case_id, make_upload("passport", b"a Word file"), FakeTaskRunner()
+        )
 
     assert (await get_case(case.case_id)).documents == []
     assert list(saved_files.iterdir()) == []
@@ -146,7 +157,77 @@ async def test_upload_document_saves_nothing_when_the_file_is_refused(saved_file
 
 async def test_upload_document_raises_when_no_case_has_the_id() -> None:
     with pytest.raises(NotFoundError):
-        await upload_document("case_missing", make_upload("passport", PNG))
+        await upload_document("case_missing", make_upload("passport", PNG), FakeTaskRunner())
+
+
+async def test_upload_document_checks_the_file_after_the_customer_has_an_answer(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(RIGHT_DOCUMENT)
+    case = await save_case("Foreign residents")
+    background_tasks = FakeTaskRunner()
+
+    document = await upload_document(case.case_id, make_upload("iqama", PNG), background_tasks)
+
+    assert document.status == "checking"
+    assert fake_model.questions == []
+
+    await background_tasks.run_tasks()
+
+    [checked] = (await get_case(case.case_id)).documents
+    assert checked.status == "confirmed"
+    # The model is told of the documents this customer needs, and no other customer's.
+    assert "passport:" in fake_model.questions[0].content
+    assert "salary_letter:" not in fake_model.questions[0].content
+
+
+async def test_a_replaced_files_check_does_not_change_the_newer_files_result(
+    fake_model: FakeModelClient,
+) -> None:
+    unreadable = RIGHT_DOCUMENT.model_copy(update={"is_readable": False})
+    case = await save_case()
+    first_check = FakeTaskRunner()
+    second_check = FakeTaskRunner()
+    await upload_document(case.case_id, make_upload("passport", PNG), first_check)
+    await upload_document(case.case_id, make_upload("passport", PNG), second_check)
+    fake_model.answers.extend([RIGHT_DOCUMENT, unreadable])
+
+    # The first file's check ends last.
+    await second_check.run_tasks()
+    await first_check.run_tasks()
+
+    [passport] = (await get_case(case.case_id)).documents
+    assert passport.status == "confirmed"
+
+
+async def test_a_check_the_model_never_answers_is_saved_as_failed(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.error = AIError("the model returned no answer in 2 attempts")
+    case = await save_case()
+    background_tasks = FakeTaskRunner()
+    await upload_document(case.case_id, make_upload("passport", PNG), background_tasks)
+
+    await background_tasks.run_tasks()
+
+    [passport] = (await get_case(case.case_id)).documents
+    assert passport.status == "check_failed"
+
+
+async def test_a_check_a_bug_stops_is_saved_as_failed_and_raised(
+    fake_model: FakeModelClient,
+) -> None:
+    # RuntimeError stands in for any bug.
+    fake_model.error = RuntimeError("a bug")
+    case = await save_case()
+    background_tasks = FakeTaskRunner()
+    await upload_document(case.case_id, make_upload("passport", PNG), background_tasks)
+
+    with pytest.raises(RuntimeError):
+        await background_tasks.run_tasks()
+
+    [passport] = (await get_case(case.case_id)).documents
+    assert passport.status == "check_failed"
 
 
 def make_upload(document_type: str, content: bytes) -> UploadDocumentRequest:

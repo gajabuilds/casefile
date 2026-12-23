@@ -53,6 +53,7 @@ async def receive_file(file: UploadFile) -> ReceivedFile:
 
     # A photo is one page.
     if content_type != "application/pdf":
+        ensure_within_photo_limit(content)
         return ReceivedFile(content=content, content_type=content_type, page_count=1)
 
     # Opening a PDF is slow work that blocks, so it runs in a thread.
@@ -78,6 +79,13 @@ async def read_within_size_limit(file: UploadFile) -> bytes:
         raise InputError(message)
 
     return content
+
+
+def ensure_within_photo_limit(content: bytes) -> None:
+    """Raise InputError when a photo is bigger than the model can be sent."""
+    if len(content) > settings.photo_max_megabytes * BYTES_PER_MEGABYTE:
+        message = f"This photo is over {settings.photo_max_megabytes} MB. Upload a smaller one."
+        raise InputError(message)
 
 
 def find_content_type(content: bytes) -> ContentType:
