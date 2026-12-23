@@ -339,7 +339,9 @@ No `PUT`. Errors use the shared error shape below.
 | checker | `POST /cases/{case_id}/documents` | customer uploads the file for one of their documents, named by its `type`; the same `type` again replaces it. Once submitted, only a document with something to fix can be replaced. The AI then looks at the file, in the background: is it the right document, whole and readable? (`202`) |
 | checker | `POST /cases/{case_id}/checks` | customer submits their documents, once every one is confirmed and nothing is left to fix. In the background, the AI reads the facts the rules need from each, then code checks the rules (`202`). The case becomes `needs_fix` when the customer can put something right, or `in_review` for the admin |
 | checker | `GET /cases/{case_id}` | the case: who the customer is, its status and its newest documents, each with the facts read from it, and what the customer has to fix. What is for the admin to decide isn't in it |
-| checker | `POST /cases/{case_id}/decision` | the admin approves or rejects, with a reason |
+| checker | `GET /cases` | admin lists every case, newest first, with what it is for and where it stands |
+| checker | `GET /cases/{case_id}/findings` | admin reads what every rule found the last time the case was checked, with its evidence, and the decision once there is one |
+| checker | `POST /cases/{case_id}/decision` | the admin approves or rejects a case that is `in_review`, with a reason, for good (`201`). The case's status becomes the outcome. The customer sees that, never the reason |
 
 **Naming across the stack**
 

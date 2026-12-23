@@ -47,7 +47,7 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `created_at` | timestamp | |
 | `approved_at` | timestamp, nullable | when the admin approved the pipeline; empty until they do |
 
-This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases`, `documents` and `findings`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
+This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, the drafted rules and their approval. A `name`, the `cost_usd` of the AI calls and the tables below aren't built yet, except `cases`, `documents`, `findings` and `decisions`. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
 
 The `rule_set` holds three lists:
 
@@ -86,7 +86,7 @@ The `rule_set` holds three lists:
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
 
-A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own. Once all are confirmed they submit them: the case is `checking` while the facts are read from each document and the rules are checked. It is then `needs_fix` when the customer can put something right, and they replace those documents, and no others, before they submit again. Otherwise it is `in_review`, for the admin. `check_count`, `updated_at`, `approved` and `rejected` come with the admin's decision.
+A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own. Once all are confirmed they submit them: the case is `checking` while the facts are read from each document and the rules are checked. It is then `needs_fix` when the customer can put something right, and they replace those documents, and no others, before they submit again. Otherwise it is `in_review`, for the admin. Their decision makes it `approved` or `rejected`, for good: no file can be replaced after that. `check_count` and `updated_at` aren't built yet.
 
 **`documents`**: one uploaded file.
 
@@ -126,8 +126,8 @@ A customer who picked the wrong file uploads the right one, and the newest file 
 |---|---|---|
 | `id` | text | `dec_…` |
 | `case_id` | text | unique: one decision per case |
-| `outcome` | text | `approved` or `rejected` |
-| `reason` | text | required |
+| `outcome` | text | `approved` or `rejected`; the case's `status` becomes the same word, in the same transaction |
+| `reason` | text | required, even to approve; only the admin sees it |
 | `decided_at` | timestamp | |
 
 **`jobs`**: slow work waiting for a worker.

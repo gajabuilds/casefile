@@ -49,11 +49,11 @@ web/
     ├── App.tsx               # picks the admin's or the customer's app, by the name it is opened at
     ├── AdminApp.tsx          # the admin's layout and page switcher
     ├── CustomerApp.tsx       # the customer's layout and page switcher
-    ├── pages/                # one file per page: Admin, Pipeline, Customer, Case, Results
+    ├── pages/                # one file per page: Admin, Pipeline, Cases, Results, Customer, Case
     ├── components/           # components used by more than one page: the shell, the theme, the error and loading cards
     │   ├── admin/            # components only the admin's pages use: Admin and Pipeline
     │   ├── customer/         # components only the customer's pages use: Customer and Case
-    │   ├── results/          # components only the Results page uses
+    │   ├── results/          # components only the admin's pages for customers' cases use: Cases and Results
     │   └── ui/               # shadcn/ui components, left as generated
     ├── api/
     │   ├── schema.ts         # generated from the engine, never edited by hand
@@ -77,12 +77,13 @@ web/
         ├── uploadHandlers.ts # swaps for the upload and submit answers
         ├── facts.ts          # facts read on a document, one found and one not
         ├── findings.ts       # what the rules found to fix on a document
+        ├── resultsHandlers.ts # answers for the admin's list of cases, findings and decision
         └── ruleReview.ts     # makeRuleReview(): the admin's review of the rules, as components get it
 ```
 
 `api/builder.ts` and `api/checker.ts` mirror the engine's builder and checker routes, function for function. The builder's rules and approval routes are in `api/rules.ts`, which keeps both files under the size limit.
 
-`pages/` holds the admin's two pages: `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup. Both use `components/admin/`, so the Pipeline page has no folder of its own. It also holds the customer's two: `CustomerPage.tsx`, where the link they were sent starts their case, and `CasePage.tsx`, the documents they need, their uploads, Submit, what was read on each, and what to fix. Both use `components/customer/`. `results/` comes with its page.
+`pages/` holds the admin's four pages. `AdminPage.tsx`, the list of pipelines and the form for a new one, and `PipelinePage.tsx`, one pipeline's setup, both use `components/admin/`. `CasesPage.tsx`, the list of every customer's case, and `ResultsPage.tsx`, what the checks found on one and the admin's decision, both use `components/results/`. It also holds the customer's two: `CustomerPage.tsx`, where the link they were sent starts their case, and `CasePage.tsx`, the documents they need, their uploads, Submit, what was read on each, and what to fix. Both use `components/customer/`.
 
 ## Addresses
 
@@ -90,10 +91,10 @@ One web app serves both people, each at their own address:
 
 | Address | Who | Pages |
 |---|---|---|
-| http://admin.casefile.localhost | the admin | Admin, Pipeline |
+| http://admin.casefile.localhost | the admin | Admin, Pipeline, Cases, Results |
 | http://customer.casefile.localhost | the customer | Customer, Case |
 
-On the admin's address, `?pipeline=pip_…` opens that pipeline's page, so a refresh, a failure or a shared link keeps it open. `AdminApp.tsx` reads the address through `hooks/usePipelineAddress.ts`, and the browser's Back button follows it.
+On the admin's address, `?pipeline=pip_…` opens that pipeline's page, `?page=cases` the list of cases, and `?case=case_…` one case, so a refresh, a failure or a shared link keeps it open. `AdminApp.tsx` reads the address through `hooks/useAdminAddress.ts`, and the browser's Back button follows it.
 
 On the customer's address, `?pipeline=pip_…` is the link the admin sends, the same for every customer. Once a customer starts, `?case=case_…` is their own case. `CustomerApp.tsx` reads both through `hooks/useCustomerAddress.ts`, and shows the page for it. The customer never sees the admin's sidebar or pages, and reads errors in their own words, from `lib/caseErrorMessages.ts`.
 

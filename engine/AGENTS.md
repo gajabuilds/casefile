@@ -24,7 +24,7 @@ engine/
 │       ├── tracing.py         # logging and OpenTelemetry tracing
 │       ├── errors.py          # CasefileError and the shared error codes
 │       ├── pipeline.py        # what a pipeline is: its statuses, research and requirements; shared by every layer
-│       ├── case.py            # what a case is: one customer going through one approved pipeline, with what they uploaded
+│       ├── case.py            # what a case is: one customer going through one approved pipeline, with what they uploaded, what was found and the decision
 │       ├── background.py      # TaskRunner: runs work after the caller has its answer; used by both parts
 │       ├── quote.py           # the quote guardrails: are the model's quoted words in a text, and does a quote stop before its list?
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
@@ -62,8 +62,8 @@ engine/
 │       ├── store/             # the only code that saves and reads data
 │       │   ├── database/      # Postgres
 │       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
-│       │   │   └── tables/    # one module per table, named after it: pipelines.py, cases.py, documents.py, findings.py
-│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py, case.py, document.py, finding.py
+│       │   │   └── tables/    # one module per table, named after it: pipelines.py, cases.py, documents.py, findings.py, decisions.py
+│       │   ├── repository/    # saves and reads records, one module per record: pipeline.py, case.py, document.py, finding.py, decision.py
 │       │   └── file_store.py  # FileStore: saves and reads files, each page's copy and each upload, in a folder
 │       ├── worker.py          # claims queued jobs and runs draft_pipeline or check_case
 │       └── api/               # HTTP layer; nothing else imports it, except request models
