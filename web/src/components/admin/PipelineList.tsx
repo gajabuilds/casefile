@@ -31,6 +31,8 @@ const STATUS_ICONS: Record<Status, LucideIcon> = {
   saving_pages: LoaderCircle,
   extracting: LoaderCircle,
   requirements_ready: ListChecks,
+  drafting: LoaderCircle,
+  draft: ListChecks,
   failed: CircleX,
 };
 
@@ -40,11 +42,13 @@ const STATUS_CLASSES: Record<Status, string> = {
   saving_pages: "bg-review-soft text-review",
   extracting: "bg-review-soft text-review",
   requirements_ready: "bg-pass-soft text-pass",
+  drafting: "bg-review-soft text-review",
+  draft: "bg-pass-soft text-pass",
   failed: "bg-fail-soft text-fail",
 };
 
 // The engine works on a pipeline in these, so its icon spins.
-const WORKING_STATUSES: Status[] = ["researching", "saving_pages", "extracting"];
+const WORKING_STATUSES: Status[] = ["researching", "saving_pages", "extracting", "drafting"];
 
 /** Every pipeline, newest first: what it is for, where it stands, and when it was created. */
 export function PipelineList({ pipelines, onOpenPipeline }: PipelineListProps) {

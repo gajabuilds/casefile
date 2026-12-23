@@ -6,8 +6,10 @@ minute or two, so it runs after the request is saved, in the background, and sav
 on the pipeline. The admin then reviews what research found: plain rules apply their edits. Once
 they confirm, step 3 saves a copy of each page, in the background too. A page it can't save goes
 back to the admin, who removes it or swaps in another link, and confirms again. Once every page is
-saved, step 4 lists what each area's pages require, and step 5 checks those requirements as a
-whole, leaving notes for the admin: still in the background.
+saved, the rest runs by itself, still in the background: step 4 lists what each area's pages
+require, step 5 checks those requirements as a whole, leaving notes for the admin, and step 6
+drafts the rules from them and saves them on the pipeline. If drafting stops, the requirements are
+kept, and the admin asks for the rules again.
 """
 
 from collections.abc import Awaitable, Callable
@@ -15,6 +17,7 @@ from typing import Protocol
 
 from casefile.api.routes.builder.setup_pipeline.models import PipelineRequest
 from casefile.api.routes.builder.update_sources.models import UpdateSourcesRequest
+from casefile.builder.draft_rules.main import draft_rules
 from casefile.builder.extract_requirements.main import extract_requirements
 from casefile.builder.receive.main import receive_request
 from casefile.builder.reflect.main import reflect
@@ -26,11 +29,14 @@ from casefile.pipeline import RUNNING_STATUSES, NewPipeline, Pipeline, Research
 from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
+    mark_drafting,
     mark_extracting,
     mark_saving_pages,
     restart_research,
     return_blocked_pages,
+    return_drafting_failure,
     return_pages_failure,
+    save_draft,
     save_requirements,
     save_research,
     save_research_failure,
@@ -127,8 +133,8 @@ async def confirm_sources(pipeline_id: str, background_tasks: TaskRunner) -> Pip
     ensure_ready_to_confirm(research)
     saving = await mark_saving_pages(pipeline_id)
 
-    # 3. Save pages, then 4. Extract requirements, in the background: reading every page takes a
-    # few seconds, and listing a long page's requirements a minute or more.
+    # 3. Save pages, then steps 4 to 6, in the background: reading every page takes a few seconds,
+    # listing a long page's requirements a minute or more, and drafting the rules under a minute.
     background_tasks.add_task(save_pipeline_pages, pipeline_id, research)
     return saving
 
@@ -156,9 +162,9 @@ async def save_pipeline_pages(pipeline_id: str, research: Research) -> None:
 
 
 async def extract_pipeline_requirements(pipeline_id: str, research: Research) -> None:
-    """List what each area's saved pages require and check them, then save them, or hand back.
+    """List what each area's saved pages require, check it and draft the rules, or hand back.
 
-    On a failure the pages stay saved, so when the admin confirms again only steps 4 and 5 run.
+    When listing or checking fails, the pages stay saved, so confirming again reads none of them.
     """
     try:
         # 4. Extract requirements: one model call per saved page, all at once.
@@ -174,6 +180,34 @@ async def extract_pipeline_requirements(pipeline_id: str, research: Research) ->
         raise
 
     await save_requirements(pipeline_id, reflected)
+    await draft_pipeline_rules(pipeline_id, reflected)
+
+
+async def start_drafting(pipeline_id: str, background_tasks: TaskRunner) -> Pipeline:
+    """Drafting stopped, and the admin asks again: draft the rules, in the background."""
+    pipeline = await get_pipeline(pipeline_id)
+    research = requirements_waiting_for_rules(pipeline)
+    drafting = await mark_drafting(pipeline_id)
+
+    background_tasks.add_task(draft_pipeline_rules, pipeline_id, research)
+    return drafting
+
+
+async def draft_pipeline_rules(pipeline_id: str, research: Research) -> None:
+    """Draft the rules and save them on the pipeline, or hand its requirements back."""
+    try:
+        # 6. Draft config: one model call over every requirement, and one more when a rule
+        # doesn't fit its check.
+        drafted = await draft_rules(research)
+    except AIError:
+        await return_drafting_failure(pipeline_id, ErrorCode.AI_UNAVAILABLE)
+        return
+    except Exception:
+        # As in research_pipeline: hand the requirements back, then raise again to log the bug.
+        await return_drafting_failure(pipeline_id, ErrorCode.ENGINE_ERROR)
+        raise
+
+    await save_draft(pipeline_id, drafted)
 
 
 def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
@@ -187,10 +221,10 @@ def new_pipeline_from(request: PipelineRequest | Pipeline) -> NewPipeline:
 
 
 def ensure_nothing_running(pipeline: Pipeline) -> None:
-    """Raise ConflictError while the pipeline's research, page saving or extraction runs."""
+    """Raise ConflictError while the pipeline's research, saving, extraction or drafting runs."""
     is_running = pipeline.status in RUNNING_STATUSES
     if is_running:
-        message = f"pipeline {pipeline.pipeline_id}: its research or its pages' reading still runs"
+        message = f"pipeline {pipeline.pipeline_id}: its {pipeline.status} still runs"
         raise ConflictError(message)
 
 
@@ -202,6 +236,17 @@ def research_waiting_for_review(pipeline: Pipeline) -> Research:
         return pipeline.research
 
     message = f"pipeline {pipeline.pipeline_id}: its sources aren't waiting for review"
+    raise ConflictError(message)
+
+
+def requirements_waiting_for_rules(pipeline: Pipeline) -> Research:
+    """The pipeline's research, or ConflictError unless its requirements wait for their rules."""
+    is_waiting_for_rules = pipeline.status == "requirements_ready"
+
+    if is_waiting_for_rules and pipeline.research is not None:
+        return pipeline.research
+
+    message = f"pipeline {pipeline.pipeline_id}: its requirements aren't waiting for rules"
     raise ConflictError(message)
 
 

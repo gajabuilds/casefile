@@ -9,8 +9,6 @@ import type { SourceReview } from "@/lib/sourceReview";
 
 type SetupDoneProps = {
   pipelineId: string;
-  /** Whether each area's requirements are listed, so nothing is left to review. */
-  isExtracted: boolean;
   /** Why reading the pages handed the sources back to the admin; null when it didn't. */
   handBack: ErrorMessage | null;
   /** The admin's review of the sources; null where they can't be reviewed. */
@@ -21,7 +19,7 @@ type SetupDoneProps = {
   onBackToPipelines: () => void;
 };
 
-type NextStepInput = Pick<SetupDoneProps, "isExtracted" | "handBack" | "emptyAreas"> & {
+type NextStepInput = Pick<SetupDoneProps, "handBack" | "emptyAreas"> & {
   isEditing: boolean;
 };
 
@@ -31,13 +29,11 @@ type NextStep = {
   text: string;
 };
 
-/** Research that worked: the pipeline's id, the admin's review of the sources, and what's next. */
+/** Sources waiting for the admin: the pipeline's id, their review, and what's next. */
 export function SetupDone(props: SetupDoneProps) {
-  const { pipelineId, isExtracted, handBack, emptyAreas, onSetUpAnother, onBackToPipelines } =
-    props;
-  const review = isExtracted ? null : props.review;
+  const { pipelineId, review, handBack, emptyAreas, onSetUpAnother, onBackToPipelines } = props;
   const isEditing = review?.isEditing === true;
-  const next = nextStep({ isExtracted, isEditing, handBack, emptyAreas });
+  const next = nextStep({ isEditing, handBack, emptyAreas });
   const canConfirm = emptyAreas.length === 0 && review?.isConfirming !== true;
   const failure = review?.confirmFailure ?? null;
   const failureMessage = failure === null ? null : reviewErrorMessage(failure.code);
@@ -72,15 +68,7 @@ export function SetupDone(props: SetupDoneProps) {
   );
 }
 
-function nextStep({ isExtracted, isEditing, handBack, emptyAreas }: NextStepInput): NextStep {
-  if (isExtracted) {
-    return {
-      tone: "pass",
-      title: "Requirements ready",
-      text: "Answer the questions below. Drafting the checks comes next, and isn't built yet.",
-    };
-  }
-
+function nextStep({ isEditing, handBack, emptyAreas }: NextStepInput): NextStep {
   if (isEditing) {
     return {
       tone: "info",

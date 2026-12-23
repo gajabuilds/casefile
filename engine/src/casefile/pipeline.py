@@ -1,6 +1,7 @@
 """What a KYC pipeline is: its statuses, what its research found, and what its pages require.
 
-Also the notes step 5 leaves on each area's requirements, for the admin. Shared by every layer.
+Also the notes step 5 leaves on each area's requirements, for the admin, and the rules step 6
+drafts from them. Shared by every layer.
 """
 
 from datetime import datetime
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from casefile.errors import ErrorCode
+from casefile.rules.rule import DocumentType, Rule
 
 # Where a pipeline stands, for the admin:
 # researching: step 1 accepted the request, and research runs in the background; wait.
@@ -18,21 +20,27 @@ from casefile.errors import ErrorCode
 # saving_pages: the admin confirmed the pages, and step 3 saves a copy of each; wait.
 # extracting: every page has its saved copy; step 4 lists the requirements in each, and step 5
 #   checks them as a whole; wait.
-# requirements_ready: each area lists its requirements, with step 5's notes on them; the checks
-#   are drafted from them next.
+# drafting: each area lists its requirements, with step 5's notes on them, and step 6 drafts a
+#   rule for each one it can check on a document; wait.
+# requirements_ready: drafting stopped and handed the requirements back; error_code says why, and
+#   the admin asks for the rules again. With no error_code, the requirements were listed before
+#   drafting ran by itself.
+# draft: the pipeline's rule set holds the drafted rules, for the admin to review.
 # failed: research stopped; error_code says why, and the admin tries again.
-# Drafting and approval add their statuses when they're built (Data Design, section 2).
+# Approval adds its status when it's built (Data Design, section 2).
 PipelineStatus = Literal[
     "researching",
     "sources_ready",
     "saving_pages",
     "extracting",
+    "drafting",
     "requirements_ready",
+    "draft",
     "failed",
 ]
 
 # A pipeline in one of these has work running in the background, so it takes no other work.
-RUNNING_STATUSES: list[PipelineStatus] = ["researching", "saving_pages", "extracting"]
+RUNNING_STATUSES: list[PipelineStatus] = ["researching", "saving_pages", "extracting", "drafting"]
 
 # Who put a page in the list: research, or the admin at review.
 SourceOrigin = Literal["ai", "admin"]
@@ -48,7 +56,7 @@ PageProblem = Literal["unreachable", "too_short", "too_long"]
 
 # What a note from step 5 says. Four kinds are mistakes in step 4's reading, which code fixes:
 # not_for_this_request, not_a_customer_check, not_what_the_page_says and duplicate. The others need
-# the admin: they settle them before checks are drafted.
+# the admin to settle them. Drafting doesn't wait: a noted requirement still gets its rule.
 # gap: an area has no requirement, so its pages don't say what to check. Code finds it.
 # missing: the admin asked for a check or document no requirement covers at all, such as
 #   sanctions screening with no requirement about screening.
@@ -162,6 +170,31 @@ class Research(BaseModel):
     notes: list[ReviewNote] = Field(default_factory=list[ReviewNote])
 
 
+class UncheckedRequirement(BaseModel):
+    """A requirement step 6 drafted no rule for, and why, so the admin knows to check it by hand."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    area: str
+    requirement: Requirement
+    # A short line the admin reads, such as "Screening a sanctions list isn't a document check."
+    reason: str
+
+
+class RuleSet(BaseModel):
+    """What step 6 drafts: the documents to collect, a rule for each check, and what has none.
+
+    A pipeline has one. To change the rules once it is approved, the admin sets up a new pipeline.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Each document a rule reads, once, with the facts the rules read on it.
+    documents: list[DocumentType]
+    rules: list[Rule]
+    unchecked: list[UncheckedRequirement]
+
+
 class NewPipeline(BaseModel):
     """A request that step 1 accepted, ready to be saved as a pipeline."""
 
@@ -187,3 +220,5 @@ class Pipeline(BaseModel):
     status: PipelineStatus
     error_code: ErrorCode | None
     research: Research | None
+    # Its rules: None until step 6 drafts them, and again once research restarts.
+    rule_set: RuleSet | None

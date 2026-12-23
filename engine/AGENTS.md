@@ -33,17 +33,20 @@ engine/
 │       │           ├── web_search.py  # the only code that searches the web: Tavily's search tool
 │       │           └── page_reader.py # the only code that reads a page's text: Tavily's extract tool
 │       ├── builder/           # description of a KYC process → pipeline of checks
-│       │   ├── main.py        # the entry points, from setup_pipeline() to confirm_sources(): run the steps in order
+│       │   ├── main.py        # the entry points, from setup_pipeline() to start_drafting(): run the steps in order
 │       │   ├── receive/       # step 1, one folder per step: main.py, prompt.md, schema.py
 │       │   ├── research/      # step 2: main.py, schema.py, and prompts/ with plan.md, pick.md
 │       │   ├── review/        # the admin's review of step 2's sources: main.py, plain rules; no AI
 │       │   ├── save_pages/    # step 3: main.py, saves a copy of each confirmed page; no AI
 │       │   ├── extract_requirements/  # step 4: main.py, prompt.md, schema.py; lists each area's requirements
-│       │   └── reflect/       # step 5: main.py, prompt.md, schema.py, fixes.py; fixes step 4's mistakes, asks the admin the rest
+│       │   ├── reflect/       # step 5: main.py, prompt.md, schema.py, fixes.py; fixes step 4's mistakes, asks the admin the rest
+│       │   └── draft_rules/   # step 6: main.py, prompt.md, schema.py; drafts a rule for each requirement, and code checks each fits
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # check_case(): runs the steps in order
 │       │   └── <step>/        # one folder per step
-│       ├── rules/             # rule operators as pure functions, and the rule schema
+│       ├── rules/             # the rules: what each check needs, and the rule schema; the checks themselves come with the checker
+│       │   ├── registry.py    # each check a rule can use, and the facts and value it needs
+│       │   └── rule.py        # the rule and document schema, and why a rule doesn't fit its check
 │       ├── store/             # the only code that saves and reads data
 │       │   ├── database/      # Postgres
 │       │   │   ├── connection.py  # the shared connection, and create_tables(), run on start
@@ -201,14 +204,14 @@ class Finding(BaseModel):
 
 ## Database
 
-The tables, the rule format, versions, jobs and the audit log are described in the [Data Design](../docs/01_designs/05_data_design/). These are the coding rules for working with them.
+The tables, the rule format, jobs and the audit log are described in the [Data Design](../docs/01_designs/05_data_design/). These are the coding rules for working with them.
 
 - Postgres 16, run locally with Docker Compose. SQLAlchemy 2.0 in async mode, with asyncpg.
 - Only `store/` talks to the database. Everything else calls the functions in `store/repository/`, such as `get_pipeline(pipeline_id)`.
 - Repository functions take and return Pydantic models, never SQLAlchemy rows.
 - One table per module in `store/database/tables/`, named after the table: `tables/cases.py`. Its functions go in `store/repository/`, one module per record: `repository/pipeline.py` saves and reads pipelines.
 - Writes that belong together happen in one transaction, such as saving a case and queueing its job.
-- Approved pipeline versions and `events` rows are never updated or deleted. The store has no function that could.
+- Approved pipelines and `events` rows are never updated or deleted. The store has no function that could.
 - No raw SQL strings, except the job claim query, which needs `FOR UPDATE SKIP LOCKED`.
 - Tests use a fresh database for every test: the `test_database` fixture points the store at `casefile_engine_test`, with every table made empty.
 

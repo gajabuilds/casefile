@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from casefile.errors import ErrorCode
-from casefile.pipeline import Pipeline, PipelineStatus, Research
+from casefile.pipeline import Pipeline, PipelineStatus, Research, RuleSet
 
 
 class FetchPipelineRequest(BaseModel):
@@ -32,6 +32,8 @@ class FetchPipelineResponse(BaseModel):
     error_code: ErrorCode | None
     # What research found, for the admin to review: set once the status is sources_ready.
     research: Research | None
+    # The drafted rules, for the admin to review: set while the status is draft.
+    rule_set: RuleSet | None
 
     @classmethod
     def from_pipeline(cls, pipeline: Pipeline) -> Self:
@@ -46,4 +48,5 @@ class FetchPipelineResponse(BaseModel):
             status=pipeline.status,
             error_code=pipeline.error_code,
             research=pipeline.research,
+            rule_set=pipeline.rule_set,
         )

@@ -8,6 +8,8 @@ import type {
   Requirement,
   Research,
   ReviewNote,
+  Rule,
+  RuleSet,
   Source,
 } from "@/api/builder";
 
@@ -19,6 +21,7 @@ const PIPELINES_PATH = "/api/v1/pipelines";
 const PIPELINE_PATH = "/api/v1/pipelines/:pipelineId";
 const RESEARCH_PATH = "/api/v1/pipelines/:pipelineId/research";
 const SOURCES_PATH = "/api/v1/pipelines/:pipelineId/sources";
+const RULES_PATH = "/api/v1/pipelines/:pipelineId/rules";
 const TRACE_HEADERS = { "X-Trace-Id": TRACE_ID };
 
 /** What research finds for every test pipeline: one area, with one official page. */
@@ -61,6 +64,7 @@ export const SPECIMEN_PIPELINE: FetchPipelineResponse = {
   status: "sources_ready",
   errorCode: null,
   research: SPECIMEN_RESEARCH,
+  ruleSet: null,
 };
 
 /** Three pipelines in the list, newest first: one researching, one ready, one failed. */
@@ -97,6 +101,7 @@ export const SPECIMEN_PIPELINE_ITEMS: PipelineItem[] = [
 const ACCEPTED = { pipelineId: PIPELINE_ID, status: "researching" };
 const RESEARCHING = { ...SPECIMEN_PIPELINE, status: "researching", research: null };
 const SAVING = { ...SPECIMEN_PIPELINE, status: "saving_pages" };
+const DRAFTING = { ...SPECIMEN_PIPELINE, status: "drafting" };
 
 /** What step 5 lists for the specimen page: one source of funds requirement, quoting it. */
 export const SPECIMEN_REQUIREMENT: Requirement = {
@@ -135,6 +140,59 @@ export const EXTRACTED_PIPELINE: FetchPipelineResponse = {
   ...SPECIMEN_PIPELINE,
   status: "requirements_ready",
   research: withRequirement(researchWithPage("saved", null)),
+};
+
+/** The rule step 6 drafts from SPECIMEN_REQUIREMENT: the bank statement must be recent. */
+export const SPECIMEN_RULE: Rule = {
+  ruleId: "bank_statement_recent",
+  description: "The bank statement is at most three months old.",
+  operator: "max_age",
+  document: "bank_statement",
+  fact: "statement_date",
+  compareDocument: null,
+  compareFact: null,
+  maxAgeDays: 90,
+  tolerancePercent: null,
+  severity: "fix",
+  source: {
+    area: "source_of_funds",
+    requirement: SPECIMEN_REQUIREMENT.description,
+    quote: SPECIMEN_REQUIREMENT.quote,
+    url: SPECIMEN_REQUIREMENT.url,
+  },
+};
+
+/** What step 6 drafts for the specimen: one rule, and sanctions screening left to a person. */
+export const SPECIMEN_RULE_SET: RuleSet = {
+  documents: [
+    {
+      name: "bank_statement",
+      description: "Your latest bank statement.",
+      onlyFor: null,
+      facts: [{ name: "statement_date", kind: "date" }],
+    },
+  ],
+  rules: [SPECIMEN_RULE],
+  unchecked: [
+    {
+      area: "source_of_funds",
+      requirement: SPECIMEN_OTHER_REQUIREMENT,
+      reason: "No document check can test a deposit's amount.",
+    },
+  ],
+};
+
+/** The test pipeline once step 6 drafted its rules. */
+export const DRAFTED_PIPELINE: FetchPipelineResponse = {
+  ...EXTRACTED_PIPELINE,
+  status: "draft",
+  ruleSet: SPECIMEN_RULE_SET,
+};
+
+/** The test pipeline whose drafting stopped: its requirements wait for the rules. */
+export const DRAFT_FAILED_PIPELINE: FetchPipelineResponse = {
+  ...EXTRACTED_PIPELINE,
+  errorCode: "ai_unavailable",
 };
 
 /** The test pipeline handed back for review: its page is saved, but listing stopped. */
@@ -195,6 +253,9 @@ export const handlers = [
   }),
   http.post(SOURCES_PATH, () => {
     return HttpResponse.json(SAVING, { status: 202, headers: TRACE_HEADERS });
+  }),
+  http.post(RULES_PATH, () => {
+    return HttpResponse.json(DRAFTING, { status: 202, headers: TRACE_HEADERS });
   }),
 ];
 
@@ -367,9 +428,9 @@ export function confirmAnswers(status: number, body: JsonBodyType) {
 
 /**
  * The pipeline's sources wait for review until the app confirms them. The confirm route answers
- * saving_pages, and from then on the pipeline is `read`: its requirements listed, or handed back.
+ * saving_pages, and from then on the pipeline is `read`: its rules drafted, or handed back.
  */
-export function pagesReadOnceConfirmed(read: FetchPipelineResponse = EXTRACTED_PIPELINE) {
+export function pagesReadOnceConfirmed(read: FetchPipelineResponse = DRAFTED_PIPELINE) {
   let isConfirmed = false;
 
   return [
@@ -379,6 +440,37 @@ export function pagesReadOnceConfirmed(read: FetchPipelineResponse = EXTRACTED_P
     http.post(SOURCES_PATH, () => {
       isConfirmed = true;
       return HttpResponse.json(SAVING, { status: 202, headers: TRACE_HEADERS });
+    }),
+  ];
+}
+
+/** The rules route answers with this status and body, as the engine would. */
+export function rulesAnswers(status: number, body: JsonBodyType) {
+  return http.post(RULES_PATH, () => {
+    return HttpResponse.json(body, { status, headers: TRACE_HEADERS });
+  });
+}
+
+/**
+ * The pipeline's drafting stopped, until the app asks for the rules again. The rules route answers
+ * drafting, and from then on the pipeline is `drafted`: its rules drafted, or handed back. Each
+ * request's address goes to `onRequest`.
+ */
+export function rulesDraftedOnceStarted(
+  drafted: FetchPipelineResponse = DRAFTED_PIPELINE,
+  onRequest: (path: string) => void = () => undefined,
+) {
+  let isStarted = false;
+
+  return [
+    http.get(PIPELINE_PATH, () => {
+      const pipeline = isStarted ? drafted : DRAFT_FAILED_PIPELINE;
+      return HttpResponse.json(pipeline, { headers: TRACE_HEADERS });
+    }),
+    http.post(RULES_PATH, ({ request }) => {
+      isStarted = true;
+      onRequest(new URL(request.url).pathname);
+      return HttpResponse.json(DRAFTING, { status: 202, headers: TRACE_HEADERS });
     }),
   ];
 }

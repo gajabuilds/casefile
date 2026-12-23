@@ -2,7 +2,7 @@
  * Plain words for every error code the app can meet. Each message says what to do next.
  * The codes are the ApiError codes from api/client.ts, and the engine's ErrorCode values for
  * research, the saving of pages, or the listing of their requirements, that failed in the
- * background.
+ * background. Drafting the rules has its own words, in lib/draftErrorMessages.ts.
  */
 
 /** What the user reads about a failure: what happened, then what to do. */

@@ -1,4 +1,4 @@
-"""Saves and reads pipelines, and where their research stands."""
+"""Saves and reads pipelines, where their research stands, and the rules drafted for them."""
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -7,7 +7,14 @@ from uuid import uuid4
 from sqlalchemy import ColumnElement, insert, select, update
 
 from casefile.errors import ConflictError, ErrorCode, NotFoundError
-from casefile.pipeline import RUNNING_STATUSES, NewPipeline, Pipeline, PipelineStatus, Research
+from casefile.pipeline import (
+    RUNNING_STATUSES,
+    NewPipeline,
+    Pipeline,
+    PipelineStatus,
+    Research,
+    RuleSet,
+)
 from casefile.store.database import connection
 from casefile.store.database.tables.pipelines import pipelines
 
@@ -16,8 +23,9 @@ SOURCES_READY: PipelineStatus = "sources_ready"
 SAVING_PAGES: PipelineStatus = "saving_pages"
 EXTRACTING: PipelineStatus = "extracting"
 REQUIREMENTS_READY: PipelineStatus = "requirements_ready"
+DRAFTING: PipelineStatus = "drafting"
+DRAFT: PipelineStatus = "draft"
 FAILED: PipelineStatus = "failed"
-
 
 # Every column a Pipeline is read from, under the names its fields have.
 PIPELINE_COLUMNS = (
@@ -30,6 +38,7 @@ PIPELINE_COLUMNS = (
     pipelines.c.status,
     pipelines.c.error_code,
     pipelines.c.research,
+    pipelines.c.rule_set,
 )
 
 
@@ -42,10 +51,12 @@ async def create_pipeline(new_pipeline: NewPipeline) -> Pipeline:
         status=RESEARCHING,
         error_code=None,
         research=None,
+        rule_set=None,
     )
     row = {
         **new_pipeline.model_dump(),
         "research": None,
+        "rule_set": None,
         "id": pipeline.pipeline_id,
         "status": pipeline.status,
         "created_at": pipeline.created_at,
@@ -84,7 +95,7 @@ async def get_pipelines() -> list[Pipeline]:
 
 
 async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipeline:
-    """Save the pipeline's request, clear its old research, and mark it researching again.
+    """Save the pipeline's request, clear its old research and rules, and mark it researching again.
 
     Raises ConflictError while its research, or the saving or reading of its pages, still runs:
     one piece of work at a time, even when the admin clicks twice.
@@ -95,6 +106,7 @@ async def restart_research(pipeline_id: str, new_pipeline: NewPipeline) -> Pipel
         "status": RESEARCHING,
         "error_code": None,
         "research": None,
+        "rule_set": None,
     }
     message = f"pipeline {pipeline_id}: its research or its pages' reading still runs"
     return await _update_pipeline_if(pipeline_id, is_idle, values, message)
@@ -129,9 +141,35 @@ async def mark_extracting(pipeline_id: str, research: Research) -> None:
 
 
 async def save_requirements(pipeline_id: str, research: Research) -> None:
-    """Save the research with each area's requirements and notes, and mark them ready to read."""
-    values = {"status": REQUIREMENTS_READY, "research": research.model_dump(mode="json")}
+    """Save the research with each area's requirements and notes, and mark its rules drafting.
+
+    Both at once: a status in between with no work running would end the web app's polling.
+    """
+    values = {"status": DRAFTING, "research": research.model_dump(mode="json")}
     await _update_pipeline(pipeline_id, values)
+
+
+async def mark_drafting(pipeline_id: str) -> Pipeline:
+    """Mark the pipeline's rules drafting again, while its requirements wait for them.
+
+    Clears why an earlier drafting didn't finish: this one starts afresh. Raises ConflictError
+    once the requirements don't wait, such as after the admin asked for the rules in another tab.
+    """
+    is_waiting_for_rules = pipelines.c.status == REQUIREMENTS_READY
+    values = {"status": DRAFTING, "error_code": None}
+    message = f"pipeline {pipeline_id}: its requirements aren't waiting for rules"
+    return await _update_pipeline_if(pipeline_id, is_waiting_for_rules, values, message)
+
+
+async def save_draft(pipeline_id: str, rule_set: RuleSet) -> None:
+    """Save the pipeline's drafted rules, and mark the pipeline a draft."""
+    values = {"status": DRAFT, "rule_set": rule_set.model_dump(mode="json")}
+    await _update_pipeline(pipeline_id, values)
+
+
+async def return_drafting_failure(pipeline_id: str, error_code: ErrorCode) -> None:
+    """Hand the requirements back, with why drafting their rules didn't finish."""
+    await _update_pipeline(pipeline_id, {"status": REQUIREMENTS_READY, "error_code": error_code})
 
 
 async def return_blocked_pages(pipeline_id: str, research: Research) -> None:
@@ -163,7 +201,8 @@ async def stop_unfinished_work() -> None:
     """Mark work a restart cut short as interrupted, so no admin waits on it forever.
 
     Research fails. Saving pages or listing their requirements hands the sources back for review,
-    with the admin's edits kept, so the admin confirms them again.
+    with the admin's edits kept, so the admin confirms them again. Drafting hands the requirements
+    back, so the admin asks for the rules again.
     """
     stop_research = (
         update(pipelines)
@@ -175,10 +214,16 @@ async def stop_unfinished_work() -> None:
         .where(pipelines.c.status.in_([SAVING_PAGES, EXTRACTING]))
         .values(status=SOURCES_READY, error_code=ErrorCode.INTERRUPTED)
     )
+    stop_drafting = (
+        update(pipelines)
+        .where(pipelines.c.status == DRAFTING)
+        .values(status=REQUIREMENTS_READY, error_code=ErrorCode.INTERRUPTED)
+    )
 
     async with connection.engine.begin() as database:
         await database.execute(stop_research)
         await database.execute(stop_saving)
+        await database.execute(stop_drafting)
 
 
 async def _update_pipeline_if(

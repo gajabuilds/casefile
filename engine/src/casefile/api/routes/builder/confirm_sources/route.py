@@ -24,10 +24,11 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
         "pages, each with the page's own words as its quote, then checked as a whole: each "
         "area gets notes for the admin to settle, such as a gap, a conflict or a requirement "
         "that isn't for this request, and research gets notes for anything asked for that no "
-        "area covers. Then it becomes requirements_ready. Otherwise the sources go "
-        "back to sources_ready, for the admin to remove or replace the blocked pages and confirm "
-        "again; errorCode is set when saving or "
-        "listing didn't finish. Pages already saved aren't read again."
+        "area covers. Then it becomes drafting, and the rules are drafted from the requirements: "
+        "it ends at draft, or at requirements_ready when drafting didn't finish. When the pages "
+        "or the requirements don't finish, the sources go back to sources_ready, for the admin "
+        "to remove or replace the blocked pages and confirm again; errorCode is set when saving "
+        "or listing didn't finish. Pages already saved aren't read again."
     ),
     responses={
         HTTPStatus.NOT_FOUND.value: {"description": "No pipeline has this id"},

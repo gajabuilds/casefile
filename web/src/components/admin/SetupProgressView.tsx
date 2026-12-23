@@ -1,12 +1,17 @@
-import type { Research, SetupPipelineRequest } from "@/api/builder";
+import type { Research, RuleSet, SetupPipelineRequest } from "@/api/builder";
 import { BackLink } from "@/components/admin/BackLink";
+import { CustomerGuide } from "@/components/admin/CustomerGuide";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RequestSummary } from "@/components/admin/RequestSummary";
 import { ResearchEditor } from "@/components/admin/ResearchEditor";
 import { ResearchFindings } from "@/components/admin/ResearchFindings";
+import { RuleList } from "@/components/admin/RuleList";
 import { SetupProgress } from "@/components/admin/SetupProgress";
-import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
+import type { RuleDrafting, SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import { areasWithoutPage, type SourceReview } from "@/lib/sourceReview";
+
+// The phases where each area's requirements are listed.
+const REQUIREMENT_PHASES: SetupPhase[] = ["extracted", "drafting", "drafted", "draft_failed"];
 
 type SetupProgressViewProps = {
   title: string;
@@ -19,10 +24,14 @@ type SetupProgressViewProps = {
   elapsedSeconds: number | null;
   pipelineId: string | null;
   research: Research | null;
+  /** The rules step 6 drafted; null until it has. */
+  ruleSet: RuleSet | null;
   failure: SetupFailure | null;
   traceId: string | null;
   /** The admin's review of the sources; null where the sources can't be reviewed. */
   review: SourceReview | null;
+  /** Drafting the rules; null where the page can't offer it. */
+  drafting: RuleDrafting | null;
   onRetry: (() => void) | null;
   onEditRequest: () => void;
   onSetUpAnother: () => void;
@@ -31,15 +40,18 @@ type SetupProgressViewProps = {
 
 /**
  * A setup on its way through the engine, in reading order on one column: what it is, the request
- * folded to a line, where the setup stands, then what research found.
+ * folded to a line, where the setup stands, then once drafted, what the customer uploads and what
+ * Casefile checks, and last what research found.
  */
 export function SetupProgressView(props: SetupProgressViewProps) {
-  const { title, description, request, sources, research, ...progress } = props;
+  const { title, description, request, sources, research, ruleSet, ...progress } = props;
   // Nothing is saved until the check passes, so leaving during it would lose the request. Once
   // saved, the pipeline is in the list, so the way back is there for every other phase.
   const canLeave = progress.phase !== "checking";
   const emptyAreas = research === null ? [] : areasWithoutPage(research.areas);
-  const researchCard = researchCardFor(research, progress.review, progress.phase === "extracted");
+  // Requirements stay on show once listed: with the rules, they say what each rule comes from.
+  const showsRequirements = REQUIREMENT_PHASES.includes(progress.phase);
+  const researchCard = researchCardFor(research, progress.review, showsRequirements);
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,6 +62,8 @@ export function SetupProgressView(props: SetupProgressViewProps) {
 
       <RequestSummary request={request} sources={sources} intent={research?.intent ?? null} />
       <SetupProgress {...progress} emptyAreas={emptyAreas} />
+      {ruleSet !== null && <CustomerGuide ruleSet={ruleSet} />}
+      {ruleSet !== null && <RuleList ruleSet={ruleSet} />}
       {researchCard}
     </div>
   );

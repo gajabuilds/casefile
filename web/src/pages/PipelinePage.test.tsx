@@ -16,9 +16,11 @@ import {
   researchAnswers,
   researchFailedUntilTriedAgain,
   reviewRecords,
+  rulesDraftedOnceStarted,
   SPECIMEN_PIPELINE,
   SPECIMEN_REQUIREMENT,
   SPECIMEN_RESEARCH,
+  SPECIMEN_RULE,
   TRACE_ID,
 } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
@@ -227,7 +229,7 @@ describe("PipelinePage", () => {
     ]);
   });
 
-  it("confirms the sources, follows the reading, and shows what each area requires", async () => {
+  it("confirms the sources, then shows the requirements and rules with no other click", async () => {
     // Only the polling interval is faked, so the next ask comes without waiting two seconds.
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     server.use(...pagesReadOnceConfirmed());
@@ -237,10 +239,12 @@ describe("PipelinePage", () => {
     expect(await screen.findByRole("heading", { name: "Saving the pages" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
 
-    expect(await screen.findByRole("heading", { name: "Requirements ready" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Rules drafted" })).toBeInTheDocument();
     expect(screen.getByText("Saved")).toBeInTheDocument();
     const requirements = screen.getByRole("list", { name: "Requirements for Source of funds" });
     expect(within(requirements).getByText(SPECIMEN_REQUIREMENT.description)).toBeInTheDocument();
+    const rules = screen.getByRole("list", { name: "Rules on Bank statement" });
+    expect(within(rules).getByText(SPECIMEN_RULE.description)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit sources" })).not.toBeInTheDocument();
   });
 
@@ -255,6 +259,24 @@ describe("PipelinePage", () => {
     expect(await screen.findByRole("heading", { name: "Pages not saved yet" })).toBeInTheDocument();
     expect(screen.getByText("Couldn't save")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm sources" })).toBeEnabled();
+  });
+
+  it("drafts the rules again after drafting stopped, and shows them by area", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    server.use(...rulesDraftedOnceStarted());
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Draft again" }));
+    expect(await screen.findByRole("heading", { name: "Drafting the rules" })).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+
+    expect(
+      await screen.findByRole("heading", { name: "What Casefile checks" }),
+    ).toBeInTheDocument();
+    const rules = screen.getByRole("list", { name: "Rules on Bank statement" });
+    expect(within(rules).getByText(SPECIMEN_RULE.description)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What research found" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Draft again" })).not.toBeInTheDocument();
   });
 
   it("sets up another pipeline, or goes back to the list, from a finished setup", async () => {

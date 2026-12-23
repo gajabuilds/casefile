@@ -259,7 +259,7 @@ Python imports are sorted by ruff. TypeScript imports are sorted by eslint.
 
 ## Rules
 
-- A rule has two halves. The **operators** (`max_age`, `matches_across`, …) are code in `engine/src/casefile/rules/`. The **rules** built from them are data: drafted by the AI, approved by an admin and stored per pipeline version. See [Data Design](docs/01_designs/05_data_design/#3-rules).
+- A rule has two halves. The **operators** (`max_age`, `matches_across`, …) are code in `engine/src/casefile/rules/`. The **rules** built from them are data: drafted by the AI, approved by an admin and stored on the pipeline. See [Data Design](docs/01_designs/05_data_design/#3-rules).
 - Operators are pure functions: same input, same output, no AI and no I/O. Each one has tests.
 - The AI never writes code. A rule that uses an unknown operator, field or value fails validation and is never saved.
 
@@ -289,7 +289,7 @@ No `PUT`. Errors use the shared error shape below.
 
 - Anything that calls the model runs in the background. The `POST` returns `202` with the resource and its in-progress status.
 - The client polls the resource with `GET` until its status is final.
-- A resource doing background work has an in-progress status, `researching` or `drafting` for a pipeline version and `checking` for a case. The client polls until the status changes.
+- A resource doing background work has an in-progress status, `researching` or `drafting` for a pipeline and `checking` for a case. The client polls until the status changes.
 - One exception: `POST /pipelines` checks that the request is about KYC before it answers. That check is one small model call of a few seconds, and a rejected request is never saved. So the `POST` answers `422` with the reason, or `202` with the pipeline `researching`.
 
 **Fields**
@@ -328,11 +328,12 @@ No `PUT`. Errors use the shared error shape below.
 |---|---|---|
 | builder | `POST /pipelines` | admin describes the KYC process; it is checked at once, then research starts (`202`) |
 | builder | `GET /pipelines` | list pipelines |
-| builder | `GET /pipelines/{pipeline_id}` | one pipeline, with its current version's rules and sources |
+| builder | `GET /pipelines/{pipeline_id}` | one pipeline, with its sources and rules |
 | builder | `POST /pipelines/{pipeline_id}/research` | admin researches a pipeline again: Try again with the same words, or Edit request with new words, checked at step 1 first (`202`) |
 | builder | `PATCH /pipelines/{pipeline_id}/sources` | admin edits the sources research found: keeps or removes areas and pages, adds pages by link, rewrites the description |
-| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page. A copy of each page is saved, then each area's requirements are listed from it, in the background (`202`) |
-| builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules; this creates a new draft version if the current one is approved |
+| builder | `POST /pipelines/{pipeline_id}/sources` | admin confirms the sources; every area needs a page. A copy of each page is saved, each area's requirements are listed from it, then the rules are drafted, in the background (`202`) |
+| builder | `POST /pipelines/{pipeline_id}/rules` | admin asks for the rules again when drafting stopped; they are drafted from the requirements already listed, in the background (`202`) |
+| builder | `PATCH /pipelines/{pipeline_id}` | admin edits the drafted rules, until the pipeline is approved. After that, a new rule means a new pipeline |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline |
 | checker | `POST /cases` | start a customer case on an approved pipeline |
 | checker | `POST /cases/{case_id}/documents` | customer uploads a document |

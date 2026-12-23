@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     # opens: "persons who are" proves nothing until the list says who. Each retry is a model call
     # on the whole page, so one keeps the cost bounded. A quote still cut is kept; step 5 notes it.
     extract_retries: int = 1
+    # How many times step 6 asks the model again when a drafted rule doesn't fit its check, such as
+    # max_age on a fact that isn't a date. The model is told each rule's problem. Each retry drafts
+    # every rule again, so one keeps the cost bounded. A rule still wrong is left out, and its
+    # requirement is listed as having no check.
+    draft_retries: int = 1
     # Where the engine keeps files, such as the saved copy of each page. A relative path is inside
     # the folder the engine runs in.
     file_store_path: Path = Path("files")

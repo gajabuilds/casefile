@@ -6,11 +6,13 @@ describe("formatPipelineStatus", () => {
   it("names each status the engine gives in plain words", () => {
     expect(formatPipelineStatus("researching")).toBe("Researching");
     expect(formatPipelineStatus("sources_ready")).toBe("Sources ready");
+    expect(formatPipelineStatus("drafting")).toBe("Drafting rules");
+    expect(formatPipelineStatus("draft")).toBe("Rules drafted");
     expect(formatPipelineStatus("failed")).toBe("Failed");
   });
 
   it("still reads as words for a status it doesn't know", () => {
-    expect(formatPipelineStatus("rules_drafted")).toBe("Rules drafted");
+    expect(formatPipelineStatus("rules_approved")).toBe("Rules approved");
   });
 });
 

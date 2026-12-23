@@ -11,8 +11,8 @@ export type PipelineState = {
 };
 
 /**
- * An opened pipeline and how far its setup got, followed until its research, or the reading of its
- * pages, ends. A saved pipeline has passed step 1, so `phase` starts at research.
+ * An opened pipeline and how far its setup got, followed until its research, the reading of its
+ * pages, or the drafting of its rules, ends. A saved pipeline has passed step 1, so `phase` starts at research.
  */
 export function usePipelineProgress(pipelineId: string) {
   const query = usePipeline(pipelineId);
@@ -49,7 +49,15 @@ export function pipelinePhaseOf(state: PipelineState): SetupPhase {
   }
 
   if (pipeline?.status === "requirements_ready") {
-    return "extracted";
+    return pipeline.errorCode === null ? "extracted" : "draft_failed";
+  }
+
+  if (pipeline?.status === "drafting") {
+    return "drafting";
+  }
+
+  if (pipeline?.status === "draft") {
+    return "drafted";
   }
 
   const hasResearchFailed = pipeline?.status === "failed" || pipelineError !== null;
@@ -66,6 +74,13 @@ export function pipelineFailureOf(state: PipelineState): SetupFailure | null {
 
   if (pipeline?.status === "sources_ready") {
     return saveFailureOf(pipeline);
+  }
+
+  // Drafting hands the requirements back with why it stopped.
+  const hasDraftingStopped =
+    pipeline?.status === "requirements_ready" && pipeline.errorCode !== null;
+  if (hasDraftingStopped) {
+    return { code: pipeline.errorCode ?? "engine_error", reason: null };
   }
 
   if (pipelineError !== null) {

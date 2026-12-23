@@ -21,8 +21,8 @@ router = APIRouter(prefix="/api/v1", tags=["builder"])
     description=(
         "Where the pipeline stands. While its status is researching, fetch it again every few "
         "seconds. When it is sources_ready, research holds what research found: the admin's "
-        "intent, the KYC areas it needs, and official pages for each. When it is failed, "
-        "errorCode says why."
+        "intent, the KYC areas it needs, and official pages for each. When it is draft, ruleSet "
+        "holds the drafted rules. When it is failed, errorCode says why."
     ),
     responses={HTTPStatus.NOT_FOUND.value: {"description": "No pipeline has this id"}},
 )

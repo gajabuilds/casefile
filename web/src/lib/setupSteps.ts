@@ -1,9 +1,9 @@
 /**
  * The path from an admin's request to an approved pipeline, and where each step stands.
  * The engine answers step 1 at once, then runs step 2 in the background while the app asks
- * where it stands. Step 3 is the admin's review of the sources. Once they confirm, step 4 saves a
- * copy of each page, and step 5 lists what each page requires, in the background too. Steps 6
- * and 7 aren't built yet.
+ * where it stands. Step 3 is the admin's review of the sources. Once they confirm, the rest runs
+ * by itself, in the background too: step 4 saves a copy of each page, step 5 lists what each page
+ * requires, and step 6 drafts the rules. Step 7 isn't built yet.
  */
 
 /** Where a setup stands, as far as the app can know. */
@@ -15,8 +15,11 @@ export type SetupPhase =
   | "saving" // the admin confirmed the sources; step 4 saves a copy of each page
   | "save_failed" // a page couldn't be saved, or the saving stopped: back to the admin's review
   | "extracting" // every page is saved; step 5 lists what each area's pages require
-  | "extracted" // each area lists its requirements: the checks are drafted from them next
+  | "extracted" // requirements listed before drafting ran by itself: the admin asks for the rules
   | "extract_failed" // listing stopped; the pages stay saved: back to the admin's review
+  | "drafting" // step 6 drafts a rule for each requirement, in the background
+  | "drafted" // the rules are drafted, for the admin to read
+  | "draft_failed" // drafting stopped; the requirements stay listed, to draft again
   | "rejected" // step 1 turned the request down: it isn't about KYC
   | "check_failed" // step 1 couldn't finish: the AI didn't answer
   | "research_failed" // step 2 failed, or the app lost track of it
@@ -26,6 +29,13 @@ export type SetupPhase =
 export type SetupFailure = {
   code: string;
   reason: string | null;
+};
+
+/** Drafting the rules, as the pipeline's page offers it: starting it, and why it didn't start. */
+export type RuleDrafting = {
+  isStarting: boolean;
+  startFailure: SetupFailure | null;
+  start: () => void;
 };
 
 /** Where one step stands. */
@@ -89,25 +99,34 @@ const STEPS: StepText[] = [
 
 /**
  * Each phase's state for the steps built so far, in order: Check request, Research, Review
- * sources, Save pages and Find requirements. The steps after them are for later in every phase.
+ * sources, Save pages, Find requirements and Draft rules. Approve is for later in every phase.
  */
 const STEP_STATES: Record<SetupPhase, StepState[]> = {
-  ready: ["waiting", "waiting", "waiting", "waiting", "waiting"],
-  checking: ["running", "waiting", "waiting", "waiting", "waiting"],
-  researching: ["done", "running", "waiting", "waiting", "waiting"],
-  done: ["done", "done", "your_turn", "waiting", "waiting"],
-  saving: ["done", "done", "done", "running", "waiting"],
-  save_failed: ["done", "done", "your_turn", "failed", "waiting"],
-  extracting: ["done", "done", "done", "done", "running"],
-  extracted: ["done", "done", "done", "done", "done"],
-  extract_failed: ["done", "done", "your_turn", "done", "failed"],
-  rejected: ["failed", "skipped", "skipped", "skipped", "skipped"],
-  check_failed: ["failed", "skipped", "skipped", "skipped", "skipped"],
-  research_failed: ["done", "failed", "skipped", "skipped", "skipped"],
-  interrupted: ["stopped", "stopped", "stopped", "stopped", "stopped"],
+  ready: ["waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
+  checking: ["running", "waiting", "waiting", "waiting", "waiting", "waiting"],
+  researching: ["done", "running", "waiting", "waiting", "waiting", "waiting"],
+  done: ["done", "done", "your_turn", "waiting", "waiting", "waiting"],
+  saving: ["done", "done", "done", "running", "waiting", "waiting"],
+  save_failed: ["done", "done", "your_turn", "failed", "waiting", "waiting"],
+  extracting: ["done", "done", "done", "done", "running", "waiting"],
+  extracted: ["done", "done", "done", "done", "done", "your_turn"],
+  extract_failed: ["done", "done", "your_turn", "done", "failed", "waiting"],
+  drafting: ["done", "done", "done", "done", "done", "running"],
+  drafted: ["done", "done", "done", "done", "done", "done"],
+  draft_failed: ["done", "done", "done", "done", "done", "failed"],
+  rejected: ["failed", "skipped", "skipped", "skipped", "skipped", "skipped"],
+  check_failed: ["failed", "skipped", "skipped", "skipped", "skipped", "skipped"],
+  research_failed: ["done", "failed", "skipped", "skipped", "skipped", "skipped"],
+  interrupted: ["stopped", "stopped", "stopped", "stopped", "stopped", "stopped"],
 };
 
-const RUNNING_PHASES: SetupPhase[] = ["checking", "researching", "saving", "extracting"];
+const RUNNING_PHASES: SetupPhase[] = [
+  "checking",
+  "researching",
+  "saving",
+  "extracting",
+  "drafting",
+];
 
 /** Whether the engine is still working on the setup, so the clock runs and the page waits. */
 export function isSetupRunning(phase: SetupPhase): boolean {

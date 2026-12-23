@@ -15,6 +15,7 @@ from casefile.api.routes.builder.confirm_sources import route as confirm_sources
 from casefile.api.routes.builder.fetch_pipeline import route as fetch_pipeline
 from casefile.api.routes.builder.list_pipelines import route as list_pipelines
 from casefile.api.routes.builder.setup_pipeline import route as setup_pipeline
+from casefile.api.routes.builder.start_drafting import route as start_drafting
 from casefile.api.routes.builder.start_research import route as start_research
 from casefile.api.routes.builder.update_sources import route as update_sources
 from casefile.store.database import connection
@@ -46,6 +47,7 @@ def create_app(tracer_provider: TracerProvider | None = None) -> FastAPI:
     app.include_router(start_research.router)
     app.include_router(update_sources.router)
     app.include_router(confirm_sources.router)
+    app.include_router(start_drafting.router)
 
     add_error_handlers(app)
     app.middleware("http")(add_trace_id_header)

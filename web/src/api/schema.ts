@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * Fetch a KYC pipeline
-         * @description Where the pipeline stands. While its status is researching, fetch it again every few seconds. When it is sources_ready, research holds what research found: the admin's intent, the KYC areas it needs, and official pages for each. When it is failed, errorCode says why.
+         * @description Where the pipeline stands. While its status is researching, fetch it again every few seconds. When it is sources_ready, research holds what research found: the admin's intent, the KYC areas it needs, and official pages for each. When it is draft, ruleSet holds the drafted rules. When it is failed, errorCode says why.
          */
         get: operations["fetch_pipeline_api_v1_pipelines__pipeline_id__get"];
         put?: never;
@@ -99,7 +99,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a pipeline's sources
-         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes extracting, and each area's requirements are listed from its saved pages, each with the page's own words as its quote, then checked as a whole: each area gets notes for the admin to settle, such as a gap, a conflict or a requirement that isn't for this request, and research gets notes for anything asked for that no area covers. Then it becomes requirements_ready. Otherwise the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when saving or listing didn't finish. Pages already saved aren't read again.
+         * @description The admin confirms the KYC areas and pages as they stand after their review. Every area needs at least one page: add one to an area research found none for, or remove the area, first. The pipeline's status becomes saving_pages, and a copy of each page is saved in the background: fetch the pipeline until its status changes. Each page's status becomes saved, or blocked with its problem. When every page is saved, the status becomes extracting, and each area's requirements are listed from its saved pages, each with the page's own words as its quote, then checked as a whole: each area gets notes for the admin to settle, such as a gap, a conflict or a requirement that isn't for this request, and research gets notes for anything asked for that no area covers. Then it becomes drafting, and the rules are drafted from the requirements: it ends at draft, or at requirements_ready when drafting didn't finish. When the pages or the requirements don't finish, the sources go back to sources_ready, for the admin to remove or replace the blocked pages and confirm again; errorCode is set when saving or listing didn't finish. Pages already saved aren't read again.
          */
         post: operations["confirm_sources_api_v1_pipelines__pipeline_id__sources_post"];
         delete?: never;
@@ -110,6 +110,26 @@ export interface paths {
          * @description While a pipeline's status is sources_ready, the admin keeps or removes the KYC areas and pages research found, adds pages by their https link, and rewrites the description. An area or page left out is removed. A page research found keeps its own title, reason and quote; a page the admin adds has origin admin and no quote yet. Adding an area isn't possible yet. Answers with the research as saved.
          */
         patch: operations["update_sources_api_v1_pipelines__pipeline_id__sources_patch"];
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a pipeline's rules
+         * @description Drafting starts by itself once the requirements are listed. This drafts the rules again when it stopped, without reading the pages again: the pipeline's status must be requirements_ready. It becomes drafting, and the rules are drafted in the background: fetch the pipeline until its status changes. Each rule is one of the checks the engine knows, on a fact of a document the customer uploads, and quotes the requirement it checks. Then the status becomes draft, and ruleSet holds the documents, the rules, and each requirement no check can test, with why. If drafting doesn't finish, the status goes back to requirements_ready, with errorCode saying why.
+         */
+        post: operations["start_drafting_api_v1_pipelines__pipeline_id__rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -140,9 +160,53 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
+            ruleSet: components["schemas"]["RuleSet"] | null;
+        };
+        /**
+         * DocumentFact
+         * @description One fact a check reads on a document: its name, and what it holds.
+         */
+        DocumentFact: {
+            /**
+             * Name
+             * @description snake_case, such as issue_date or full_name.
+             */
+            name: string;
+            /**
+             * Kind
+             * @description date, number or text.
+             * @enum {string}
+             */
+            kind: "date" | "number" | "text";
+        };
+        /**
+         * DocumentType
+         * @description A kind of document the customer uploads, who uploads it, and the facts the checks read.
+         *
+         *     A rule runs only on the customers who upload every document it reads, so a Saudi citizen isn't
+         *     failed for having no residence permit.
+         */
+        DocumentType: {
+            /**
+             * Name
+             * @description snake_case, such as passport or utility_bill.
+             */
+            name: string;
+            /**
+             * Description
+             * @description At most 10 words the customer reads: what it is.
+             */
+            description: string;
+            /**
+             * Onlyfor
+             * @description Which customers upload it, in at most 6 words, such as Saudi citizens. Null when every customer uploads it.
+             */
+            onlyFor?: string | null;
+            /** Facts */
+            facts: components["schemas"]["DocumentFact"][];
         };
         /**
          * ErrorCode
@@ -174,9 +238,10 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
             research: components["schemas"]["Research"] | null;
+            ruleSet: components["schemas"]["RuleSet"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -262,7 +327,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
             errorCode: components["schemas"]["ErrorCode"] | null;
         };
         /**
@@ -344,6 +409,67 @@ export interface components {
             sourceUrls: string[];
         };
         /**
+         * Rule
+         * @description One check on a customer's documents, built from a check in rules/registry.py.
+         */
+        Rule: {
+            /** Ruleid */
+            ruleId: string;
+            /** Description */
+            description: string;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "required_document" | "not_expired" | "max_age" | "matches_across" | "within_tolerance" | "present";
+            /** Document */
+            document: string;
+            /** Fact */
+            fact: string | null;
+            /** Comparedocument */
+            compareDocument: string | null;
+            /** Comparefact */
+            compareFact: string | null;
+            /** Maxagedays */
+            maxAgeDays: number | null;
+            /** Tolerancepercent */
+            tolerancePercent: number | null;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "fix" | "fail";
+            source: components["schemas"]["RuleSource"];
+        };
+        /**
+         * RuleSet
+         * @description What step 6 drafts: the documents to collect, a rule for each check, and what has none.
+         *
+         *     A pipeline has one. To change the rules once it is approved, the admin sets up a new pipeline.
+         */
+        RuleSet: {
+            /** Documents */
+            documents: components["schemas"]["DocumentType"][];
+            /** Rules */
+            rules: components["schemas"]["Rule"][];
+            /** Unchecked */
+            unchecked: components["schemas"]["UncheckedRequirement"][];
+        };
+        /**
+         * RuleSource
+         * @description The requirement a rule checks: its area, its plain words, and the saved page's words.
+         */
+        RuleSource: {
+            /** Area */
+            area: string;
+            /** Requirement */
+            requirement: string;
+            /** Quote */
+            quote: string;
+            /** Url */
+            url: string;
+        };
+        /**
          * SetupPipelineRequest
          * @description The admin's request as JSON: camelCase, and unknown fields are rejected, not ignored.
          */
@@ -373,7 +499,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
         };
         /**
          * Source
@@ -408,6 +534,35 @@ export interface components {
             problem?: ("unreachable" | "too_short" | "too_long") | null;
         };
         /**
+         * StartDraftingResponse
+         * @description The pipeline, drafting its rules from its requirements in the background.
+         */
+        StartDraftingResponse: {
+            /** Pipelineid */
+            pipelineId: string;
+            /** Country */
+            country: string;
+            /** Customer */
+            customer: string;
+            /** Product */
+            product: string;
+            /** Instruction */
+            instruction: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+            errorCode: components["schemas"]["ErrorCode"] | null;
+            research: components["schemas"]["Research"] | null;
+            ruleSet: components["schemas"]["RuleSet"] | null;
+        };
+        /**
          * StartResearchRequest
          * @description The pipeline's request, as saved for Try again or changed for Edit request.
          *
@@ -439,7 +594,18 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "requirements_ready" | "failed";
+            status: "researching" | "sources_ready" | "saving_pages" | "extracting" | "drafting" | "requirements_ready" | "draft" | "failed";
+        };
+        /**
+         * UncheckedRequirement
+         * @description A requirement step 6 drafted no rule for, and why, so the admin knows to check it by hand.
+         */
+        UncheckedRequirement: {
+            /** Area */
+            area: string;
+            requirement: components["schemas"]["Requirement"];
+            /** Reason */
+            reason: string;
         };
         /**
          * UpdateSourcesRequest
@@ -744,6 +910,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    start_drafting_api_v1_pipelines__pipeline_id__rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartDraftingResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline's requirements aren't waiting for rules */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

@@ -65,6 +65,21 @@ const HEADERS: Record<SetupPhase, SetupHeaderText> = {
     title: "Requirements not listed yet",
     subtitle: "Your pages are saved, but listing what they require stopped. See why below.",
   },
+  drafting: {
+    tone: "running",
+    title: "Drafting the rules",
+    subtitle: "Usually under a minute. It carries on if you leave this page.",
+  },
+  drafted: {
+    tone: "done",
+    title: "Rules drafted",
+    subtitle: "Each requirement a check can test has a rule that quotes it. Read them below.",
+  },
+  draft_failed: {
+    tone: "failed",
+    title: "Rules not drafted yet",
+    subtitle: "Your requirements are kept, but drafting stopped. See why below.",
+  },
   rejected: {
     tone: "failed",
     title: "Request not accepted",
@@ -106,7 +121,11 @@ const RUNNING_NOTES: Partial<Record<SetupPhase, RunningNote>> = {
   },
   extracting: {
     title: "Finding the requirements runs in the background",
-    text: "Casefile lists what each saved page requires, then fixes its own mistakes. This page updates by itself.",
+    text: "Casefile lists what each saved page requires and fixes its own mistakes. Then it drafts the rules, with nothing to click.",
+  },
+  drafting: {
+    title: "Drafting runs in the background",
+    text: "Casefile turns each requirement into a check, and code tests that each one fits. This page updates by itself.",
   },
 };
 

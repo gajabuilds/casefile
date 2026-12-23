@@ -1,6 +1,7 @@
 """Small builders for test data. Each returns a valid object; a test changes only what it checks."""
 
 from casefile.ai.tools.web.web_search import SearchResult
+from casefile.builder.draft_rules.schema import Draft, DraftedRule, SkippedRequirement
 from casefile.builder.extract_requirements.schema import FoundRequirement, FoundRequirements
 from casefile.builder.reflect.schema import Flag, FlagKind, Flags
 from casefile.builder.research.schema import (
@@ -10,7 +11,16 @@ from casefile.builder.research.schema import (
     SourcePick,
     SourcePicks,
 )
-from casefile.pipeline import Intent, Requirement, Research, ResearchArea, Source
+from casefile.pipeline import (
+    Intent,
+    Requirement,
+    Research,
+    ResearchArea,
+    RuleSet,
+    Source,
+)
+from casefile.rules.registry import Operator
+from casefile.rules.rule import DocumentFact, DocumentType, Rule, RuleSource
 
 INTENT = Intent(
     country="SA",
@@ -54,6 +64,55 @@ PAGE_QUOTES = {
 
 # A rule the identity page's saved copy states, which step 4 lists as a requirement.
 IDENTITY_RULE = "Banks shall verify the identity of every customer before opening an account."
+
+# The documents make_rule()'s checks read, each with the facts they read on it.
+PASSPORT = DocumentType(
+    name="passport",
+    description="Your passport.",
+    facts=[
+        DocumentFact(name="full_name", kind="text"),
+        DocumentFact(name="expiry_date", kind="date"),
+    ],
+)
+UTILITY_BILL = DocumentType(
+    name="utility_bill",
+    description="A utility bill in your name.",
+    facts=[
+        DocumentFact(name="full_name", kind="text"),
+        DocumentFact(name="issue_date", kind="date"),
+    ],
+)
+PAYSLIP = DocumentType(
+    name="payslip",
+    description="Your latest payslip.",
+    facts=[DocumentFact(name="monthly_salary", kind="number")],
+)
+BANK_STATEMENT = DocumentType(
+    name="bank_statement",
+    description="Your latest bank statement.",
+    facts=[DocumentFact(name="salary_credit", kind="number")],
+)
+DOCUMENTS = [PASSPORT, UTILITY_BILL, PAYSLIP, BANK_STATEMENT]
+
+# What each check reads on DOCUMENTS, besides what make_rule() gives every rule: so each fits.
+RULE_FIELDS: dict[Operator, dict[str, object]] = {
+    "required_document": {},
+    "not_expired": {"fact": "expiry_date"},
+    "max_age": {"document": "utility_bill", "fact": "issue_date", "max_age_days": 90},
+    "matches_across": {
+        "fact": "full_name",
+        "compare_document": "utility_bill",
+        "compare_fact": "full_name",
+    },
+    "within_tolerance": {
+        "document": "payslip",
+        "fact": "monthly_salary",
+        "compare_document": "bank_statement",
+        "compare_fact": "salary_credit",
+        "tolerance_percent": 5.0,
+    },
+    "present": {"fact": "full_name"},
+}
 
 
 def make_search_plan(*, empty_areas: tuple[str, ...] = ()) -> SearchPlan:
@@ -194,3 +253,46 @@ def make_flag(
 def make_flags(*flags: Flag) -> Flags:
     """What step 5's model answers: the flags given, or none, for requirements that are fine."""
     return Flags(flags=list(flags))
+
+
+def make_rule(operator: Operator = "required_document") -> Rule:
+    """A rule that fits its check on DOCUMENTS, quoting the requirement make_requirement() gives."""
+    requirement = make_requirement()
+    source = RuleSource(
+        area="identity",
+        requirement=requirement.description,
+        quote=requirement.quote,
+        url=requirement.url,
+    )
+    rule = Rule(
+        rule_id=f"{operator}_check",
+        description=f"A {operator} check.",
+        operator=operator,
+        document="passport",
+        fact=None,
+        compare_document=None,
+        compare_fact=None,
+        max_age_days=None,
+        tolerance_percent=None,
+        severity="fix",
+        source=source,
+    )
+    return rule.model_copy(update=RULE_FIELDS[operator])
+
+
+def make_drafted_rule(
+    operator: Operator = "required_document", *, requirement: str = "R1"
+) -> DraftedRule:
+    """make_rule(operator) as step 6's model drafts it: naming its requirement by number."""
+    fields = make_rule(operator).model_dump(exclude={"source"})
+    return DraftedRule(**fields, requirement=requirement)
+
+
+def make_draft(*rules: DraftedRule, skipped: tuple[SkippedRequirement, ...] = ()) -> Draft:
+    """Step 6's model answer: DOCUMENTS, the rules given, and the requirements it skipped."""
+    return Draft(documents=DOCUMENTS, rules=list(rules), skipped=list(skipped))
+
+
+def make_rule_set() -> RuleSet:
+    """What step 6 drafts for make_requirement(): a passport rule, and nothing left unchecked."""
+    return RuleSet(documents=[PASSPORT], rules=[make_rule()], unchecked=[])

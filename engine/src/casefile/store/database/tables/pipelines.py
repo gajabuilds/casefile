@@ -1,4 +1,4 @@
-"""The pipelines table: each KYC process the admin set up, and where its research stands."""
+"""The pipelines table: each KYC process the admin set up, where it stands, and its rules."""
 
 from sqlalchemy import JSON, Column, DateTime, String, Table
 
@@ -17,5 +17,7 @@ pipelines = Table(
     Column("error_code", String, nullable=True),
     # What research found: the intent, the areas and their pages. Empty until it finishes.
     Column("research", JSON, nullable=True),
+    # What step 6 drafted: the documents to collect, the rules, and the requirements with none.
+    Column("rule_set", JSON, nullable=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )

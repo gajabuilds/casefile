@@ -1,4 +1,4 @@
-"""Tests for the pipeline repository: saving pipelines, and where their research stands."""
+"""Tests for the pipeline repository: saving pipelines, where their research stands, their rules."""
 
 import pytest
 from sqlalchemy import update
@@ -7,6 +7,7 @@ from casefile.errors import ConflictError, ErrorCode, NotFoundError
 from casefile.pipeline import (
     NewPipeline,
     PageProblem,
+    Pipeline,
     Requirement,
     Research,
     ReviewNote,
@@ -18,18 +19,21 @@ from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
     get_pipelines,
+    mark_drafting,
     mark_extracting,
     mark_saving_pages,
     restart_research,
     return_blocked_pages,
+    return_drafting_failure,
     return_pages_failure,
+    save_draft,
     save_requirements,
     save_research,
     save_research_failure,
     save_reviewed_research,
     stop_unfinished_work,
 )
-from tests.factories import make_research, make_research_with_an_empty_area
+from tests.factories import make_research, make_research_with_an_empty_area, make_rule_set
 
 pytestmark = pytest.mark.usefixtures("test_database")
 
@@ -280,7 +284,7 @@ async def test_restart_research_raises_conflict_while_requirements_are_being_lis
         await restart_research(pipeline.pipeline_id, NEW_PIPELINE)
 
 
-async def test_save_requirements_saves_them_with_their_notes_and_marks_them_ready() -> None:
+async def test_save_requirements_saves_them_with_their_notes_and_marks_the_rules_drafting() -> None:
     pipeline = await create_pipeline(NEW_PIPELINE)
     await mark_extracting(pipeline.pipeline_id, make_research_with_every_page("saved"))
     research = make_research_with_a_noted_requirement()
@@ -288,7 +292,7 @@ async def test_save_requirements_saves_them_with_their_notes_and_marks_them_read
     await save_requirements(pipeline.pipeline_id, research)
 
     fetched = await get_pipeline(pipeline.pipeline_id)
-    assert fetched.status == "requirements_ready"
+    assert fetched.status == "drafting"
     assert fetched.research == research
 
 
@@ -358,6 +362,86 @@ async def test_get_pipeline_reads_research_saved_before_areas_had_requirements()
     assert fetched.research.areas[0].requirements == []
     assert fetched.research.areas[0].notes == []
     assert fetched.research.notes == []
+
+
+async def test_mark_drafting_marks_requirements_waiting_for_rules_drafting_and_clears_why() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+
+    drafting = await mark_drafting(pipeline.pipeline_id)
+
+    assert drafting.status == "drafting"
+    assert drafting.error_code is None
+    assert await get_pipeline(pipeline.pipeline_id) == drafting
+
+
+async def test_mark_drafting_raises_conflict_unless_the_requirements_wait_for_rules() -> None:
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_research(pipeline.pipeline_id, make_research())
+
+    with pytest.raises(ConflictError):
+        await mark_drafting(pipeline.pipeline_id)
+
+
+async def test_save_draft_saves_the_rules_and_marks_the_pipeline_a_draft() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+    await mark_drafting(pipeline.pipeline_id)
+
+    await save_draft(pipeline.pipeline_id, make_rule_set())
+
+    fetched = await get_pipeline(pipeline.pipeline_id)
+    assert fetched.status == "draft"
+    assert fetched.rule_set == make_rule_set()
+
+
+async def test_get_pipelines_returns_a_drafts_rules_with_it() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+    await save_draft(pipeline.pipeline_id, make_rule_set())
+
+    listed = await get_pipelines()
+
+    assert listed == [await get_pipeline(pipeline.pipeline_id)]
+    assert listed[0].rule_set == make_rule_set()
+
+
+async def test_restart_research_clears_the_drafted_rules() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+    await save_draft(pipeline.pipeline_id, make_rule_set())
+
+    restarted = await restart_research(pipeline.pipeline_id, NEW_PIPELINE)
+
+    assert restarted.rule_set is None
+    assert (await get_pipeline(pipeline.pipeline_id)).rule_set is None
+
+
+async def test_return_drafting_failure_hands_the_requirements_back_with_why() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+    await mark_drafting(pipeline.pipeline_id)
+
+    await return_drafting_failure(pipeline.pipeline_id, ErrorCode.AI_UNAVAILABLE)
+
+    fetched = await get_pipeline(pipeline.pipeline_id)
+    assert fetched.status == "requirements_ready"
+    assert fetched.error_code == ErrorCode.AI_UNAVAILABLE
+    assert fetched.research == pipeline.research
+
+
+async def test_stop_unfinished_work_hands_rules_still_drafting_back_as_interrupted() -> None:
+    pipeline = await make_pipeline_waiting_for_rules()
+    await mark_drafting(pipeline.pipeline_id)
+
+    await stop_unfinished_work()
+
+    fetched = await get_pipeline(pipeline.pipeline_id)
+    assert fetched.status == "requirements_ready"
+    assert fetched.error_code == ErrorCode.INTERRUPTED
+
+
+async def make_pipeline_waiting_for_rules() -> Pipeline:
+    """A saved pipeline whose area lists a requirement, handed back: its drafting stopped."""
+    pipeline = await create_pipeline(NEW_PIPELINE)
+    await save_requirements(pipeline.pipeline_id, make_research_with_a_requirement())
+    await return_drafting_failure(pipeline.pipeline_id, ErrorCode.AI_UNAVAILABLE)
+    return await get_pipeline(pipeline.pipeline_id)
 
 
 def make_research_with_a_requirement() -> Research:

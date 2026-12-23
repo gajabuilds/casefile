@@ -1,4 +1,4 @@
-"""Tests for the builder's entry points: set up a pipeline, research it, review it, read pages."""
+"""Tests for the builder's entry points: set up, research, review, read pages, draft rules."""
 
 import pytest
 from sqlalchemy import func, select
@@ -27,11 +27,15 @@ from casefile.store.repository.pipeline import (
     create_pipeline,
     get_pipeline,
     mark_extracting,
+    return_drafting_failure,
+    save_requirements,
     save_research,
     save_research_failure,
 )
 from tests.factories import (
     IDENTITY_PAGE,
+    make_draft,
+    make_drafted_rule,
     make_flags,
     make_found_pages,
     make_found_requirements,
@@ -40,6 +44,7 @@ from tests.factories import (
     make_requirement,
     make_research,
     make_research_with_an_empty_area,
+    make_rule,
     make_rule_page_text,
     make_search_plan,
 )
@@ -312,17 +317,52 @@ async def test_saving_lists_the_requirements_once_every_page_is_saved(
     fake_reader: FakePageReader, fake_model: FakeModelClient
 ) -> None:
     fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
+    fake_model.answers.extend(
+        [make_found_requirements(), make_flags(), make_draft(make_drafted_rule())]
+    )
+    ready = await make_ready_pipeline(make_research())
+
+    drafted = await confirm_and_save(ready)
+
+    assert drafted.error_code is None
+    assert drafted.research is not None
+    assert drafted.research.areas[0].sources[0].status == "saved"
+    assert drafted.research.areas[0].requirements == [make_requirement()]
+    assert drafted.research.areas[0].notes == []
+
+
+async def test_drafting_starts_by_itself_once_the_requirements_are_listed(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
+) -> None:
+    fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
+    fake_model.answers.extend(
+        [make_found_requirements(), make_flags(), make_draft(make_drafted_rule())]
+    )
+    ready = await make_ready_pipeline(make_research())
+
+    drafted = await confirm_and_save(ready)
+
+    assert drafted.status == "draft"
+    assert drafted.rule_set is not None
+    assert drafted.rule_set.rules == [make_rule()]
+
+
+async def test_drafting_that_stops_by_itself_keeps_the_requirements(
+    fake_reader: FakePageReader, fake_model: FakeModelClient
+) -> None:
+    # Steps 4 and 5 are answered. Step 6 isn't: the fake raises IndexError, standing in for a bug.
+    fake_reader.texts[IDENTITY_PAGE.url] = make_rule_page_text()
     fake_model.answers.extend([make_found_requirements(), make_flags()])
     ready = await make_ready_pipeline(make_research())
 
-    extracted = await confirm_and_save(ready)
+    with pytest.raises(IndexError):
+        await confirm_and_save(ready)
 
-    assert extracted.status == "requirements_ready"
-    assert extracted.error_code is None
-    assert extracted.research is not None
-    assert extracted.research.areas[0].sources[0].status == "saved"
-    assert extracted.research.areas[0].requirements == [make_requirement()]
-    assert extracted.research.areas[0].notes == []
+    returned = await get_pipeline(ready.pipeline_id)
+    assert returned.status == "requirements_ready"
+    assert returned.error_code == ErrorCode.ENGINE_ERROR
+    assert returned.research is not None
+    assert returned.research.areas[0].requirements == [make_requirement()]
 
 
 async def test_saving_notes_a_gap_when_an_areas_pages_list_no_requirement(
@@ -332,12 +372,11 @@ async def test_saving_notes_a_gap_when_an_areas_pages_list_no_requirement(
     fake_model.answers.append(FoundRequirements(requirements=[]))
     ready = await make_ready_pipeline(make_research())
 
-    extracted = await confirm_and_save(ready)
+    drafted = await confirm_and_save(ready)
 
     gap = ReviewNote(kind="gap", note=GAP_NOTE, detail=GAP_DETAIL, requirements=[])
-    assert extracted.status == "requirements_ready"
-    assert extracted.research is not None
-    assert extracted.research.areas[0].notes == [gap]
+    assert drafted.research is not None
+    assert drafted.research.areas[0].notes == [gap]
 
 
 async def test_listing_requirements_hands_the_saved_pages_back_when_the_model_fails(
@@ -366,11 +405,13 @@ async def test_confirming_again_after_listing_failed_reads_no_page_and_lists_aga
 
     # The model answers again.
     fake_model.error = None
-    fake_model.answers.extend([make_found_requirements(), make_flags()])
-    extracted = await confirm_and_save(ready)
+    fake_model.answers.extend(
+        [make_found_requirements(), make_flags(), make_draft(make_drafted_rule())]
+    )
+    drafted = await confirm_and_save(ready)
 
     assert fake_reader.reads == [[IDENTITY_PAGE.url]]
-    assert extracted.status == "requirements_ready"
+    assert drafted.status == "draft"
 
 
 async def test_saving_hands_a_page_it_could_not_save_back_for_review() -> None:
@@ -394,13 +435,13 @@ async def test_confirming_again_reads_only_the_pages_not_saved_yet(
     await confirm_and_save(ready)
 
     # The admin's added page couldn't be opened the first time. It can now. Each of the two
-    # pages then gets its requirements listed: none, here, so step 5 asks the model nothing.
+    # pages then gets its requirements listed: none, here, so steps 5 and 6 ask the model nothing.
     fake_reader.texts[ADDED_URL] = make_page_text()
     fake_model.answers.extend([make_found_requirements(), make_found_requirements()])
-    extracted = await confirm_and_save(ready)
+    drafted = await confirm_and_save(ready)
 
     assert fake_reader.reads == [[IDENTITY_PAGE.url, ADDED_URL], [ADDED_URL]]
-    assert extracted.status == "requirements_ready"
+    assert drafted.status == "draft"
 
 
 async def test_saving_hands_the_sources_back_with_search_unavailable_when_the_reader_fails(
@@ -457,6 +498,79 @@ async def test_start_research_raises_conflict_while_the_requirements_are_being_l
     assert fake_model.questions == []
 
 
+async def test_start_drafting_marks_the_rules_drafting_and_drafts_them_in_the_background() -> None:
+    extracted = await make_extracted_pipeline()
+    background_tasks = FakeTaskRunner()
+
+    drafting = await builder.start_drafting(extracted.pipeline_id, background_tasks)
+
+    assert drafting.status == "drafting"
+    assert len(background_tasks.tasks) == 1
+
+
+async def test_drafting_saves_the_rules_and_marks_the_pipeline_a_draft(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(make_draft(make_drafted_rule()))
+    extracted = await make_extracted_pipeline()
+
+    drafted = await start_and_draft(extracted)
+
+    assert drafted.status == "draft"
+    assert drafted.rule_set is not None
+    assert drafted.rule_set.rules == [make_rule()]
+
+
+async def test_drafting_hands_the_requirements_back_when_the_model_fails(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.error = AIError("anthropic/claude-sonnet-5-5: returned no answer in 2 attempts")
+    extracted = await make_extracted_pipeline()
+
+    returned = await start_and_draft(extracted)
+
+    assert returned.status == "requirements_ready"
+    assert returned.error_code == ErrorCode.AI_UNAVAILABLE
+    assert returned.rule_set is None
+
+
+async def test_drafting_hands_the_requirements_back_with_engine_error_and_raises_on_a_bug() -> None:
+    # No answer is scripted: the fake raises IndexError, standing in for any bug.
+    extracted = await make_extracted_pipeline()
+    background_tasks = FakeTaskRunner()
+    await builder.start_drafting(extracted.pipeline_id, background_tasks)
+
+    with pytest.raises(IndexError):
+        await background_tasks.run_tasks()
+
+    returned = await get_pipeline(extracted.pipeline_id)
+    assert returned.status == "requirements_ready"
+    assert returned.error_code == ErrorCode.ENGINE_ERROR
+
+
+async def test_start_drafting_raises_conflict_and_starts_nothing_before_the_requirements() -> None:
+    ready = await make_ready_pipeline(make_research())
+    background_tasks = FakeTaskRunner()
+
+    with pytest.raises(ConflictError):
+        await builder.start_drafting(ready.pipeline_id, background_tasks)
+
+    assert await get_pipeline(ready.pipeline_id) == ready
+    assert background_tasks.tasks == []
+
+
+async def test_start_research_clears_the_drafted_rules(
+    fake_model: FakeModelClient,
+) -> None:
+    fake_model.answers.append(make_draft(make_drafted_rule()))
+    drafted = await start_and_draft(await make_extracted_pipeline())
+
+    restarted = await builder.start_research(drafted.pipeline_id, REQUEST, FakeTaskRunner())
+
+    assert restarted.status == "researching"
+    assert restarted.rule_set is None
+
+
 async def confirm_and_save(pipeline: Pipeline) -> Pipeline:
     """Confirm the pipeline's sources, run the reading of its pages, and return where it stands."""
     background_tasks = FakeTaskRunner()
@@ -470,6 +584,24 @@ async def make_ready_pipeline(research: Research | None = None) -> Pipeline:
     pipeline = await create_pipeline(builder.new_pipeline_from(REQUEST))
     found = research or make_research_with_an_empty_area()
     await save_research(pipeline.pipeline_id, found)
+    return await get_pipeline(pipeline.pipeline_id)
+
+
+async def make_extracted_pipeline() -> Pipeline:
+    """A saved pipeline for REQUEST listing make_requirement(), whose drafting stopped."""
+    pipeline = await create_pipeline(builder.new_pipeline_from(REQUEST))
+    research = make_research()
+    area = research.areas[0].model_copy(update={"requirements": [make_requirement()]})
+    await save_requirements(pipeline.pipeline_id, research.model_copy(update={"areas": [area]}))
+    await return_drafting_failure(pipeline.pipeline_id, ErrorCode.AI_UNAVAILABLE)
+    return await get_pipeline(pipeline.pipeline_id)
+
+
+async def start_and_draft(pipeline: Pipeline) -> Pipeline:
+    """Ask for the pipeline's rules, run their drafting, and return where it stands after."""
+    background_tasks = FakeTaskRunner()
+    await builder.start_drafting(pipeline.pipeline_id, background_tasks)
+    await background_tasks.run_tasks()
     return await get_pipeline(pipeline.pipeline_id)
 
 

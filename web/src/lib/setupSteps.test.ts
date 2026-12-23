@@ -49,12 +49,12 @@ describe("setupSteps", () => {
     expect(statesIn("interrupted").slice(0, 2)).toEqual(["stopped", "stopped"]);
   });
 
-  it("waits for the admin's review once research is done, with the last two steps for later", () => {
+  it("waits for the admin's review once research is done, with approval for later", () => {
     expect(statesIn("done").slice(2)).toEqual([
       "your_turn",
       "waiting",
       "waiting",
-      "later",
+      "waiting",
       "later",
     ]);
   });
@@ -67,16 +67,25 @@ describe("setupSteps", () => {
     expect(statesIn("extracting").slice(3, 5)).toEqual(["done", "running"]);
   });
 
-  it("marks every step built so far done once the requirements are listed", () => {
+  it("marks the requirements done and hands the drafting to the admin once they are listed", () => {
     expect(statesIn("extracted")).toEqual([
       "done",
       "done",
       "done",
       "done",
       "done",
-      "later",
+      "your_turn",
       "later",
     ]);
+  });
+
+  it("runs the drafting once the admin asks, then marks it done, with approval for later", () => {
+    expect(statesIn("drafting").slice(4)).toEqual(["done", "running", "later"]);
+    expect(statesIn("drafted").slice(4)).toEqual(["done", "done", "later"]);
+  });
+
+  it("fails the drafting and keeps the requirements when drafting stops", () => {
+    expect(statesIn("draft_failed").slice(4)).toEqual(["done", "failed", "later"]);
   });
 
   it("fails the listing and hands the review back, with the pages still saved", () => {
@@ -93,11 +102,12 @@ describe("setupSteps", () => {
 });
 
 describe("isSetupRunning", () => {
-  it("is running while the engine checks, researches or saves the pages", () => {
+  it("is running while the engine checks, researches, reads the pages or drafts the rules", () => {
     expect(isSetupRunning("checking")).toBe(true);
     expect(isSetupRunning("researching")).toBe(true);
     expect(isSetupRunning("saving")).toBe(true);
     expect(isSetupRunning("extracting")).toBe(true);
+    expect(isSetupRunning("drafting")).toBe(true);
   });
 
   it("is not running before anything is sent, or once the setup has ended", () => {
@@ -105,5 +115,6 @@ describe("isSetupRunning", () => {
     expect(isSetupRunning("done")).toBe(false);
     expect(isSetupRunning("research_failed")).toBe(false);
     expect(isSetupRunning("extracted")).toBe(false);
+    expect(isSetupRunning("drafted")).toBe(false);
   });
 });

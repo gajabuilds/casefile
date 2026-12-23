@@ -7,6 +7,8 @@ const STATUS_LABELS: Record<string, string> = {
   saving_pages: "Saving pages",
   extracting: "Finding requirements",
   requirements_ready: "Requirements ready",
+  drafting: "Drafting rules",
+  draft: "Rules drafted",
   failed: "Failed",
 };
 

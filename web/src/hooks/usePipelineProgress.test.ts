@@ -11,7 +11,9 @@ import {
 } from "@/hooks/usePipelineProgress";
 import {
   BLOCKED_PIPELINE,
+  DRAFTED_PIPELINE,
   EXTRACT_FAILED_PIPELINE,
+  EXTRACTED_PIPELINE,
   PIPELINE_ID,
   pipelineAnswers,
   pipelineFailed,
@@ -48,6 +50,19 @@ describe("pipelinePhaseOf", () => {
     expect(pipelinePhaseOf(pipelineWith("saving_pages"))).toBe("saving");
     expect(pipelinePhaseOf(pipelineWith("extracting"))).toBe("extracting");
     expect(pipelinePhaseOf(pipelineWith("requirements_ready"))).toBe("extracted");
+  });
+
+  it("follows the drafting of the rules once the admin asks for them", () => {
+    expect(pipelinePhaseOf(pipelineWith("drafting"))).toBe("drafting");
+    expect(pipelinePhaseOf({ pipeline: DRAFTED_PIPELINE, pipelineError: null })).toBe("drafted");
+  });
+
+  it("fails the drafting, with the engine's code, when the requirements come back with one", () => {
+    const pipeline: FetchPipelineResponse = { ...EXTRACTED_PIPELINE, errorCode: "interrupted" };
+    const state = { pipeline, pipelineError: null };
+
+    expect(pipelinePhaseOf(state)).toBe("draft_failed");
+    expect(pipelineFailureOf(state)).toEqual({ code: "interrupted", reason: null });
   });
 
   it("fails the listing, with the engine's code, when the sources come back with every page saved", () => {

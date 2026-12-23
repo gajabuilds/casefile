@@ -43,6 +43,14 @@ describe("pollIntervalFor", () => {
     expect(pollIntervalFor(extracted, null)).toBe(false);
   });
 
+  it("keeps asking while the rules are drafted, and stops once they are", () => {
+    const drafting: FetchPipelineResponse = { ...SOURCES_READY, status: "drafting" };
+    const drafted: FetchPipelineResponse = { ...SOURCES_READY, status: "draft" };
+
+    expect(pollIntervalFor(drafting, null)).toBe(2000);
+    expect(pollIntervalFor(drafted, null)).toBe(false);
+  });
+
   it("stops asking once the sources are ready or research failed", () => {
     expect(pollIntervalFor(SOURCES_READY, null)).toBe(false);
     expect(pollIntervalFor(FAILED, null)).toBe(false);

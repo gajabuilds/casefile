@@ -56,6 +56,18 @@ export type UpdateSourcesResponse = components["schemas"]["UpdateSourcesResponse
 /** The pipeline with its sources confirmed, saving a copy of each page in the background. */
 export type ConfirmSourcesResponse = components["schemas"]["ConfirmSourcesResponse"];
 
+/** The pipeline drafting its rules in the background, from its listed requirements. */
+export type StartDraftingResponse = components["schemas"]["StartDraftingResponse"];
+
+/** What step 6 drafted: the documents the rules read, the rules, and what no rule checks. */
+export type RuleSet = components["schemas"]["RuleSet"];
+
+/** One drafted check: which document and fact it reads, and the requirement it quotes. */
+export type Rule = components["schemas"]["Rule"];
+
+/** A requirement no rule checks, and why not. */
+export type UncheckedRequirement = components["schemas"]["UncheckedRequirement"];
+
 export const pipelineKeys = {
   all: ["pipelines"] as const,
   list: ["pipelines", "list"] as const,
@@ -119,6 +131,14 @@ export async function updateSources(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
+}
+
+/** Ask the engine to draft a pipeline's rules from its requirements, in the background. */
+export async function startDrafting(
+  pipelineId: string,
+): Promise<ApiResponse<StartDraftingResponse>> {
+  const path = `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/rules`;
+  return requestJson<StartDraftingResponse>(path, { method: "POST" });
 }
 
 /** Confirm a pipeline's sources as the admin reviewed them. Every area needs a page first. */

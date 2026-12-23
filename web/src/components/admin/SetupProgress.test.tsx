@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SetupProgress } from "@/components/admin/SetupProgress";
-import type { SetupFailure, SetupPhase } from "@/lib/setupSteps";
+import type { RuleDrafting, SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import type { SourceReview } from "@/lib/sourceReview";
 import { PIPELINE_ID, TRACE_ID } from "@/test/handlers";
 import { renderWithProviders } from "@/test/render";
@@ -12,6 +12,7 @@ type Setup = {
   failure?: SetupFailure | null;
   pipelineId?: string | null;
   review?: SourceReview | null;
+  drafting?: RuleDrafting | null;
   emptyAreas?: string[];
 };
 
@@ -31,12 +32,18 @@ function makeReview(changes: Partial<SourceReview> = {}): SourceReview {
   };
 }
 
+/** Drafting the rules with nothing in flight, its start recorded. */
+function makeDrafting(changes: Partial<RuleDrafting> = {}): RuleDrafting {
+  return { isStarting: false, startFailure: null, start: vi.fn(), ...changes };
+}
+
 function failureWith(code: string, reason: string | null = null): SetupFailure {
   return { code, reason };
 }
 
 function renderProgress(setup: Setup) {
   const { phase, failure = null, pipelineId = null, review = null, emptyAreas = [] } = setup;
+  const drafting = setup.drafting ?? null;
   const actions = {
     onRetry: vi.fn(),
     onEditRequest: vi.fn(),
@@ -51,6 +58,7 @@ function renderProgress(setup: Setup) {
       failure={failure}
       traceId={TRACE_ID}
       review={review}
+      drafting={drafting}
       emptyAreas={emptyAreas}
       {...actions}
     />,
@@ -94,11 +102,11 @@ describe("SetupProgress", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the review waiting, and the last two steps for later, while research runs", () => {
+  it("keeps the review and the drafting waiting, and approval for later, while research runs", () => {
     renderProgress({ phase: "researching" });
 
     expect(stateOfStep("Review sources").getByText("Waiting")).toBeInTheDocument();
-    expect(stateOfStep("Draft rules").getByText("Coming later")).toBeInTheDocument();
+    expect(stateOfStep("Draft rules").getByText("Waiting")).toBeInTheDocument();
     expect(stateOfStep("Approve").getByText("Coming later")).toBeInTheDocument();
   });
 
@@ -171,6 +179,7 @@ describe("SetupProgress", () => {
         failure={failureWith("ai_unavailable")}
         traceId={null}
         review={null}
+        drafting={null}
         emptyAreas={[]}
         onRetry={null}
         onEditRequest={vi.fn()}
@@ -278,5 +287,54 @@ describe("SetupProgress", () => {
     expect(screen.getByText("Some pages couldn't be saved")).toBeInTheDocument();
     expect(stateOfStep("Save pages").getByText("Failed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm sources" })).toBeEnabled();
+  });
+
+  it("offers to draft the rules for requirements listed before drafting ran by itself", async () => {
+    const drafting = makeDrafting();
+    const { user } = renderProgress({ phase: "extracted", pipelineId: PIPELINE_ID, drafting });
+
+    await user.click(screen.getByRole("button", { name: "Draft rules" }));
+
+    expect(screen.getByText("Next: draft the rules")).toBeInTheDocument();
+    expect(stateOfStep("Draft rules").getByText("Your turn")).toBeInTheDocument();
+    expect(drafting.start).toHaveBeenCalledOnce();
+  });
+
+  it("holds the button while drafting starts, and says why when it doesn't", () => {
+    const startFailure = failureWith("conflict");
+    const drafting = makeDrafting({ isStarting: true, startFailure });
+    renderProgress({ phase: "extracted", pipelineId: PIPELINE_ID, drafting });
+
+    expect(screen.getByRole("button", { name: "Starting…" })).toBeDisabled();
+    expect(screen.getByText("This pipeline changed")).toBeInTheDocument();
+  });
+
+  it("shows the rules being drafted in the background, with nothing to click", () => {
+    renderProgress({ phase: "drafting", pipelineId: PIPELINE_ID, drafting: makeDrafting() });
+
+    expect(screen.getByRole("heading", { name: "Drafting the rules" })).toBeInTheDocument();
+    expect(stateOfStep("Find requirements").getByText("Done")).toBeInTheDocument();
+    expect(stateOfStep("Draft rules").getByText("Running")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Draft rules" })).not.toBeInTheDocument();
+  });
+
+  it("says why drafting stopped, and offers to draft the rules again", () => {
+    const failure = failureWith("ai_unavailable");
+    const drafting = makeDrafting();
+    renderProgress({ phase: "draft_failed", pipelineId: PIPELINE_ID, failure, drafting });
+
+    expect(screen.getByRole("heading", { name: "Rules not drafted yet" })).toBeInTheDocument();
+    expect(screen.getByText("The rules weren't drafted")).toBeInTheDocument();
+    expect(stateOfStep("Draft rules").getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Draft again" })).toBeEnabled();
+  });
+
+  it("shows the rules drafted, with nothing left to draft and approval for later", () => {
+    renderProgress({ phase: "drafted", pipelineId: PIPELINE_ID, drafting: makeDrafting() });
+
+    expect(screen.getByRole("heading", { name: "Rules drafted" })).toBeInTheDocument();
+    expect(stateOfStep("Draft rules").getByText("Done")).toBeInTheDocument();
+    expect(stateOfStep("Approve").getByText("Coming later")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Draft/ })).not.toBeInTheDocument();
   });
 });
