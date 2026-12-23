@@ -1,6 +1,6 @@
 # Data Design
 
-This document explains where Casefile keeps its data: the database tables, how the KYC rules the AI drafts are stored and versioned, how background jobs are queued, and how every action is recorded. It builds on the [System Design](../02_system_design/), whose Data block it fills in.
+This document explains where Casefile keeps its data: the database tables, how the KYC rules the AI drafts are stored and changed, how background jobs are queued, and how every action is recorded. It builds on the [System Design](../02_system_design/), whose Data block it fills in.
 
 ## 1. Storage
 
@@ -19,9 +19,8 @@ The [System Design](../02_system_design/) calls for an encrypted document store.
 
 ```mermaid
 erDiagram
-    pipelines ||--|{ pipeline_versions : "has versions"
-    pipeline_versions ||--o{ sources : "cites"
-    pipeline_versions ||--o{ cases : "checks"
+    pipelines ||--o{ sources : "cites"
+    pipelines ||--o{ cases : "checks"
     cases ||--|{ documents : "has"
     cases ||--o{ findings : "has"
     documents |o--o{ findings : "cited by"
@@ -41,37 +40,28 @@ Every id is a string with a type prefix, such as `case_01J…`. Every time is st
 | `customer` | text | the kind of customer, as the admin gave it, such as `individual` |
 | `product` | text | as the admin gave it, such as `investment account` |
 | `instruction` | text | what the admin asked for, in their words |
-| `status` | text | `researching`, `sources_ready` (waiting for the admin's review), `saving_pages` (the admin confirmed; a copy of each page is being saved), `extracting` (every page is saved; each area's requirements are being listed, then checked), `requirements_ready` or `failed` |
-| `error_code` | text, nullable | why research failed, or why saving the pages or listing their requirements stopped: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`. Set when `status` is `failed`, or `sources_ready` when saving or listing handed the sources back; otherwise empty |
+| `status` | text | `researching`, `sources_ready` (waiting for the admin's review), `saving_pages` (the admin confirmed; a copy of each page is being saved), `extracting` (every page is saved; each area's requirements are being listed, then checked), `drafting` (the requirements are listed; the rules are being drafted from them), `requirements_ready` (drafting stopped; the admin asks for the rules again), `draft` (the rules are drafted, in `rule_set`) or `failed` |
+| `error_code` | text, nullable | why research failed, or why saving the pages, listing their requirements or drafting the rules stopped: `ai_unavailable`, `search_unavailable`, `interrupted` (the engine stopped first) or `engine_error`. Set when `status` is `failed`, `sources_ready` when saving or listing handed the sources back, or `requirements_ready` when drafting handed the requirements back; otherwise empty |
 | `research` | JSON, nullable | what research found: its intent, and the KYC areas it picked, each with a reason and its pages. Each page has the AI's reason and a quote from its text, which code checked is on the page (null on pages saved before research quoted them), and its `origin`: `ai`, or `admin` for a page the admin added at review, which has no reason or quote yet. Each page also has its `status` and `problem`, as in `sources` below: `pending` until saving reads it, then `saved`, or `blocked` with `unreachable`, `too_short` or `too_long`. Once every page is saved, each area has its `requirements`: each a plain `description`, a `quote` and the `url` of the saved page it is quoted from, kept only when code found the quote on that saved copy; empty until then. Each area also has step 5's `notes`: each a `kind` (`gap`, `missing`, `conflict`, `unclear`, `not_for_this_request`, `not_a_customer_check`, `out_of_date`, `not_what_the_page_says` or `duplicate`), a short `note` the admin reads first, its `detail` (why; null on notes saved before it existed), `isFixed` (true when code already fixed it), and copies of the requirements it is about, as they were before any fix; empty when there is nothing to settle. The research has `notes` of the same shape, for something asked for that no area covers, and every fix code made. The admin's review replaces it, while the status is `sources_ready`; empty until research finishes |
+| `rule_set` | JSON, nullable | the rules drafted for the pipeline, in the shape below; empty until they are drafted, and again once the admin researches again |
 | `created_at` | timestamp | |
 
-This is the pipeline as built so far: research, the admin's review, saved pages and their requirements. Drafting and approval add their columns, such as `name`, when they're built, and the tables below come with them. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area. The notes are what `review_notes` below will hold, once versions exist.
+This is the pipeline as built so far: research, the admin's review, saved pages, their requirements, and the drafted rules. Approval adds its columns, such as `name`, `approved_at` and the `cost_usd` of the AI calls, when it's built, and the other tables below come with it. Until then, each saved page is a file at `pages/{pipeline_id}/{hash of its link}.txt` in the `FileStore`, its status sits on the page in `research`, and each area's requirements and notes sit on the area.
 
-**`pipeline_versions`**: one draft or approved set of rules for a pipeline.
+The `rule_set` holds three lists:
 
-| Column | Type | Notes |
-|---|---|---|
-| `id` | text | `pv_…` |
-| `pipeline_id` | text | |
-| `number` | integer | 1, 2, 3… within the pipeline |
-| `description` | text | what the admin asked for; the admin may correct it before drafting |
-| `research` | JSON, nullable | what the AI understood: its intent, and the KYC areas it picked, each with a reason. The pages it found go in `sources` |
-| `documents` | JSON | the document types this version accepts, which are required, and their formats |
-| `rules` | JSON | the rules, in the format in [section 3](#3-rules) |
-| `status` | text | `researching`, `sources_ready`, `drafting`, `draft`, `approved` or `failed` |
-| `review_notes` | JSON, nullable | what the AI couldn't settle: gaps, conflicts between sources, and requirements dropped for having no exact quote |
-| `error_code` | text, nullable | why research or drafting failed, such as `ai_unavailable`; set only when `status` is `failed` |
-| `cost_usd` | number, nullable | what the AI calls for this version cost, research and drafting together |
-| `created_at` | timestamp | |
-| `approved_at` | timestamp, nullable | |
+| Field | Holds |
+|---|---|
+| `documents` | the documents the customer uploads, each with a `name`, a `description` the customer reads, `only_for`, the customers who upload it, such as "Saudi citizens", or empty for every customer, and its `facts`, each a `name` and a `kind`: `date`, `number` or `text` |
+| `rules` | the rules, in the format in [section 3](#3-rules) |
+| `unchecked` | the requirements no rule checks, each with its `area`, the `requirement` and the `reason`, such as sanctions screening, which no document check can test |
 
 **`sources`**: a regulation page the AI found or the admin added. The admin reviews them before drafting, and every rule cites a saved one.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | text | `src_…` |
-| `pipeline_version_id` | text | |
+| `pipeline_id` | text | |
 | `url` | text | where the page was found |
 | `title` | text | |
 | `area` | text | the KYC area it covers, as named in the research ([AI Design, step 2](../03_ai_design/#3-flow-1-kyc-setup)), such as `identity`. A page that covers two areas has a row for each |
@@ -83,12 +73,12 @@ This is the pipeline as built so far: research, the admin's review, saved pages 
 | `file_path` | text, nullable | the saved copy, so quotes can be checked even if the page changes; empty when `blocked` |
 | `fetched_at` | timestamp | |
 
-**`cases`**: one customer going through one pipeline version.
+**`cases`**: one customer going through one pipeline.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | text | `case_…` |
-| `pipeline_version_id` | text | the exact rules this case is checked against |
+| `pipeline_id` | text | the pipeline whose rules this case is checked against |
 | `status` | text | `collecting`, `checking`, `needs_fix`, `in_review`, `approved` or `rejected` |
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
@@ -99,7 +89,7 @@ This is the pipeline as built so far: research, the admin's review, saved pages 
 |---|---|---|
 | `id` | text | `doc_…` |
 | `case_id` | text | |
-| `type` | text | one of the types the case's pipeline version accepts, such as `passport` or `proof_of_address` |
+| `type` | text | one of the types the case's pipeline accepts, such as `passport` or `proof_of_address` |
 | `file_path` | text | where the `FileStore` keeps the file |
 | `content_type` | text | `application/pdf`, `image/jpeg` or `image/png` |
 | `size_bytes`, `page_count` | integer | |
@@ -112,7 +102,7 @@ This is the pipeline as built so far: research, the admin's review, saved pages 
 | `id` | text | `fnd_…` |
 | `case_id` | text | |
 | `check_number` | integer | which run produced it; the case shows the latest |
-| `rule_id` | text | the rule's id within the pipeline version |
+| `rule_id` | text | the rule's id within the pipeline |
 | `status` | text | `pass`, `fix`, `fail` or `review` |
 | `message` | text | what a person reads |
 | `document_id`, `page`, `quote` | nullable | the evidence; every `fail` and `fix` finding has it |
@@ -134,7 +124,7 @@ This is the pipeline as built so far: research, the admin's review, saved pages 
 |---|---|---|
 | `id` | text | `job_…` |
 | `kind` | text | `research_sources`, `draft_rules` or `check_case`, named after the function the worker runs |
-| `subject_id` | text | the pipeline version or case the job works on |
+| `subject_id` | text | the pipeline or case the job works on |
 | `status` | text | `queued`, `running`, `done` or `failed` |
 | `attempts` | integer | |
 | `error_code` | text, nullable | set when the job fails |
@@ -156,46 +146,63 @@ This is the pipeline as built so far: research, the admin's review, saved pages 
 A rule has two halves, kept in different places.
 
 - **The logic** is code. A small set of operators lives in the engine's `rules/` folder. Each one is a pure function with tests.
-- **The configuration** is data. The AI drafts it for each pipeline, the admin edits and approves it, and it's stored in `pipeline_versions.rules`.
+- **The configuration** is data. The AI drafts it for each pipeline, the admin edits and approves it, and it's stored in `pipelines.rule_set`.
 
 One rule looks like this:
 
 ```json
 {
-  "id": "proof_of_address_recent",
-  "description": "Proof of address must be under 90 days old",
+  "ruleId": "proof_of_address_recent",
+  "description": "Proof of address is at most three months old.",
   "operator": "max_age",
-  "field": "proof_of_address.issue_date",
-  "value": { "days": 90 },
+  "document": "utility_bill",
+  "fact": "issue_date",
+  "compareDocument": null,
+  "compareFact": null,
+  "maxAgeDays": 90,
+  "tolerancePercent": null,
   "severity": "fix",
-  "source": { "sourceId": "src_01J…", "quote": "…" }
+  "source": {
+    "area": "address",
+    "requirement": "Proof of address must be dated within the last three months.",
+    "quote": "proof of address must be dated within the last three months",
+    "url": "https://…"
+  }
 }
 ```
 
+A rule reads one fact on one document, or compares it with a fact on a second document. Each check takes the fields it needs and no others, as `rules/registry.py` lists them. `severity` is `fix` when the customer can put it right, such as by uploading a newer bill, or `fail` when the admin must look.
+
+A rule runs only on the customers who upload every document it reads. A national ID that is only for Saudi citizens is never asked of a foreign resident, so that customer isn't failed for having none. What the customer is told to upload is written by code from the same documents and rules, so the guide and the checks can't disagree.
+
 The first operators:
 
-| Operator | Checks | Example |
-|---|---|---|
-| `required_document` | a document type was uploaded | a passport is required |
-| `not_expired` | a date is still in the future | the passport hasn't expired |
-| `max_age` | a date is recent enough | proof of address under 90 days old |
-| `matches_across` | a field is the same on every document | the name on every document matches |
-| `within_tolerance` | two numbers are close enough | payslip salary within 5% of the monthly bank credit |
-| `present` | a fact exists in a document | the source-of-funds note explains the large deposit |
+| Operator | Checks | Reads | Example |
+|---|---|---|---|
+| `required_document` | a document type was uploaded | the document | a passport is required |
+| `not_expired` | a date is still in the future | a date | the passport hasn't expired |
+| `max_age` | a date is recent enough | a date, and `maxAgeDays` | proof of address under 90 days old |
+| `matches_across` | a fact is the same on two documents | a fact on each, of the same kind | the name on the bill matches the passport |
+| `within_tolerance` | two numbers are close enough | a number on each, and `tolerancePercent` | payslip salary within 5% of the monthly bank credit |
+| `present` | a fact exists in a document | any fact | the source-of-funds note explains the large deposit |
+
+So far `rules/` holds what each check needs and the rule schema. The functions that run each check on a customer's documents come with the checker.
 
 This split keeps the AI in its place:
 
-- **The AI can write new rules but can't write code.** Any rule built from these operators works with no code change. A rule with an unknown operator, an unknown field or a bad value fails validation and is never saved.
+- **The AI can write new rules but can't write code.** Any rule built from these operators works with no code change. A rule with an unknown operator, document or fact, a fact of the wrong kind, or a bad value fails validation and is never saved.
 - **Rules give the same answer every time.** The same documents always produce the same findings, so evals and audits are exact.
-- **Every rule has a source.** It points at a saved page in `sources` and quotes the line it came from, so the admin can see why it exists. The quote is checked against the saved page before the rule is stored.
+- **Every rule has a source.** It names the requirement it checks, with that requirement's quote and page, so the admin can see why it exists. Code copies the source from the requirement, whose quote step 4 already found on the saved page, so the AI can't make one up.
 
-## 4. Versions
+## 4. Changing the rules
 
-- An approved pipeline version never changes. Editing it creates a new version, starting as a `draft`.
-- Approving a version makes it the pipeline's `current_version_id`. New cases use it; cases already open keep the version they started with.
-- A finding always traces back to the exact rule and version that produced it.
+A new rule means a new pipeline. There are no versions.
 
-This matches the rule in the [README](../../../README.md): Casefile never changes its own rules. Only an admin approving a new version does.
+- Until a pipeline is approved, the admin can edit its rules or research it again.
+- An approved pipeline never changes. To change a rule, the admin sets up a new pipeline and approves it. New customers go through the new one.
+- The old pipeline is kept. A case stays on the pipeline it started with, so a finding always traces back to the exact rule that produced it.
+
+This matches the rule in the [README](../../../README.md): Casefile never changes its own rules. Only an admin approving a new pipeline does.
 
 ## 5. Jobs
 
@@ -206,13 +213,13 @@ This matches the rule in the [README](../../../README.md): Casefile never change
 
 The [System Design](../02_system_design/) shows a Draft Worker and a Check Worker. In this demo they're one worker process that runs both kinds of job.
 
-Until drafting is built, research and the saving of pages run without a job: the API process runs them in the background once it has answered the admin, and saves the result on the pipeline. A restart stops them, so on start the engine marks every pipeline still `researching` as `failed`, and every pipeline still `saving_pages` back to `sources_ready`, both with `interrupted`. The admin tries again, or confirms again. The `jobs` table and the worker come with drafting.
+The `jobs` table and the worker aren't built yet. Until they are, the API process runs the setup's work in the background once it has answered the admin, and saves the result on the pipeline. A restart stops that work, so on start the engine hands it back with `interrupted`: a pipeline still `researching` becomes `failed`, one still `saving_pages` or `extracting` goes back to `sources_ready`, and one still `drafting` goes back to `requirements_ready`. The admin then tries again, confirms again, or asks for the rules again.
 
 ## 6. Audit Log
 
 Every action by a person or the system adds one row to `events`: a pipeline drafted or approved, a document uploaded, checks run, a case decided. Rows are only ever inserted, never updated or deleted.
 
-Events carry ids, counts and statuses, never document content or personal data. Together with the trace id on every request, they show who did what, when and with which pipeline version.
+Events carry ids, counts and statuses, never document content or personal data. Together with the trace id on every request, they show who did what, when and with which pipeline.
 
 ---
 

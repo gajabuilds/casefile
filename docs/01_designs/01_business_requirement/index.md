@@ -28,7 +28,7 @@ The flow has three phases. **Setup** happens once per KYC process. **Run** happe
 | **Onboard** | The admin describes the process: country, customer type, product and a short brief. |
 | **Documents** | The admin chooses the documents to accept: which are required, in what format, and to what quality. |
 | **Draft** | Casefile researches the rules and drafts a pipeline: the steps, the checks, the customer guidance, the regulation behind each check with its source, the common failures to catch, and the cases that always need a closer look. |
-| **Approve** | The admin reviews the draft and publishes it as a version. **Nothing goes live without this approval.** |
+| **Approve** | The admin reviews the draft and publishes it. **Nothing goes live without this approval.** |
 
 The admin brings judgement; Casefile brings the legwork. Turning a regulation into a checklist takes days by hand. Here, the admin edits a draft instead of starting from a blank page.
 
@@ -51,7 +51,7 @@ The admin brings judgement; Casefile brings the legwork. Turning a regulation in
 |---|---|
 | **Record** | Every decision is saved with the admin's reason, including overrides. |
 | **Spot Patterns** | The admin looks back over past decisions and sees where the rules keep getting it wrong. |
-| **Update Rules** | The admin edits the pipeline. The change goes back through **Approve** as a new version, and the old version is kept. |
+| **Update Rules** | The admin sets up a new pipeline with the changed rule. It goes through **Approve** like the first, and the old pipeline is kept. |
 
 Feedback is manual. Casefile never changes its own rules.
 
@@ -63,7 +63,7 @@ Feedback is manual. Casefile never changes its own rules.
 2. She uploads all four. **Check** finds that her electricity bill is five months old, so **Fix** asks for a newer one. She uploads it in two minutes, not two days.
 3. The documents now pass. The **Case File** shows one finding for the reviewer: the salary letter says ₹1,20,000 a month, but the statements show credits of about ₹95,000. Each number links to its page and exact line.
 4. The reviewer reads the evidence, sees that the salary letter is quoted before tax, and **approves** with a one-line note.
-5. **Record** saves that note. After seeing the same mismatch a few times, the admin **updates the rules** to compare after-tax salary, and approves it as a new version.
+5. **Record** saves that note. After seeing the same mismatch a few times, the admin **updates the rules** to compare after-tax salary, and approves them as a new pipeline.
 
 ## Our Promises
 

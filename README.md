@@ -4,7 +4,7 @@
 
 Casefile is an AI agent that checks a customer's KYC documents for a compliance team. A business describes its KYC process once; Casefile turns it into a checklist, guides each customer, catches fixable mistakes on the spot, and hands the reviewer a case file where every finding cites its page and quote. A person makes every decision.
 
-**Status: being built in public.** Days 0–2 were design. What works today is the admin's setup, as far as the requirements: an admin describes a KYC process, and Casefile checks it is about KYC, finds the official pages for each area it needs, lets the admin review those pages, saves a copy of each, and lists what each page requires, quoting the page's own words. Next come the checks drafted from those requirements. The customer side isn't built yet.
+**Status: being built in public.** Days 0–2 were design. What works today is the admin's setup, as far as the drafted rules: an admin describes a KYC process, and Casefile checks it is about KYC, finds the official pages for each area it needs, lets the admin review those pages, saves a copy of each, lists what each page requires, quoting the page's own words, and drafts a rule for each requirement a document can prove. Next comes approving the pipeline. The customer side isn't built yet.
 
 ## The problem
 
@@ -26,7 +26,7 @@ AI can read these documents in seconds. But in compliance, an AI that summarises
 - **Setup, once per KYC process.** The admin describes the country, customer type and documents. Casefile researches the regulations and drafts a pipeline of checks with sources. The admin edits and approves it.
 - **Run, for every customer.** The customer uploads documents. Casefile reads them, verifies every fact against its page, and runs the rules. Fixable problems go straight back to the customer as clear errors.
 - **Review.** The admin, the compliance reviewer, gets a case file: each finding with its document, page and exact quote. They approve or reject, with a reason. Customers can dispute a result.
-- **Feedback, by hand.** Every decision is saved with its reason. The admin uses them to update the rules as a new version. Casefile never changes its own rules.
+- **Feedback, by hand.** Every decision is saved with its reason. The admin uses them to write better rules, in a new pipeline. Casefile never changes its own rules.
 
 Every model call and its cost is logged.
 
@@ -87,7 +87,7 @@ Docker here is for local development. Each part's Dockerfile also has a `prod` t
 2. [System Design](docs/01_designs/02_system_design/): the building blocks and how they work together
 3. [AI Design](docs/01_designs/03_ai_design/): the two AI flows, with their guardrails, evals and retry limits
 4. [AI Operations](docs/01_designs/04_ai_operations/): models, cost, OpenTelemetry tracing, releases and monitoring
-5. [Data Design](docs/01_designs/05_data_design/): the database, how rules are stored and versioned, jobs and the audit log
+5. [Data Design](docs/01_designs/05_data_design/): the database, how rules are stored and changed, jobs and the audit log
 
 ## What this demo leaves out
 

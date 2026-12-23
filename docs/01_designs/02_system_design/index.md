@@ -64,7 +64,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 - **S3** The Draft Worker picks it up.
 - **S4** The AI works out the KYC areas the process needs. Code searches the web for each through Web Search, and the AI picks the official pages among the results. The admin sees the areas and pages, removes, adds or researches again, then confirms. That queues a `draft_rules` job.
 - **S5** It drafts the pipeline from the confirmed pages through the AI Gateway, then reviews its own draft against them.
-- **S6** The draft is saved. The admin edits and approves it, and the new version goes live.
+- **S6** The draft is saved. The admin edits and approves it, and it goes live.
 
 **Check: review a customer's case (C1–C6)**
 - **C1** The customer uploads documents in the Customer App.
@@ -76,7 +76,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 
 **Feedback: manual, by the admin**
 - Every decision is saved with the admin's reason, including overrides.
-- When the admin wants to change the rules, they edit the pipeline in the Admin Panel. That runs the Setup flow again and creates a new version.
+- When the admin wants to change the rules, they set up a new pipeline in the Admin Panel, which runs the Setup flow again. The old pipeline is kept as it was.
 - Casefile never changes its own rules.
 
 ## 6. Interfaces
@@ -97,7 +97,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 | **Reliability** | Jobs are retryable and resume from their last saved step. A failed model call never loses an upload. |
 | **Auditability** | Every model call, decision and config change goes to an append-only log. Any decision can be traced back through its finding and fact to the exact quote, page and document. |
 | **Observability and cost** | Cost and latency recorded per model call, per case and per job. |
-| **Quality** | Every pipeline change is reviewed and approved by an admin before it runs, and older versions are kept. |
+| **Quality** | Every pipeline is reviewed and approved by an admin before it runs, and older ones are kept. |
 
 ## 8. Alternatives Considered
 
@@ -113,7 +113,7 @@ Each flow has its own lane in the architecture diagram above, and the step numbe
 
 - **[AI Design](../03_ai_design/):** the two AI flows, with their guardrails, evals and retry limits.
 - **[AI Operations](../04_ai_operations/):** models, cost, tracing, releases and monitoring.
-- **[Data Design](../05_data_design/):** the database, rules, versions, jobs and the audit log.
+- **[Data Design](../05_data_design/):** the database, rules, jobs and the audit log.
 
 ---
 
