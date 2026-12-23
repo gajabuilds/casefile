@@ -85,7 +85,7 @@ The `rule_set` holds three lists:
 | `check_count` | integer | how many times the checks have run |
 | `created_at`, `updated_at` | timestamp | |
 
-A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents; `check_count`, `updated_at` and the other statuses come with checking.
+A case starts only on an approved pipeline, so its rules never change under it. So far a case is started, `collecting`, and the customer uploads its documents, each looked at on its own; `check_count`, `updated_at` and the other statuses come with checking the rules.
 
 **`documents`**: one uploaded file.
 
@@ -99,6 +99,8 @@ A case starts only on an approved pipeline, so its rules never change under it. 
 | `content_type` | text | `application/pdf`, `image/jpeg` or `image/png` |
 | `size_bytes`, `page_count` | integer | a photo is one page |
 | `uploaded_at` | timestamp | |
+| `status` | text | what Confirm document says: `checking` until the AI has looked at the file, then `confirmed`, `wrong_document`, `unreadable`, `incomplete`, or `check_failed` when the AI gave no answer. Only a `confirmed` file counts as done |
+| `looks_like` | text, nullable | for a `wrong_document`, the customer's other document it looks like, such as `iqama_statement`; empty when it is none of them |
 
 A customer who picked the wrong file uploads the right one, and the newest file of each type counts. The older ones are kept, so a finding can always point at the file it was made from.
 

@@ -289,7 +289,7 @@ No `PUT`. Errors use the shared error shape below.
 
 - Anything that calls the model runs in the background. The `POST` returns `202` with the resource and its in-progress status.
 - The client polls the resource with `GET` until its status is final.
-- A resource doing background work has an in-progress status, `researching` or `drafting` for a pipeline and `checking` for a case. The client polls until the status changes.
+- A resource doing background work has an in-progress status, `researching` or `drafting` for a pipeline and `checking` for a case or one of its documents. The client polls until the status changes.
 - One exception: `POST /pipelines` checks that the request is about KYC before it answers. That check is one small model call of a few seconds, and a rejected request is never saved. So the `POST` answers `422` with the reason, or `202` with the pipeline `researching`.
 
 **Fields**
@@ -336,7 +336,7 @@ No `PUT`. Errors use the shared error shape below.
 | builder | `PATCH /pipelines/{pipeline_id}/rules` | admin edits the drafted rules: removes one, changes its number, or says who uploads a document. Until the pipeline is approved; after that, a new rule means a new pipeline |
 | builder | `POST /pipelines/{pipeline_id}/approval` | admin approves the pipeline, which locks it (`201`) |
 | checker | `POST /cases` | customer starts a case on an approved pipeline, and says which of its kinds of customer they are (`201`) |
-| checker | `POST /cases/{case_id}/documents` | customer uploads the file for one of their documents, named by its `type`; the same `type` again replaces it (`201`) |
+| checker | `POST /cases/{case_id}/documents` | customer uploads the file for one of their documents, named by its `type`; the same `type` again replaces it. The AI then looks at the file, in the background: is it the right document, whole and readable? (`202`) |
 | checker | `POST /cases/{case_id}/checks` | run the checks (`202`) |
 | checker | `GET /cases/{case_id}` | the case: who the customer is, its status and its newest documents, and later its findings |
 | checker | `POST /cases/{case_id}/decision` | the admin approves or rejects, with a reason |

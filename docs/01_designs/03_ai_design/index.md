@@ -76,7 +76,7 @@ The customer uploads a document. The AI reads it, the Rules Engine checks the fa
 | # | Step | Type | What it does | Guardrails (live) | Evals (offline) |
 |---|---|---|---|---|---|
 | 1 | Receive request | Code | Accepts the request and the file | Valid request; File safety: a PDF, JPG or PNG by its content, within the size and page limits, that opens without a password | None |
-| 2 | Confirm document | AI call | Identifies the document type and whether it is complete and readable | Wrong or unreadable document stops here | Classification |
+| 2 | Confirm document | AI call | Runs on each file right after it is uploaded. The model looks at the file itself, a PDF or a photo, and says whether it is the document asked for, readable and complete | Wrong, unreadable or incomplete document stops here; Fixed answers: the model picks from set choices, and names a document only by its number on the customer's list | Classification, with files that ask to be accepted |
 | 3 | Read and extract | AI + tools | Reads the text layer, or uses a vision model for scans, then extracts each fact with its quote, page and confidence | Data fence, Strict schema, Quote exists | Correct, Injection test |
 | 4 | Check rules | AI + tools | Calls the Rules Engine with the facts. Code returns pass, fixable or fail for each check | Code decides: the model cannot change or skip a finding | Right findings |
 | 5 | Reflect on failures | AI call | Decides whether each failure is real or a misread | At most 1 re-read | Catch rate |
@@ -84,7 +84,8 @@ The customer uploads a document. The AI reads it, the Rules Engine checks the fa
 
 | Trigger | Goes to | Limit |
 |---|---|---|
-| The document is wrong or unreadable | Step 6, as a fix-it for the customer | Every time |
+| The document is wrong, unreadable or incomplete | The customer, on that document's row, in words our code writes: they upload another file | Every time |
+| Step 2's model doesn't answer | The customer, who uploads the file again | none |
 | The facts fail the schema | Step 3, with the validator's errors | 1 retry |
 | A quote is not on its page | Step 5 | Every time |
 | Reflection finds a misread | Step 3, to extract again | 1 round. Still unsure means needs review |
@@ -103,7 +104,7 @@ The result is one of three statuses, always with the findings and their evidence
 | **Code orchestrates the steps, not an agent** | A fixed order is predictable, testable and cheap. The model only does the reading and writing inside each step. |
 | **Every fact carries an exact quote** | Code can verify a quote against the source, so invented facts are caught without asking another model. |
 | **Every loop has a limit** | Each retry or reflection costs a model call. A limit keeps cost and time per request bounded. |
-| **Document text is treated as data** | Documents, web pages and search results can contain hidden instructions. Code wraps them in markers, and the schema check and the tool allowlist limit what an injection could do. In Flow 1 the model calls no tools, so an injection can't make it search or fetch anything. |
+| **Document text is treated as data** | Documents, web pages and search results can contain hidden instructions. Code wraps text in markers, and the schema check and the tool allowlist limit what an injection could do. A customer's file is sent whole, with no markers to put around it, so step 2's model can only pick from fixed answers: nothing written in a file reaches anyone. In Flow 1 the model calls no tools, so an injection can't make it search or fetch anything. |
 | **No RAG in v1** | Regulations for one country and a customer's documents are small enough to read in full. |
 | **Web search and page reading over MCP** | Step 2's code calls Tavily's search tool, and step 3's its extract tool, as an MCP client, not through Tavily's own SDK. Another provider with an MCP server can replace it with a new address and key, and no step changes. Code makes the calls, not the model, so the number of searches and reads stays fixed. |
 

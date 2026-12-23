@@ -25,9 +25,11 @@ engine/
 │       ├── errors.py          # CasefileError and the shared error codes
 │       ├── pipeline.py        # what a pipeline is: its statuses, research and requirements; shared by every layer
 │       ├── case.py            # what a case is: one customer going through one approved pipeline, with what they uploaded
+│       ├── background.py      # TaskRunner: runs work after the caller has its answer; used by both parts
 │       ├── quote.py           # the quote guardrails: are the model's quoted words in a text, and does a quote stop before its list?
 │       ├── ai/                # the only code that talks to a model, and the tools it uses
 │       │   ├── client.py      # ModelClient interface and the default implementation
+│       │   ├── file_question.py  # a question about a file, a PDF or a photo, and how both are sent
 │       │   └── tools/         # tools a step's code calls, grouped by kind
 │       │       └── web/       # the web tools, both on Tavily
 │       │           ├── mcp.py         # our MCP client: the only code that calls Tavily, with its key
@@ -47,6 +49,7 @@ engine/
 │       ├── checker/           # customer documents + pipeline → findings; same shape as builder/
 │       │   ├── main.py        # the entry points: start_case() and upload_document() so far; check_case() comes with the steps
 │       │   ├── receive/       # step 1: main.py, File safety: is the file one we accept? No AI
+│       │   ├── confirm_document/  # step 2: main.py, prompt.md, schema.py; is it the right document, whole and readable?
 │       │   └── <step>/        # one folder per step, as in builder/
 │       ├── rules/             # the rules: what each check needs, and the rule schema; the checks themselves come with the checker
 │       │   ├── registry.py    # each check a rule can use, and the facts and value it needs
@@ -323,7 +326,7 @@ engine/tests/
 ├── conftest.py           # fixtures every test uses: settings, test database, fake model
 ├── factories.py          # make_finding(), make_document(), make_pipeline()
 ├── saved_pipelines.py    # pipelines saved in the test database, drafted or approved, and a case started on one
-├── uploads.py            # make_pdf() and the other files a customer might upload
+├── uploads.py            # make_pdf() and the other files a customer might upload, and the model's answer about a right one
 ├── fakes/
 │   ├── model_client.py   # FakeModelClient
 │   ├── task_runner.py    # FakeTaskRunner: keeps background work until the test runs it
