@@ -1,8 +1,8 @@
 import type { ApiError } from "@/api/client";
 import { BackLink } from "@/components/admin/BackLink";
-import { LoadFailed } from "@/components/admin/LoadFailed";
-import { LoadingCard } from "@/components/admin/LoadingCard";
-import { PageHeader } from "@/components/admin/PageHeader";
+import { LoadFailed } from "@/components/LoadFailed";
+import { LoadingCard } from "@/components/LoadingCard";
+import { PageHeader } from "@/components/PageHeader";
 import { errorMessageFor } from "@/lib/errorMessages";
 
 type PipelineUnavailableProps = {

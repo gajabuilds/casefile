@@ -10,7 +10,7 @@ type ShortTextProps = {
 };
 
 /**
- * A text the admin reads at a glance: a long one is cut to two lines, with Show more to read the
+ * A text read at a glance: a long one is cut to two lines, with Show more to read the
  * rest. Used for what the AI writes, such as why research picked an area.
  */
 export function ShortText({ text, className }: ShortTextProps) {

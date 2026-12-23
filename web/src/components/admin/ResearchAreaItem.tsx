@@ -1,9 +1,9 @@
 import type { ResearchArea } from "@/api/builder";
-import { Callout } from "@/components/admin/Callout";
 import { RequirementList } from "@/components/admin/RequirementList";
 import { ReviewNotes } from "@/components/admin/ReviewNotes";
-import { ShortText } from "@/components/admin/ShortText";
 import { SourceList } from "@/components/admin/SourceList";
+import { Callout } from "@/components/Callout";
+import { ShortText } from "@/components/ShortText";
 import { formatAreaName, plural } from "@/lib/formatResearch";
 import { countNotesToSettle } from "@/lib/reviewNotes";
 

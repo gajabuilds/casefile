@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 
 import type { UncheckedRequirement } from "@/api/builder";
-import { ShortText } from "@/components/admin/ShortText";
+import { ShortText } from "@/components/ShortText";
 import { formatAreaName, plural } from "@/lib/formatResearch";
 
 type UncheckedListProps = {

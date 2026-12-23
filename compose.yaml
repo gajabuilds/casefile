@@ -60,7 +60,8 @@ services:
   jaeger:
     image: jaegertracing/jaeger:2.5.0
 
-  # The front door: routes admin., api. and tracing.casefile.localhost to the right service.
+  # The front door: routes admin., customer., api. and tracing.casefile.localhost
+  # to the right service.
   proxy:
     image: caddy:2.10-alpine
     ports:

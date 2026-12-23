@@ -1,7 +1,7 @@
 import type { RuleSet } from "@/api/builder";
-import { Callout } from "@/components/admin/Callout";
 import { RuleItem } from "@/components/admin/RuleItem";
 import { UncheckedList } from "@/components/admin/UncheckedList";
+import { Callout } from "@/components/Callout";
 import { plural } from "@/lib/formatResearch";
 import { formatDocumentName, rulesByDocument } from "@/lib/formatRules";
 

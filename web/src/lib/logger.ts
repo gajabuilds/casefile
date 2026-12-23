@@ -13,3 +13,9 @@ export const logger = {
     console.error(`[casefile] ${event}`, fields);
   },
 };
+
+/** Log a page that crashed, by its kind only: its message could hold what the user typed. */
+export function logCrash(error: unknown) {
+  const name = error instanceof Error ? error.name : "unknown";
+  logger.error("page_crashed", { name });
+}

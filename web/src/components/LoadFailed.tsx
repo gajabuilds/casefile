@@ -1,7 +1,7 @@
 import { RotateCw } from "lucide-react";
 
-import { Callout } from "@/components/admin/Callout";
-import { Reference } from "@/components/admin/Reference";
+import { Callout } from "@/components/Callout";
+import { Reference } from "@/components/Reference";
 import { Button } from "@/components/ui/button";
 import type { ErrorMessage } from "@/lib/errorMessages";
 

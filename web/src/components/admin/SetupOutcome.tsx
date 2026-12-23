@@ -1,8 +1,8 @@
-import { Callout } from "@/components/admin/Callout";
 import { RequirementsDone } from "@/components/admin/RequirementsDone";
 import { RulesDone } from "@/components/admin/RulesDone";
 import { SetupDone } from "@/components/admin/SetupDone";
 import { SetupFailed } from "@/components/admin/SetupFailed";
+import { Callout } from "@/components/Callout";
 import { errorMessageFor } from "@/lib/errorMessages";
 import { handBackMessage } from "@/lib/handBackMessage";
 import type { RuleReview } from "@/lib/ruleReview";

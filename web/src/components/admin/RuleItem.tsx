@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 
 import type { Rule } from "@/api/builder";
-import { ShortText } from "@/components/admin/ShortText";
+import { ShortText } from "@/components/ShortText";
 import { Badge } from "@/components/ui/badge";
 import { formatHost } from "@/lib/formatResearch";
 import { formatCheck, formatSeverity } from "@/lib/formatRules";

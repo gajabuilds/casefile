@@ -1,9 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { type SubmitEvent, useState } from "react";
 
-import { Callout } from "@/components/admin/Callout";
 import { PipelineFields } from "@/components/admin/PipelineFields";
-import { Reference } from "@/components/admin/Reference";
+import { Callout } from "@/components/Callout";
+import { Reference } from "@/components/Reference";
 import { Button } from "@/components/ui/button";
 import { errorMessageFor } from "@/lib/errorMessages";
 import {

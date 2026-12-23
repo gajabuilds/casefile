@@ -1,6 +1,6 @@
 import type { ReviewNote } from "@/api/builder";
-import { Callout } from "@/components/admin/Callout";
 import { NoteDetail } from "@/components/admin/NoteDetail";
+import { Callout } from "@/components/Callout";
 import { NOTE_TITLES, standaloneNotes } from "@/lib/reviewNotes";
 
 type ReviewNotesProps = {

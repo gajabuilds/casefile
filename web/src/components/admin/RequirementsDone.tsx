@@ -1,6 +1,7 @@
-import { ListChecks, Plus } from "lucide-react";
+import { ListChecks } from "lucide-react";
 
-import { Callout, type CalloutTone } from "@/components/admin/Callout";
+import { LeaveButtons } from "@/components/admin/LeaveButtons";
+import { Callout, type CalloutTone } from "@/components/Callout";
 import { Button } from "@/components/ui/button";
 import { draftErrorMessage } from "@/lib/draftErrorMessages";
 import type { RuleDrafting, SetupFailure } from "@/lib/setupSteps";
@@ -53,13 +54,7 @@ export function RequirementsDone(props: RequirementsDoneProps) {
             {isStarting ? "Starting…" : draftLabel}
           </Button>
         )}
-        <Button variant="outline" onClick={onSetUpAnother}>
-          <Plus />
-          Set up another pipeline
-        </Button>
-        <Button variant="ghost" onClick={onBackToPipelines}>
-          Back to pipelines
-        </Button>
+        <LeaveButtons onSetUpAnother={onSetUpAnother} onBackToPipelines={onBackToPipelines} />
       </div>
     </>
   );

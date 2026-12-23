@@ -1,9 +1,9 @@
 # Local development only: gives each service its own name on port 80.
 # Every *.localhost name points at your own machine, so no hosts-file changes are needed.
 
-# The web app. The admin opens it here; the customer will get customer.casefile.localhost,
-# pointing at the same app, once the customer's page exists.
-http://admin.casefile.localhost {
+# The web app, one app for two people: it shows the admin's pages at admin., and the customer's
+# at customer.
+http://admin.casefile.localhost, http://customer.casefile.localhost {
 	reverse_proxy web:5173
 }
 

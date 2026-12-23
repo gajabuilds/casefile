@@ -2,8 +2,8 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 
 import type { RuleSet } from "@/api/builder";
-import { Callout } from "@/components/admin/Callout";
 import { DocumentRulesEditor } from "@/components/admin/DocumentRulesEditor";
+import { Callout } from "@/components/Callout";
 import { Button } from "@/components/ui/button";
 import { ruleReviewErrorMessage } from "@/lib/draftErrorMessages";
 import {

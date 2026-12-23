@@ -39,6 +39,30 @@ export function customerGuide(ruleSet: RuleSet): GuideGroup[] {
   return groups.filter((group) => group.documents.length > 0);
 }
 
+/** The kinds of customer the documents name, such as "Foreign residents", each once. */
+export function customerGroups(ruleSet: RuleSet): string[] {
+  const named = ruleSet.documents.flatMap((document) => document.onlyFor ?? []);
+  return [...new Set(named)];
+}
+
+/** What one customer uploads: every customer's documents first, then those of their groups. */
+export function documentsFor(ruleSet: RuleSet, groups: string[]): GuideDocument[] {
+  const documents = ruleSet.documents.filter((document) => {
+    const onlyFor = document.onlyFor ?? null;
+    return onlyFor === null || groups.includes(onlyFor);
+  });
+  const names = documents.map((document) => document.name);
+
+  // A check against a document this customer doesn't upload can't be asked of them.
+  const rules = ruleSet.rules.filter((rule) => {
+    const compared = rule.compareDocument ?? null;
+    return compared === null || names.includes(compared);
+  });
+
+  const guide = customerGuide({ ...ruleSet, documents, rules });
+  return guide.flatMap((group) => group.documents);
+}
+
 /** The group for these customers, added when the document is their first. */
 function groupFor(groups: GuideGroup[], customers: string): GuideGroup {
   const existing = groups.find((group) => group.customers === customers);
@@ -88,7 +112,8 @@ function askOf(rule: Rule): string[] {
 /** The facts the document must show, in one line: "Must show: full name, address". */
 function shownFacts(rules: Rule[]): string[] {
   const present = rules.filter((rule) => rule.operator === "present");
-  const names = present.map((rule) => formatNameInSentence(rule.fact));
+  // Two rules can need the same fact, such as an address: the customer reads it once.
+  const names = [...new Set(present.map((rule) => formatNameInSentence(rule.fact)))];
 
   return names.length === 0 ? [] : [`Must show: ${names.join(", ")}`];
 }

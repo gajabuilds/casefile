@@ -1,7 +1,7 @@
-import { Reference } from "@/components/admin/Reference";
 import { SetupHeader } from "@/components/admin/SetupHeader";
 import { SetupOutcome } from "@/components/admin/SetupOutcome";
 import { SetupSteps } from "@/components/admin/SetupSteps";
+import { Reference } from "@/components/Reference";
 import type { RuleReview } from "@/lib/ruleReview";
 import {
   type RuleDrafting,

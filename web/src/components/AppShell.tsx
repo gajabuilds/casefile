@@ -12,7 +12,7 @@ type AppShellProps = {
   children: ReactNode;
 };
 
-/** The layout every page shares: the sidebar, the top bar, and the page in a centred column. */
+/** The layout every admin page shares: the sidebar, the top bar, and the page in a centred column. */
 export function AppShell({
   breadcrumb,
   engineStatus,

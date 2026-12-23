@@ -1,8 +1,6 @@
-import { Plus } from "lucide-react";
-
-import { Callout, type CalloutTone } from "@/components/admin/Callout";
+import { LeaveButtons } from "@/components/admin/LeaveButtons";
 import { ReviewButtons } from "@/components/admin/ReviewButtons";
-import { Button } from "@/components/ui/button";
+import { Callout, type CalloutTone } from "@/components/Callout";
 import { type ErrorMessage, reviewErrorMessage } from "@/lib/errorMessages";
 import { formatAreaName } from "@/lib/formatResearch";
 import type { SourceReview } from "@/lib/sourceReview";
@@ -56,13 +54,7 @@ export function SetupDone(props: SetupDoneProps) {
 
       <div className="flex flex-wrap gap-3">
         {review !== null && !isEditing && <ReviewButtons review={review} canConfirm={canConfirm} />}
-        <Button variant="outline" onClick={onSetUpAnother}>
-          <Plus />
-          Set up another pipeline
-        </Button>
-        <Button variant="ghost" onClick={onBackToPipelines}>
-          Back to pipelines
-        </Button>
+        <LeaveButtons onSetUpAnother={onSetUpAnother} onBackToPipelines={onBackToPipelines} />
       </div>
     </>
   );

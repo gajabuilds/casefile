@@ -1,13 +1,13 @@
 import type { Research, RuleSet, SetupPipelineRequest } from "@/api/builder";
 import { BackLink } from "@/components/admin/BackLink";
 import { CustomerGuide } from "@/components/admin/CustomerGuide";
-import { PageHeader } from "@/components/admin/PageHeader";
 import { RequestSummary } from "@/components/admin/RequestSummary";
 import { ResearchEditor } from "@/components/admin/ResearchEditor";
 import { ResearchFindings } from "@/components/admin/ResearchFindings";
 import { RuleEditor } from "@/components/admin/RuleEditor";
 import { RuleList } from "@/components/admin/RuleList";
 import { SetupProgress } from "@/components/admin/SetupProgress";
+import { PageHeader } from "@/components/PageHeader";
 import type { RuleReview } from "@/lib/ruleReview";
 import type { RuleDrafting, SetupFailure, SetupPhase } from "@/lib/setupSteps";
 import { areasWithoutPage, type SourceReview } from "@/lib/sourceReview";

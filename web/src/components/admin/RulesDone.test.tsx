@@ -75,4 +75,15 @@ describe("RulesDone", () => {
     expect(screen.getByText(`Approved on ${formatDate(APPROVED_AT)}`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approve|Edit/ })).not.toBeInTheDocument();
   });
+
+  it("gives the customers' link once the pipeline is approved, and not before", () => {
+    const { unmount } = renderDone();
+    expect(screen.queryByRole("button", { name: "Copy customer link" })).not.toBeInTheDocument();
+    unmount();
+
+    renderDone({ approvedAt: APPROVED_AT });
+
+    const link = screen.getByRole("link");
+    expect(link).toHaveTextContent(`customer.localhost:3000/?pipeline=${PIPELINE_ID}`);
+  });
 });

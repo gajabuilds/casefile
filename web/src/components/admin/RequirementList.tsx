@@ -1,6 +1,6 @@
 import type { Requirement, ReviewNote } from "@/api/builder";
-import { Callout } from "@/components/admin/Callout";
 import { RequirementItem } from "@/components/admin/RequirementItem";
+import { Callout } from "@/components/Callout";
 import { notesAbout } from "@/lib/reviewNotes";
 
 type RequirementListProps = {

@@ -1,6 +1,6 @@
 import { Pencil, RotateCw } from "lucide-react";
 
-import { Callout } from "@/components/admin/Callout";
+import { Callout } from "@/components/Callout";
 import { Button } from "@/components/ui/button";
 import type { ErrorMessage } from "@/lib/errorMessages";
 

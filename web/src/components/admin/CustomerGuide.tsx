@@ -1,6 +1,6 @@
 import type { RuleSet } from "@/api/builder";
-import { ShortText } from "@/components/admin/ShortText";
-import { customerGuide, type GuideDocument } from "@/lib/customerGuide";
+import { DocumentToUpload } from "@/components/DocumentToUpload";
+import { customerGuide } from "@/lib/customerGuide";
 import { plural } from "@/lib/formatResearch";
 
 type CustomerGuideProps = {
@@ -44,22 +44,5 @@ export function CustomerGuide({ ruleSet }: CustomerGuideProps) {
         ))}
       </ol>
     </section>
-  );
-}
-
-type DocumentToUploadProps = {
-  document: GuideDocument;
-};
-
-/** One document: its name, what it is, and a line for each thing it must be or show. */
-function DocumentToUpload({ document }: DocumentToUploadProps) {
-  return (
-    <li className="flex flex-col gap-1 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0">
-      <p className="text-body font-semibold text-foreground">{document.name}</p>
-      <p className="text-small text-muted">{document.description}</p>
-      {document.asks.map((ask) => (
-        <ShortText key={ask} text={ask} className="text-small text-foreground" />
-      ))}
-    </li>
   );
 }

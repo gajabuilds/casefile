@@ -2,7 +2,7 @@ import { CircleAlert } from "lucide-react";
 
 import type { Requirement, ReviewNote } from "@/api/builder";
 import { NoteDetail } from "@/components/admin/NoteDetail";
-import { ShortText } from "@/components/admin/ShortText";
+import { ShortText } from "@/components/ShortText";
 import { Badge } from "@/components/ui/badge";
 import { formatHost } from "@/lib/formatResearch";
 import { NOTE_LABELS } from "@/lib/reviewNotes";

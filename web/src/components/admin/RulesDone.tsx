@@ -1,9 +1,10 @@
-import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { ApproveButtons } from "@/components/admin/ApproveButtons";
-import { Callout, type CalloutTone } from "@/components/admin/Callout";
-import { Button } from "@/components/ui/button";
+import { CustomerLink } from "@/components/admin/CustomerLink";
+import { LeaveButtons } from "@/components/admin/LeaveButtons";
+import { Callout, type CalloutTone } from "@/components/Callout";
+import { customerLink } from "@/lib/customerAddress";
 import { ruleReviewErrorMessage } from "@/lib/draftErrorMessages";
 import { formatDate } from "@/lib/formatPipeline";
 import { plural } from "@/lib/formatResearch";
@@ -22,7 +23,7 @@ type NextStep = {
   text: string;
 };
 
-/** Rules drafted: the pipeline's id, and the admin's approval of them, or when they gave it. */
+/** Rules drafted: the admin's approval of them, or when they gave it and the customers' link. */
 export function RulesDone(props: RulesDoneProps) {
   const { pipelineId, review, onSetUpAnother, onBackToPipelines } = props;
   const [hasClickedApprove, setHasClickedApprove] = useState(false);
@@ -42,6 +43,10 @@ export function RulesDone(props: RulesDoneProps) {
       <Callout tone={next.tone} title={next.title}>
         <p>{next.text}</p>
       </Callout>
+
+      {review.approvedAt !== null && (
+        <CustomerLink link={customerLink(pipelineId, window.location.origin)} />
+      )}
 
       {failureMessage !== null && (
         <Callout tone="fail" title={failureMessage.title}>
@@ -63,15 +68,7 @@ export function RulesDone(props: RulesDoneProps) {
           />
         )}
         {!isAsking && (
-          <>
-            <Button variant="outline" onClick={onSetUpAnother}>
-              <Plus />
-              Set up another pipeline
-            </Button>
-            <Button variant="ghost" onClick={onBackToPipelines}>
-              Back to pipelines
-            </Button>
-          </>
+          <LeaveButtons onSetUpAnother={onSetUpAnother} onBackToPipelines={onBackToPipelines} />
         )}
       </div>
     </>

@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ShortText } from "@/components/admin/ShortText";
+import { ShortText } from "@/components/ShortText";
 import { renderWithProviders } from "@/test/render";
 
 // Over two lines' worth of characters, so it is cut.

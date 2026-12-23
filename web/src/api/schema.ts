@@ -156,6 +156,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a case
+         * @description A customer starts going through an approved pipeline. customerGroups says which of the pipeline's kinds of customer they are, in the words its documents use in onlyFor, so they are asked only for the documents they can have. The case's status is collecting.
+         */
+        post: operations["start_case_api_v1_cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch a case
+         * @description Where a customer's case stands. The documents they upload are in the ruleSet of the pipeline it names: those for every customer, and those only for one of its customerGroups.
+         */
+        get: operations["fetch_case_api_v1_cases__case_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -293,6 +333,28 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "ai_unavailable" | "search_unavailable" | "interrupted" | "engine_error";
+        /**
+         * FetchCaseResponse
+         * @description Who the customer is, the pipeline they go through, and where their case stands.
+         */
+        FetchCaseResponse: {
+            /** Caseid */
+            caseId: string;
+            /** Pipelineid */
+            pipelineId: string;
+            /** Customergroups */
+            customerGroups: string[];
+            /**
+             * Status
+             * @constant
+             */
+            status: "collecting";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
         /**
          * FetchPipelineResponse
          * @description What the admin asked for, where the pipeline stands, and what its research found.
@@ -616,6 +678,38 @@ export interface components {
             status: "pending" | "saved" | "blocked";
             /** Problem */
             problem?: ("unreachable" | "too_short" | "too_long") | null;
+        };
+        /**
+         * StartCaseRequest
+         * @description The pipeline the customer goes through, and which of its kinds of customer they are.
+         */
+        StartCaseRequest: {
+            /** Pipelineid */
+            pipelineId: string;
+            /** Customergroups */
+            customerGroups: string[];
+        };
+        /**
+         * StartCaseResponse
+         * @description The new case, collecting the customer's documents.
+         */
+        StartCaseResponse: {
+            /** Caseid */
+            caseId: string;
+            /** Pipelineid */
+            pipelineId: string;
+            /** Customergroups */
+            customerGroups: string[];
+            /**
+             * Status
+             * @constant
+             */
+            status: "collecting";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
         };
         /**
          * StartDraftingResponse
@@ -1157,6 +1251,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    start_case_api_v1_cases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartCaseResponse"];
+                };
+            };
+            /** @description No pipeline has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline isn't approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pipeline has no such customers, or no document is for this one */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fetch_case_api_v1_cases__case_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchCaseResponse"];
+                };
+            };
+            /** @description No case has this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

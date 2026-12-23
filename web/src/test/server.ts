@@ -2,6 +2,7 @@
 
 import { setupServer } from "msw/node";
 
+import { caseHandlers } from "@/test/caseHandlers";
 import { handlers } from "@/test/handlers";
 
-export const server = setupServer(...handlers);
+export const server = setupServer(...handlers, ...caseHandlers);

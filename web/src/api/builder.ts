@@ -1,9 +1,6 @@
 /**
  * Calls to the builder's routes, one function per engine route handler. The rules and approval
- * routes are in api/rules.ts.
- *
- * There's no api/checker.ts yet: the engine has no checker routes to call. It comes with the
- * first one.
+ * routes are in api/rules.ts, and the checker's in api/checker.ts.
  */
 
 import { type ApiResponse, requestJson } from "@/api/client";

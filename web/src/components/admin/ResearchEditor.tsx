@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import type { Research } from "@/api/builder";
 import { AreaEditor } from "@/components/admin/AreaEditor";
-import { Callout } from "@/components/admin/Callout";
+import { Callout } from "@/components/Callout";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";

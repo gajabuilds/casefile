@@ -2,7 +2,7 @@ import { ArrowUpRight, FileText } from "lucide-react";
 
 import type { Source } from "@/api/builder";
 import { PageStatus } from "@/components/admin/PageStatus";
-import { ShortText } from "@/components/admin/ShortText";
+import { ShortText } from "@/components/ShortText";
 import { Badge } from "@/components/ui/badge";
 import { formatHost, formatPageTitle } from "@/lib/formatResearch";
 
